@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0f14">
+<title>Oyun Çevirmen — İkinci Ekran</title>
+<style>
+  :root { --bg:#0b0f14; --fg:#f4f6f8; --dim:#8b95a1; --accent:#4cc38a; --size: 6vmin; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  body { display:flex; flex-direction:column; }
+  header { display:flex; align-items:center; gap:12px; padding:10px 16px; color:var(--dim); font-size:14px; }
+  header .dot { width:10px; height:10px; border-radius:50%; background:#c0392b; }
+  header .dot.ok { background:var(--accent); }
+  header .grow { flex:1; }
+  header button { background:#1b222c; color:var(--fg); border:1px solid #2a3340; border-radius:8px; padding:6px 12px; font-size:14px; }
+  main { flex:1; overflow:auto; padding: 8px 4vw 4vh; display:flex; flex-direction:column; gap: 2.2vmin; }
+  .now { font-size: var(--size); line-height:1.3; font-weight:600; }
+  .now .en { display:block; font-size: 0.45em; color: var(--dim); font-weight:400; margin-top: 0.3em; }
+  .item { padding: 1.4vmin 0; border-bottom:1px solid #1c232d; }
+  .old { font-size: calc(var(--size) * 0.55); color:#c9d1d9; opacity:.75; }
+  .empty { color:var(--dim); font-size: calc(var(--size)*0.5); text-align:center; margin-top:20vh; }
+  body.light { --bg:#f6f7f9; --fg:#111; --dim:#555; }
+  body.light .item { border-color:#ddd; }
+  body.light .old { color:#333; }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span><span id="status">Bağlanıyor…</span><span class="grow"></span>
+  <button id="smaller" aria-label="Yazıyı küçült">A−</button>
+  <button id="bigger" aria-label="Yazıyı büyüt">A+</button>
+  <button id="orig" aria-label="İngilizceyi göster/gizle">EN</button>
+  <button id="theme" aria-label="Açık/koyu">◐</button>
+</header>
+<main id="main"><div class="empty">Oyun Çevirmen'de çeviri başlatıldığında altyazılar burada görünecek.</div></main>
+<script>
+(() => {
+  const main = document.getElementById('main');
+  const dot = document.getElementById('dot');
+  const status = document.getElementById('status');
+  const store = window.localStorage;
+  let size = parseFloat(store.getItem('oc-size') || '6');
+  let showEn = store.getItem('oc-en') === '1';
+  if (store.getItem('oc-light') === '1') document.body.classList.add('light');
+  const apply = () => document.documentElement.style.setProperty('--size', size + 'vmin');
+  apply();
+  document.getElementById('bigger').onclick = () => { size = Math.min(14, size + 0.6); store.setItem('oc-size', size); apply(); };
+  document.getElementById('smaller').onclick = () => { size = Math.max(2.5, size - 0.6); store.setItem('oc-size', size); apply(); };
+  document.getElementById('orig').onclick = () => { showEn = !showEn; store.setItem('oc-en', showEn ? '1' : '0'); render(last); };
+  document.getElementById('theme').onclick = () => { const l = document.body.classList.toggle('light'); store.setItem('oc-light', l ? '1' : '0'); };
+
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let last = null;
+  function render(state) {
+    if (!state) return;
+    last = state;
+    let html = '';
+    for (const it of state.items) {
+      html += `<div class="item now">${esc(it.tr).replace(/\n/g,'<br>')}${showEn ? `<span class="en">${esc(it.en)}</span>` : ''}</div>`;
+    }
+    const current = new Set(state.items.map(i => i.tr));
+    for (const h of state.gecmis) {
+      if (current.has(h.tr)) continue;
+      html += `<div class="item old">${esc(h.tr)}</div>`;
+    }
+    main.innerHTML = html || '<div class="empty">Ekranda çevrilecek yazı bekleniyor…</div>';
+    main.scrollTop = 0;
+  }
+
+  let v = 0;
+  async function loop() {
+    while (true) {
+      try {
+        const r = await fetch('/api/durum?v=' + v, { cache: 'no-store' });
+        const s = await r.json();
+        dot.classList.add('ok'); status.textContent = 'Bağlı';
+        if (s.v !== v) { v = s.v; render(s); }
+      } catch (e) {
+        dot.classList.remove('ok'); status.textContent = 'Bağlantı yok — bilgisayarda Oyun Çevirmen açık mı?';
+        await new Promise(r => setTimeout(r, 2000));
+      }
+    }
+  }
+  // Ekran kapanmasın (destekleyen tarayıcılarda)
+  if ('wakeLock' in navigator) { const lock = () => navigator.wakeLock.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', lock); }
+  loop();
+})();
+</script>
+</body>
+</html>

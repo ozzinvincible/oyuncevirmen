@@ -1,0 +1,142 @@
+using System.IO;
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using OyunCevirmen.Core.Settings;
+using Velopack;
+using Velopack.Sources;
+
+namespace OyunCevirmen.App.Services;
+
+/// <summary>API anahtarlarını Windows'un kullanıcıya bağlı şifrelemesiyle (DPAPI) saklar.</summary>
+public static class Secrets
+{
+    private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("OyunCevirmen.v1");
+
+    public static string Protect(string plain)
+    {
+        if (string.IsNullOrWhiteSpace(plain)) return "";
+        var data = ProtectedData.Protect(Encoding.UTF8.GetBytes(plain.Trim()), Entropy, DataProtectionScope.CurrentUser);
+        return Convert.ToBase64String(data);
+    }
+
+    public static string Unprotect(string protectedValue)
+    {
+        if (string.IsNullOrWhiteSpace(protectedValue)) return "";
+        try
+        {
+            var data = ProtectedData.Unprotect(Convert.FromBase64String(protectedValue), Entropy, DataProtectionScope.CurrentUser);
+            return Encoding.UTF8.GetString(data);
+        }
+        catch (Exception e) when (e is CryptographicException or FormatException)
+        {
+            return "";
+        }
+    }
+}
+
+/// <summary>Basit günlük: %APPDATA%\OyunCevirmen\gunluk.txt (1 MB'ı geçince eskisi .1 olur).</summary>
+public static class Log
+{
+    private static readonly object Lock = new();
+    public static string PathName => System.IO.Path.Combine(SettingsStore.DataDirectory, "gunluk.txt");
+
+    public static void Info(string message) => Write("BİLGİ", message);
+
+    public static void Error(string where, Exception e) => Write("HATA", $"{where}: {e}");
+
+    private static void Write(string level, string message)
+    {
+        try
+        {
+            lock (Lock)
+            {
+                var path = PathName;
+                if (File.Exists(path) && new FileInfo(path).Length > 1_000_000) File.Move(path, path + ".1", true);
+                File.AppendAllText(path, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {level} {message}{Environment.NewLine}");
+            }
+        }
+        catch (IOException) { }
+        Debug.WriteLine(message);
+    }
+}
+
+/// <summary>
+/// Otomatik güncelleme (Velopack + GitHub Releases). Uygulama Velopack kurulumuyla kurulduysa açılışta yeni sürümü
+/// denetler, arka planda indirir; kullanıcı "Yeniden başlat ve güncelle" dediğinde kurar.
+/// </summary>
+public sealed class Updater
+{
+    private UpdateManager? _manager;
+    private UpdateInfo? _pending;
+    private bool _downloaded;
+
+    public string CurrentVersion
+    {
+        get
+        {
+            try
+            {
+                var m = Manager();
+                if (m?.CurrentVersion is { } v) return v.ToString();
+            }
+            catch { }
+            return typeof(Updater).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+        }
+    }
+
+    public bool IsInstalled
+    {
+        get
+        {
+            try { return Manager()?.IsInstalled == true; }
+            catch { return false; }
+        }
+    }
+
+    public bool UpdateReady => _downloaded && _pending is not null;
+    public string? PendingVersion => _pending?.TargetFullRelease.Version.ToString();
+
+    private UpdateManager? Manager()
+    {
+        if (_manager is not null) return _manager;
+        if (string.IsNullOrWhiteSpace(UpdateConfig.GitHubRepositoryUrl)) return null;
+        _manager = new UpdateManager(new GithubSource(UpdateConfig.GitHubRepositoryUrl, accessToken: null, prerelease: false));
+        return _manager;
+    }
+
+    /// <summary>Denetler ve indirir. Dönen metin kullanıcıya gösterilir.</summary>
+    public async Task<string> CheckAndDownloadAsync()
+    {
+        var m = Manager();
+        if (m is null) return "Güncelleme adresi ayarlanmamış (geliştirici sürümü).";
+        if (!m.IsInstalled) return "Bu kopya kurulum dosyasıyla kurulmadığı için otomatik güncellenmiyor.";
+        try
+        {
+            _pending = await m.CheckForUpdatesAsync();
+            if (_pending is null) return $"Güncel sürümü kullanıyorsunuz ({CurrentVersion}).";
+            await m.DownloadUpdatesAsync(_pending);
+            _downloaded = true;
+            return $"Yeni sürüm hazır: {PendingVersion}. Yeniden başlatınca kurulacak.";
+        }
+        catch (Exception e)
+        {
+            Log.Error("Güncelleme", e);
+            return "Güncelleme denetlenemedi: " + e.Message;
+        }
+    }
+
+    public void ApplyAndRestart()
+    {
+        if (_pending is null || _manager is null) return;
+        _manager.ApplyUpdatesAndRestart(_pending);
+    }
+
+    /// <summary>Uygulama kapanırken indirilmiş güncelleme varsa sessizce kurulsun.</summary>
+    public void ApplyOnExit()
+    {
+        if (_pending is null || _manager is null || !_downloaded) return;
+        try { _manager.WaitExitThenApplyUpdates(_pending, silent: true, restart: false); }
+        catch (Exception e) { Log.Error("Güncelleme (çıkışta)", e); }
+    }
+}

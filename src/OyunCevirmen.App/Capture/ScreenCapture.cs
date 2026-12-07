@@ -1,0 +1,237 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using OyunCevirmen.App.Native;
+using OyunCevirmen.Core.Pipeline;
+using OyunCevirmen.Core.Text;
+
+namespace OyunCevirmen.App.Capture;
+
+/// <summary>Yakalanmış bir kare: 32 bit BGRA, satırlar yukarıdan aşağı.</summary>
+public sealed class Frame
+{
+    public int Width { get; }
+    public int Height { get; }
+    public int Stride => Width * 4;
+    public byte[] Pixels { get; }
+
+    public Frame(int width, int height, byte[] pixels)
+    {
+        Width = width;
+        Height = height;
+        Pixels = pixels;
+    }
+
+    public byte[] Signature() => FrameSignature.Compute(Pixels, Width, Height, Stride);
+
+    /// <summary>Kareye oranla verilen bölgeyi kırpar.</summary>
+    public Frame Crop(TextBox box)
+    {
+        int x0 = Math.Clamp((int)Math.Round(box.Left * Width), 0, Width - 1);
+        int y0 = Math.Clamp((int)Math.Round(box.Top * Height), 0, Height - 1);
+        int x1 = Math.Clamp((int)Math.Round(box.Right * Width), x0 + 1, Width);
+        int y1 = Math.Clamp((int)Math.Round(box.Bottom * Height), y0 + 1, Height);
+        int w = x1 - x0, h = y1 - y0;
+        var dst = new byte[w * h * 4];
+        for (int y = 0; y < h; y++)
+            Buffer.BlockCopy(Pixels, ((y0 + y) * Width + x0) * 4, dst, y * w * 4, w * 4);
+        return new Frame(w, h, dst);
+    }
+
+    /// <summary>İkili doğrusal ölçekleme (küçük yazıları OCR için büyütmek ya da çok büyük kareyi küçültmek).</summary>
+    public Frame Scale(double factor)
+    {
+        int w = Math.Max(1, (int)(Width * factor)), h = Math.Max(1, (int)(Height * factor));
+        var dst = new byte[w * h * 4];
+        var src = Pixels;
+        double sx = (double)Width / w, sy = (double)Height / h;
+        Parallel.For(0, h, y =>
+        {
+            double fy = (y + 0.5) * sy - 0.5;
+            int y0 = Math.Clamp((int)Math.Floor(fy), 0, Height - 1), y1 = Math.Min(y0 + 1, Height - 1);
+            double wy = Math.Clamp(fy - y0, 0, 1);
+            for (int x = 0; x < w; x++)
+            {
+                double fx = (x + 0.5) * sx - 0.5;
+                int x0 = Math.Clamp((int)Math.Floor(fx), 0, Width - 1), x1 = Math.Min(x0 + 1, Width - 1);
+                double wx = Math.Clamp(fx - x0, 0, 1);
+                int a = (y0 * Width + x0) * 4, b = (y0 * Width + x1) * 4, c = (y1 * Width + x0) * 4, d = (y1 * Width + x1) * 4;
+                int o = (y * w + x) * 4;
+                for (int k = 0; k < 3; k++)
+                {
+                    double top = src[a + k] * (1 - wx) + src[b + k] * wx;
+                    double bottom = src[c + k] * (1 - wx) + src[d + k] * wx;
+                    dst[o + k] = (byte)(top * (1 - wy) + bottom * wy + 0.5);
+                }
+                dst[o + 3] = 255;
+            }
+        });
+        return new Frame(w, h, dst);
+    }
+}
+
+/// <summary>Neyin yakalanacağı: bir ekran dikdörtgeni ya da bir pencere.</summary>
+public sealed record CaptureTarget(string Name, RECT Bounds, IntPtr Window)
+{
+    public bool IsWindow => Window != IntPtr.Zero;
+}
+
+public sealed record WindowInfo(IntPtr Handle, string Title, string Process)
+{
+    public override string ToString() => string.IsNullOrEmpty(Process) ? Title : $"{Title}  —  {Process}";
+}
+
+public static class ScreenCapture
+{
+    /// <summary>PS5 / konsol akışı yapan bilinen pencereler (başlıkta geçen parça).</summary>
+    public static readonly string[] ConsoleWindowHints =
+    [
+        "PS Remote Play", "Remote Play", "chiaki", "PXPlay", "Xbox", "Elgato", "4K Capture Utility", "Game Capture",
+        "Windowed Projector", "Pencereli Projektör", "Projector", "OBS", "AVerMedia", "RECentral", "Streaming Center",
+    ];
+
+    /// <summary>Ekranın bir dikdörtgenini kopyalar (oyunun üstündeki her şey dahil; kendi katmanımız hariç).</summary>
+    public static Frame CaptureScreen(RECT rect)
+    {
+        var screen = Win32.GetDC(IntPtr.Zero);
+        try
+        {
+            return CaptureWith(screen, rect.Width, rect.Height, memDc =>
+                Win32.BitBlt(memDc, 0, 0, rect.Width, rect.Height, screen, rect.Left, rect.Top, Win32.SRCCOPY));
+        }
+        finally
+        {
+            Win32.ReleaseDC(IntPtr.Zero, screen);
+        }
+    }
+
+    /// <summary>
+    /// Bir pencerenin istemci alanını yakalar. Önce PrintWindow (pencere başka pencerelerin arkasında olsa da çalışır),
+    /// sonuç siyahsa ekrandan kopyalar.
+    /// </summary>
+    public static Frame CaptureWindow(IntPtr hwnd)
+    {
+        var client = Win32.ClientRectOnScreen(hwnd);
+        if (client.IsEmpty) throw new InvalidOperationException("Pencerenin boyutu alınamadı (simge durumuna küçültülmüş olabilir).");
+        if (!Win32.IsIconic(hwnd))
+        {
+            Win32.GetWindowRect(hwnd, out var full);
+            var screen = Win32.GetDC(IntPtr.Zero);
+            try
+            {
+                // PrintWindow pencerenin tamamını (çerçeve dahil) çizer; istemci alanını kırparız.
+                var whole = CaptureWith(screen, full.Width, full.Height, memDc => Win32.PrintWindow(hwnd, memDc, Win32.PW_RENDERFULLCONTENT));
+                var offsetX = client.Left - full.Left;
+                var offsetY = client.Top - full.Top;
+                var crop = whole.Crop(new TextBox(
+                    (double)offsetX / whole.Width, (double)offsetY / whole.Height,
+                    (double)(offsetX + client.Width) / whole.Width, (double)(offsetY + client.Height) / whole.Height));
+                if (!FrameSignature.IsBlank(crop.Signature())) return crop;
+            }
+            finally
+            {
+                Win32.ReleaseDC(IntPtr.Zero, screen);
+            }
+        }
+        return CaptureScreen(client);
+    }
+
+    public static Frame Capture(CaptureTarget target) =>
+        target.IsWindow ? CaptureWindow(target.Window) : CaptureScreen(target.Bounds);
+
+    private static Frame CaptureWith(IntPtr compatibleWith, int width, int height, Func<IntPtr, bool> draw)
+    {
+        if (width <= 0 || height <= 0) throw new InvalidOperationException("Yakalanacak alan boş.");
+        var memDc = Win32.CreateCompatibleDC(compatibleWith);
+        var bmi = new Win32.BITMAPINFO
+        {
+            bmiHeader = new Win32.BITMAPINFOHEADER
+            {
+                biSize = Marshal.SizeOf<Win32.BITMAPINFOHEADER>(),
+                biWidth = width,
+                biHeight = -height, // yukarıdan aşağı
+                biPlanes = 1,
+                biBitCount = 32,
+            },
+        };
+        var dib = Win32.CreateDIBSection(memDc, ref bmi, 0, out var bits, IntPtr.Zero, 0);
+        if (dib == IntPtr.Zero)
+        {
+            Win32.DeleteDC(memDc);
+            throw new InvalidOperationException("Ekran görüntüsü için bellek ayrılamadı.");
+        }
+        var old = Win32.SelectObject(memDc, dib);
+        try
+        {
+            draw(memDc);
+            var pixels = new byte[width * height * 4];
+            Marshal.Copy(bits, pixels, 0, pixels.Length);
+            for (int i = 3; i < pixels.Length; i += 4) pixels[i] = 255;
+            return new Frame(width, height, pixels);
+        }
+        finally
+        {
+            Win32.SelectObject(memDc, old);
+            Win32.DeleteObject(dib);
+            Win32.DeleteDC(memDc);
+        }
+    }
+
+    /// <summary>Görünür, başlıklı üst düzey pencereler (kendi pencerelerimiz hariç).</summary>
+    public static IReadOnlyList<WindowInfo> ListWindows()
+    {
+        var own = Environment.ProcessId;
+        var list = new List<WindowInfo>();
+        var names = new Dictionary<uint, string>();
+        Win32.EnumWindows((hwnd, _) =>
+        {
+            if (!Win32.IsWindowVisible(hwnd) || Win32.IsCloaked(hwnd)) return true;
+            var title = Win32.WindowTitle(hwnd);
+            if (string.IsNullOrWhiteSpace(title)) return true;
+            Win32.GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid == own) return true;
+            if (!Win32.GetWindowRect(hwnd, out var r) || r.Width < 160 || r.Height < 120) return true;
+            if (!names.TryGetValue(pid, out var proc))
+            {
+                try { proc = Process.GetProcessById((int)pid).ProcessName; } catch { proc = ""; }
+                names[pid] = proc;
+            }
+            if (proc is "TextInputHost" or "ApplicationFrameHost" or "SystemSettings" && title is "Microsoft Text Input Application") return true;
+            list.Add(new WindowInfo(hwnd, title, proc));
+            return true;
+        }, IntPtr.Zero);
+        return list;
+    }
+
+    /// <summary>Başlığında verilen parça geçen ilk görünür pencere.</summary>
+    public static WindowInfo? FindWindow(string titlePart)
+    {
+        if (string.IsNullOrWhiteSpace(titlePart)) return null;
+        var all = ListWindows();
+        return all.FirstOrDefault(w => w.Title.Equals(titlePart, StringComparison.OrdinalIgnoreCase))
+            ?? all.FirstOrDefault(w => w.Title.Contains(titlePart, StringComparison.OrdinalIgnoreCase))
+            ?? all.FirstOrDefault(w => w.Process.Equals(titlePart, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>PS5 Remote Play, chiaki-ng ya da yakalama kartı penceresi bul.</summary>
+    public static WindowInfo? FindConsoleWindow()
+    {
+        var all = ListWindows();
+        foreach (var hint in ConsoleWindowHints)
+        {
+            var w = all.FirstOrDefault(x => x.Title.Contains(hint, StringComparison.OrdinalIgnoreCase)
+                                          || x.Process.Contains(hint.Replace(" ", ""), StringComparison.OrdinalIgnoreCase));
+            if (w is not null) return w;
+        }
+        return null;
+    }
+
+    /// <summary>Monitörler: (ad, sınırlar). İlk sıradaki birincil monitördür.</summary>
+    public static IReadOnlyList<(string Name, RECT Bounds)> Monitors()
+    {
+        return System.Windows.Forms.Screen.AllScreens
+            .OrderByDescending(s => s.Primary)
+            .Select((s, i) => ($"Ekran {i + 1}{(s.Primary ? " (ana)" : "")} — {s.Bounds.Width}x{s.Bounds.Height}",
+                new RECT(s.Bounds.Left, s.Bounds.Top, s.Bounds.Right, s.Bounds.Bottom)))
+            .ToList();
+    }
+}

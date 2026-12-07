@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>OyunCevirmen</AssemblyName>
+    <RootNamespace>OyunCevirmen.App</RootNamespace>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>OyunCevirmen.App.Program</StartupObject>
+    <Version>1.0.0</Version>
+    <Product>Oyun Çevirmen</Product>
+    <Company>Oyun Çevirmen</Company>
+    <Copyright>Oyun Çevirmen</Copyright>
+    <!-- WPF Fluent teması (ThemeMode) .NET 10'da hâlâ "deneysel" uyarısı veriyor. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SatelliteResourceLanguages>tr;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="System.Management" Version="11.0.0" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OyunCevirmen.Core\OyunCevirmen.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.png" />
+    <Resource Include="Assets\app.ico" />
+    <Content Include="..\..\docs\rehber.html" Link="Rehber\rehber.html" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\docs\rehber.html')" />
+  </ItemGroup>
+
+</Project>

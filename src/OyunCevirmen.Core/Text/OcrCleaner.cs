@@ -1,0 +1,101 @@
+using System.Text.RegularExpressions;
+
+namespace OyunCevirmen.Core.Text;
+
+/// <summary>
+/// Yazı tanımanın oyun ekranında ürettiği çöpü temizler: harf-rakam-simge karışımı parçalar ("ou$3e"),
+/// kumanda ipuçları ("[E] Interact" içindeki tuş), tek başına simgeler. "PS5", "R2", "2nd", "100m", "$500"
+/// gibi olağan biçimler korunur.
+/// </summary>
+public static partial class OcrCleaner
+{
+    private const string Junk = "$@#%^*_=|\\~<>{}¢£¥§©®°±µ¶¤";
+    private const string Bullets = "•■□▪▫●○◆◇►▶◀◄·";
+
+    public static string CleanLine(string line)
+    {
+        var kept = new List<string>();
+        foreach (var token in line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var (lead, core, trail) = SplitEdges(token);
+            lead = string.Concat(lead.Where(c => !Bullets.Contains(c)));
+            trail = string.Concat(trail.Where(c => !Bullets.Contains(c)));
+            if (core.Length == 0)
+            {
+                if (lead.Length + trail.Length > 0 && (lead + trail).Any(c => c is '-' or '—' or '…' or '!' or '?')) kept.Add(lead + trail);
+                continue;
+            }
+            var fixedCore = CleanCore(core);
+            if (fixedCore is not null)
+            {
+                kept.Add(lead + fixedCore + trail);
+            }
+            else if (trail.Length > 0 && kept.Count > 0)
+            {
+                // Atılan çöpün ardındaki noktalama cümleye aittir.
+                kept[^1] += trail;
+            }
+        }
+
+        // Göstergenin sayısı satırın başına yapışır ("23m CESARE: Here!", "9? We'll lose").
+        if (kept.Count >= 3 && LeadingNumber().IsMatch(kept[0]) && kept[1].Length > 0 && char.IsUpper(kept[1][0]))
+            kept.RemoveAt(0);
+
+        return string.Join(' ', kept).Trim();
+    }
+
+    /// <summary>En az iki harfli bir sözcüğü olan satır yazıdır; geri kalanı sayı, simge, gösterge.</summary>
+    public static bool IsWords(string text)
+    {
+        if (text.Count(char.IsLetter) < 2) return false;
+        return text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Any(w => w.Count(char.IsLetter) >= 2);
+    }
+
+    /// <summary>Tek başına kumanda/klavye ipucu satırı mı ("[E]", "(X) Select", "Hold F").</summary>
+    public static bool IsButtonPrompt(string text)
+    {
+        var t = text.Trim();
+        if (t.Length == 0) return true;
+        if (ButtonOnly().IsMatch(t)) return true;
+        return false;
+    }
+
+    private static string? CleanCore(string core)
+    {
+        if (core.Length == 0) return null;
+        int letters = core.Count(char.IsLetter);
+        int digits = core.Count(char.IsDigit);
+        bool hasJunk = core.Any(c => Junk.Contains(c));
+        if (letters == 0) return hasJunk && digits == 0 ? null : core;   // "24", "$500", "…"
+        if (!hasJunk && digits == 0) return core;
+        if (!hasJunk && IsUsualMix(core)) return core;
+        // Gerçek sözcüğe yapışmış çöp: baştaki en az 3 harf korunur ("waters2aljd" → "waters").
+        int n = 0;
+        while (n < core.Length && (char.IsLetter(core[n]) || core[n] is '\'' or '’' or '-')) n++;
+        var prefix = core[..n];
+        return prefix.Count(char.IsLetter) >= 3 ? prefix : null;
+    }
+
+    private static bool IsUsualMix(string core) =>
+        core.Split('-').All(part => !part.Any(char.IsDigit) || UsualMix().IsMatch(part));
+
+    private static (string Lead, string Core, string Trail) SplitEdges(string token)
+    {
+        int start = 0, end = token.Length;
+        while (start < end && IsEdge(token[start])) start++;
+        while (end > start && IsEdge(token[end - 1])) end--;
+        return (token[..start], token[start..end], token[end..]);
+    }
+
+    private static bool IsEdge(char c) =>
+        !char.IsLetterOrDigit(c) && !Junk.Contains(c) && c != '$';
+
+    [GeneratedRegex(@"^(?:[A-Za-z]{1,4}\d{1,4}|\d+(?:st|nd|rd|th|s|k|K|m|km|kg|cm|mm|p|x|fps|hp|HP|XP|xp|v|V|D|d|g|G|M)|[xX]\d{1,3}|\d+[.,]\d+[A-Za-z]{0,3}|\d{1,2}[:.]\d{2}(?:am|pm|AM|PM)?)$")]
+    private static partial Regex UsualMix();
+
+    [GeneratedRegex(@"^\d+(?:m|km|ft|yd)?[.?!:;]?$")]
+    private static partial Regex LeadingNumber();
+
+    [GeneratedRegex(@"^[\[\(<]?\s*(?:[A-Z0-9]|LB|RB|LT|RT|L1|L2|R1|R2|L3|R3|ESC|TAB|SHIFT|CTRL|ALT|SPACE|ENTER)\s*[\]\)>]?$")]
+    private static partial Regex ButtonOnly();
+}

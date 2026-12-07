@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>OyunCevirmen.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OyunCevirmen.Tests" />
+    <EmbeddedResource Include="Server\Web\*.html" LogicalName="web/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,29 @@
+namespace OyunCevirmen.App;
+
+/// <summary>
+/// Hesap sistemi (kayıt, giriş, Google ile giriş) ayarları. Supabase projenizin bilgilerini buraya yazın:
+/// Supabase panelinde Project Settings → API (ya da Data API) sayfasındaki "Project URL" ve "anon public" anahtarı.
+/// Anon anahtar herkese açık olacak şekilde tasarlanmıştır; uygulamaya gömmek güvenlidir.
+/// "service_role" anahtarını ASLA buraya yazmayın.
+///
+/// İki alan da boşsa hesap sistemi kapalıdır: uygulama girişsiz ve süresiz çalışır (geliştirme sürümü).
+/// Adım adım kurulum: docs/rehber.html → "Hesap sistemi (Supabase)".
+/// </summary>
+public static class AuthConfig
+{
+    /// <summary>Örnek: https://abcdefghijklmnop.supabase.co</summary>
+    public const string SupabaseUrl = "";
+
+    /// <summary>Supabase "anon public" anahtarı (eyJ... ile başlar) ya da yeni "publishable" anahtar (sb_publishable_...).</summary>
+    public const string SupabaseAnonKey = "";
+
+    /// <summary>Kayıt olmadan kullanılabilecek süre (dakika). Yalnızca çeviri gerçekten çalışırken sayılır.</summary>
+    public const int TrialMinutes = 30;
+
+    /// <summary>Google ile girişte tarayıcının döneceği yerel adres. Supabase → Authentication → URL Configuration →
+    /// Redirect URLs listesine "http://127.0.0.1:53682/**" eklenmelidir.</summary>
+    public const int LoopbackPort = 53682;
+
+    public static bool Enabled =>
+        SupabaseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && SupabaseAnonKey.Length > 20;
+}

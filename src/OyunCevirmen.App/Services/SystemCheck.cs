@@ -1,0 +1,284 @@
+using System.Diagnostics;
+using System.IO;
+using System.Management;
+using OyunCevirmen.App.Ocr;
+using OyunCevirmen.Core.Settings;
+using OyunCevirmen.Core.Translation;
+
+namespace OyunCevirmen.App.Services;
+
+public enum CheckState { Ok, Warning, Error, Info }
+
+/// <summary>Kurulum rehberindeki bir denetim satırı; düzeltme düğmesi isteğe bağlı.</summary>
+public sealed class CheckItem
+{
+    public required string Title { get; init; }
+    public required string Detail { get; init; }
+    public CheckState State { get; init; }
+    public string? ActionText { get; init; }
+    public Func<Task>? Action { get; init; }
+
+    public string Icon => State switch
+    {
+        CheckState.Ok => "✔",
+        CheckState.Warning => "!",
+        CheckState.Error => "✖",
+        _ => "i",
+    };
+
+    public string Color => State switch
+    {
+        CheckState.Ok => "#3DBE7A",
+        CheckState.Warning => "#E3A83B",
+        CheckState.Error => "#E5534B",
+        _ => "#6CA7E8",
+    };
+
+    public bool HasAction => Action is not null;
+}
+
+/// <summary>Kurulumu adım adım denetler ve tek tıkla düzeltme yolları sunar.</summary>
+public static class SystemCheck
+{
+    public const string OcrCapability = "Language.OCR~~~en-US~0.0.1.0";
+
+    public static async Task<IReadOnlyList<CheckItem>> RunAsync(AppController c)
+    {
+        var s = c.Settings;
+        var list = new List<CheckItem>();
+
+        // 1. Windows sürümü
+        var v = Environment.OSVersion.Version;
+        list.Add(v.Build >= 19041
+            ? new CheckItem { Title = "Windows sürümü", Detail = $"Windows {(v.Build >= 22000 ? "11" : "10")} (derleme {v.Build}) — uygun.", State = CheckState.Ok }
+            : new CheckItem { Title = "Windows sürümü", Detail = "Windows 10 sürüm 2004 (derleme 19041) ya da daha yenisi gerekir. Windows Update ile güncelleyin.", State = CheckState.Error });
+
+        // 2. OCR
+        var langs = WindowsOcr.AvailableLanguages();
+        if (WindowsOcr.HasEnglish())
+            list.Add(new CheckItem { Title = "Windows OCR (İngilizce)", Detail = "İngilizce yazı tanıma paketi yüklü: " + string.Join(", ", langs), State = CheckState.Ok });
+        else
+            list.Add(new CheckItem
+            {
+                Title = "Windows OCR (İngilizce)",
+                Detail = langs.Count == 0
+                    ? "Hiç OCR dili yok. İngilizce OCR paketini kurun (yönetici izni ister, ~2 MB) ya da PaddleOCR kullanın."
+                    : $"İngilizce OCR paketi yok; şimdilik '{string.Join(", ", langs)}' ile okunuyor (çoğu yazıyı okur). Daha doğru okuma için İngilizce paketini kurun.",
+                State = langs.Count == 0 ? CheckState.Error : CheckState.Warning,
+                ActionText = "İngilizce OCR paketini kur",
+                Action = () => RunElevatedPowerShell($"Add-WindowsCapability -Online -Name '{OcrCapability}'; Write-Host 'Tamam. Oyun Cevirmen''i yeniden baslatin.'; Start-Sleep 4"),
+            });
+
+        // 3. Ekran kartı
+        var gpus = GpuNames();
+        bool nvidia = gpus.Any(g => g.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase));
+        list.Add(new CheckItem
+        {
+            Title = "Ekran kartı",
+            Detail = gpus.Count == 0 ? "Ekran kartı bilgisi alınamadı." :
+                string.Join(", ", gpus) + (nvidia ? " — Ollama (yerel yapay zekâ) ve PaddleOCR ekran kartında hızlı çalışır." : " — PaddleOCR DirectML ile çalışır; Ollama için NVIDIA önerilir."),
+            State = nvidia ? CheckState.Ok : CheckState.Info,
+        });
+
+        // 4. PaddleOCR
+        list.Add(PaddleOcr.ModelsPresent()
+            ? new CheckItem { Title = "PaddleOCR modelleri", Detail = "İndirilmiş. Kaynak ve Okuma sekmesinden OCR motorunu PaddleOCR yapabilirsiniz.", State = CheckState.Ok }
+            : new CheckItem
+            {
+                Title = "PaddleOCR modelleri (isteğe bağlı)",
+                Detail = "Süslü/renkli oyun yazılarını daha iyi okur, ekran kartında çalışır. ~15 MB.",
+                State = CheckState.Info,
+                ActionText = "Modelleri indir",
+                Action = async () => await PaddleOcr.DownloadAsync(new Progress<string>(m => c.Status(m)), CancellationToken.None),
+            });
+
+        // 5. Gemini
+        var key = c.Options.GeminiApiKey;
+        if (string.IsNullOrWhiteSpace(key))
+            list.Add(new CheckItem
+            {
+                Title = "Google Gemini anahtarı",
+                Detail = "Girilmemiş. En kaliteli çeviri için ücretsiz anahtar alın (Google hesabıyla 1 dakika) ve Çeviri sekmesine yapıştırın.",
+                State = s.MainEngine == EngineKind.Gemini ? CheckState.Warning : CheckState.Info,
+                ActionText = "Anahtar al (tarayıcıda açılır)",
+                Action = () => { Open("https://aistudio.google.com/apikey"); return Task.CompletedTask; },
+            });
+        else
+        {
+            try
+            {
+                var models = await c.Gemini.ListModelsAsync(CancellationToken.None);
+                bool hasModel = models.Contains(s.GeminiModel);
+                list.Add(new CheckItem
+                {
+                    Title = "Google Gemini anahtarı",
+                    Detail = hasModel ? $"Anahtar geçerli, model '{s.GeminiModel}' kullanılabilir."
+                                      : $"Anahtar geçerli ama '{s.GeminiModel}' bulunamadı. Çeviri sekmesinde 'Modelleri getir'e basıp birini seçin (ör. {models.FirstOrDefault()}).",
+                    State = hasModel ? CheckState.Ok : CheckState.Warning,
+                });
+            }
+            catch (Exception e)
+            {
+                list.Add(new CheckItem { Title = "Google Gemini anahtarı", Detail = "Doğrulanamadı: " + e.Message, State = CheckState.Error });
+            }
+        }
+
+        // 6. Ollama
+        bool installed = OllamaInstalled();
+        bool running = await c.Ollama.IsRunningAsync(CancellationToken.None);
+        if (!installed && !running)
+            list.Add(new CheckItem
+            {
+                Title = "Ollama (yerel yapay zekâ, isteğe bağlı)",
+                Detail = "Kurulu değil. İnternetsiz ve ücretsiz çeviri için NVIDIA ekran kartında model çalıştırır.",
+                State = s.MainEngine == EngineKind.Ollama || s.FastEngine == EngineKind.Ollama ? CheckState.Warning : CheckState.Info,
+                ActionText = "Ollama'yı kur",
+                Action = () => { InstallOllama(); return Task.CompletedTask; },
+            });
+        else if (!running)
+            list.Add(new CheckItem
+            {
+                Title = "Ollama",
+                Detail = "Kurulu ama çalışmıyor.",
+                State = CheckState.Warning,
+                ActionText = "Ollama'yı başlat",
+                Action = () => { StartOllama(); return Task.CompletedTask; },
+            });
+        else
+        {
+            IReadOnlyList<string> models = Array.Empty<string>();
+            try { models = await c.Ollama.ListModelsAsync(CancellationToken.None); } catch { }
+            bool has = models.Any(m => m.Equals(s.OllamaModel, StringComparison.OrdinalIgnoreCase) || m.Equals(s.OllamaModel + ":latest", StringComparison.OrdinalIgnoreCase));
+            list.Add(has
+                ? new CheckItem { Title = "Ollama", Detail = $"Çalışıyor, '{s.OllamaModel}' modeli hazır.", State = CheckState.Ok }
+                : new CheckItem
+                {
+                    Title = "Ollama",
+                    Detail = $"Çalışıyor ama '{s.OllamaModel}' modeli indirilmemiş." + (models.Count > 0 ? " Kurulu: " + string.Join(", ", models) : ""),
+                    State = CheckState.Warning,
+                    ActionText = "Modeli indir",
+                    Action = async () => await c.Ollama.PullAsync(s.OllamaModel, new Progress<(string Status, double Fraction)>(p =>
+                        c.Status(p.Fraction >= 0 ? $"Ollama: {p.Status} %{p.Fraction * 100:F0}" : "Ollama: " + p.Status)), CancellationToken.None),
+                });
+        }
+
+        // 7. Ekran yakalama
+        list.Add(c.Overlay.ExcludedFromCapture
+            ? new CheckItem { Title = "Çeviri katmanı", Detail = "Katman ekran yakalamadan hariç; kendi yazısını okumaz.", State = CheckState.Ok }
+            : new CheckItem { Title = "Çeviri katmanı", Detail = "Windows bu katmanı yakalamadan hariç tutamadı; okurken katman kısa süre gizlenecek.", State = CheckState.Warning });
+
+        // 8. Kısayollar
+        list.Add(c.HotkeyErrors.Count == 0
+            ? new CheckItem { Title = "Kısayol tuşları", Detail = $"{s.HotkeyScreen} ekranı çevir, {s.HotkeyLive} canlı bölge, {s.HotkeyLiveScreen} canlı tam ekran, {s.HotkeySelectRegion} bölge seç.", State = CheckState.Ok }
+            : new CheckItem { Title = "Kısayol tuşları", Detail = string.Join(" ", c.HotkeyErrors) + " Kısayollar sekmesinden değiştirin.", State = CheckState.Warning });
+
+        // 9. İkinci ekran
+        if (s.ServerEnabled)
+        {
+            var ip = Core.Server.SubtitleServer.LocalAddresses().FirstOrDefault() ?? "bilgisayar-ip";
+            list.Add(c.Server.IsRunning
+                ? new CheckItem
+                {
+                    Title = "İkinci ekran sunucusu",
+                    Detail = $"Açık: http://{ip}:{c.Server.Port}/ekran — telefon bağlanamıyorsa güvenlik duvarı izni verin (ev ağı).",
+                    State = CheckState.Ok,
+                    ActionText = "Güvenlik duvarı izni ver",
+                    Action = () => AllowFirewall(s.ServerPort),
+                }
+                : new CheckItem { Title = "İkinci ekran sunucusu", Detail = "Başlatılamadı: " + c.Server.LastError, State = CheckState.Error });
+        }
+        else
+        {
+            list.Add(new CheckItem { Title = "İkinci ekran / OBS (isteğe bağlı)", Detail = "Kapalı. PS5 oyuncuları için telefon/tablet/TV tarayıcısında altyazı: PS5 ve İkinci Ekran sekmesi.", State = CheckState.Info });
+        }
+
+        // 10. Kaynak
+        var target = c.ResolveTarget(out var error);
+        list.Add(target is not null
+            ? new CheckItem { Title = "Görüntü kaynağı", Detail = $"{(s.Source == CaptureSourceKind.Screen ? "Ekran" : "Pencere")}: {target.Name} ({target.Bounds.Width}x{target.Bounds.Height}).", State = CheckState.Ok }
+            : new CheckItem { Title = "Görüntü kaynağı", Detail = error, State = CheckState.Warning });
+
+        return list;
+    }
+
+    public static IReadOnlyList<string> GpuNames()
+    {
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_VideoController");
+            return searcher.Get().Cast<ManagementObject>().Select(m => m["Name"]?.ToString() ?? "").Where(n => n.Length > 0)
+                .Where(n => !n.Contains("Basic Display", StringComparison.OrdinalIgnoreCase) && !n.Contains("Virtual", StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        catch
+        {
+            return Array.Empty<string>();
+        }
+    }
+
+    public static string? OllamaPath()
+    {
+        var candidates = new[]
+        {
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Ollama", "ollama app.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Ollama", "ollama.exe"),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Ollama", "ollama.exe"),
+        };
+        return candidates.FirstOrDefault(File.Exists);
+    }
+
+    public static bool OllamaInstalled() => OllamaPath() is not null;
+
+    public static void StartOllama()
+    {
+        var path = OllamaPath();
+        if (path is null) return;
+        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(path)! });
+    }
+
+    /// <summary>winget varsa onunla (resmi paket), yoksa indirme sayfasını açar.</summary>
+    public static void InstallOllama()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo("cmd.exe",
+                "/c title Ollama kuruluyor && winget install --id Ollama.Ollama -e --accept-source-agreements && echo. && echo Kurulum bitti, bu pencereyi kapatabilirsiniz. && pause")
+            { UseShellExecute = true });
+        }
+        catch
+        {
+            Open("https://ollama.com/download/windows");
+        }
+    }
+
+    public static Task AllowFirewall(int port) =>
+        RunElevatedPowerShell(
+            $"netsh advfirewall firewall delete rule name='Oyun Cevirmen {port}' | Out-Null; " +
+            $"netsh advfirewall firewall add rule name='Oyun Cevirmen {port}' dir=in action=allow protocol=TCP localport={port} profile=private; " +
+            "Start-Sleep 2");
+
+    /// <summary>Yönetici izniyle PowerShell çalıştırır (Windows izin penceresi çıkar).</summary>
+    public static async Task RunElevatedPowerShell(string script)
+    {
+        var encoded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+        var psi = new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -EncodedCommand {encoded}")
+        {
+            UseShellExecute = true,
+            Verb = "runas",
+        };
+        try
+        {
+            using var p = Process.Start(psi);
+            if (p is not null) await p.WaitForExitAsync();
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // Kullanıcı izin vermedi.
+        }
+    }
+
+    public static void Open(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (Exception e) { Log.Error("Bağlantı açılamadı", e); }
+    }
+}

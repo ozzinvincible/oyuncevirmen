@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Oyun Çevirmen — OBS katmanı</title>
+<style>
+  /* OBS tarayıcı kaynağı: genişlik/yükseklik oyun görüntüsüyle aynı (ör. 1920x1080). Arka plan saydam. */
+  html, body { margin:0; width:100%; height:100%; background:transparent; overflow:hidden;
+    font-family: "Segoe UI", system-ui, sans-serif; }
+  body.key { background: #00ff00; } /* ?zemin=yesil : donanım keyer / chroma key için */
+  .box { position:absolute; color:#fff; background:rgba(10,14,20,.86); border-radius:.25em;
+    padding:.12em .3em; line-height:1.2; text-shadow:0 1px 2px #000; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .bar { position:absolute; left:50%; transform:translateX(-50%); bottom:7vh; max-width:80vw; text-align:center;
+    font-size:4.2vh; color:#fff; background:rgba(10,14,20,.82); padding:.3em .8em; border-radius:.35em;
+    text-shadow:0 2px 3px #000; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+(() => {
+  const p = new URLSearchParams(location.search);
+  if (p.get('zemin') === 'yesil') document.body.classList.add('key');
+  const scale = parseFloat(p.get('olcek') || '1');
+  const barOnly = p.get('mod') === 'bant';
+  const root = document.getElementById('root');
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  function render(s) {
+    let html = '';
+    const bar = [];
+    for (const it of s.items) {
+      if (it.box && !barOnly) {
+        const b = it.box;
+        const fs = Math.max(1.4, (it.lh || 0.03) * 100 * 0.82 * scale);
+        html += `<div class="box" style="left:${b.l*100}vw;top:${b.t*100}vh;min-width:${(b.r-b.l)*100}vw;max-width:${Math.max((b.r-b.l)*100*1.6, 20)}vw;font-size:${fs}vh">${esc(it.tr)}</div>`;
+      } else bar.push(esc(it.tr));
+    }
+    if (bar.length) html += `<div class="bar" style="font-size:${4.2*scale}vh">${bar.join('<br>')}</div>`;
+    root.innerHTML = html;
+  }
+  let v = 0;
+  (async function loop() {
+    while (true) {
+      try {
+        const r = await fetch('/api/durum?v=' + v, { cache: 'no-store' });
+        const s = await r.json();
+        if (s.v !== v) { v = s.v; render(s); }
+      } catch (e) { await new Promise(r => setTimeout(r, 2000)); }
+    }
+  })();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+using System.IO;
+using System.Threading;
+using System.Windows;
+using System.Windows.Threading;
+using OyunCevirmen.App.Services;
+using OyunCevirmen.App.UI;
+using Velopack;
+using Forms = System.Windows.Forms;
+
+namespace OyunCevirmen.App;
+
+public static class Program
+{
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        // Velopack: kurulum/güncelleme/kaldırma kancaları en başta çalışmalı.
+        VelopackApp.Build().Run();
+
+#if DEBUG
+        if (args.Contains("--uishot"))
+            return UiShots.Run(args);
+#endif
+        if (args.Contains("--authtest"))
+            return AuthSelfTest.Run(args);
+
+        if (args.Contains("--selftest"))
+            return SelfTest.Run(args);
+
+        using var mutex = new Mutex(true, "OyunCevirmen.TekKopya", out bool first);
+        if (!first)
+        {
+            // Zaten açık: açık olana "pencereni göster" de.
+            try { using var e = EventWaitHandle.OpenExisting("OyunCevirmen.Goster"); e.Set(); } catch { }
+            return 0;
+        }
+
+        var app = new App();
+        return app.Run();
+    }
+}
+
+public sealed class App : Application
+{
+    private AppController? _controller;
+    private MainWindow? _main;
+    private Forms.NotifyIcon? _tray;
+    private EventWaitHandle? _showSignal;
+
+    public App()
+    {
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        DispatcherUnhandledException += (_, e) =>
+        {
+            Log.Error("Beklenmeyen hata", e.Exception);
+            MessageBox.Show("Beklenmeyen bir hata oluştu:\n\n" + e.Exception.Message + "\n\nAyrıntılar günlük dosyasında: " + Log.PathName,
+                "Oyun Çevirmen", MessageBoxButton.OK, MessageBoxImage.Warning);
+            e.Handled = true;
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+        {
+            Log.Error("Görev hatası", e.Exception);
+            e.SetObserved();
+        };
+    }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        _controller = new AppController(Dispatcher);
+        _controller.Initialize();
+        _controller.Access = new AccessManager(_controller, Dispatcher);
+
+        _main = new MainWindow(_controller);
+        CreateTray();
+
+        _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "OyunCevirmen.Goster");
+        var t = new Thread(() =>
+        {
+            while (_showSignal.WaitOne())
+                Dispatcher.InvokeAsync(() => ShowMain());
+        }) { IsBackground = true };
+        t.Start();
+
+        if (!_controller.Settings.StartMinimized || !_controller.Settings.FirstRunDone) ShowMain();
+        else _tray!.ShowBalloonTip(3000, "Oyun Çevirmen", $"Arka planda çalışıyor. {_controller.Settings.HotkeyScreen}: ekranı çevir.", Forms.ToolTipIcon.Info);
+    }
+
+    public void ShowMain(string? tab = null)
+    {
+        if (_main is null) return;
+        if (tab is not null) _main.SelectTab(tab);
+        _main.Show();
+        if (_main.WindowState == WindowState.Minimized) _main.WindowState = WindowState.Normal;
+        _main.Activate();
+    }
+
+    private void CreateTray()
+    {
+        var c = _controller!;
+        System.Drawing.Icon icon;
+        var res = GetResourceStream(new Uri("pack://application:,,,/Assets/app.ico"));
+        icon = res is null ? System.Drawing.SystemIcons.Application : new System.Drawing.Icon(res.Stream);
+
+        var menu = new Forms.ContextMenuStrip();
+        menu.Items.Add($"Ekranı çevir ({c.Settings.HotkeyScreen})", null, (_, _) => _ = c.ToggleScreenAsync());
+        menu.Items.Add($"Canlı bölge çevirisi ({c.Settings.HotkeyLive})", null, (_, _) => c.ToggleLive());
+        menu.Items.Add($"Canlı tam ekran ({c.Settings.HotkeyLiveScreen})", null, (_, _) => c.ToggleLiveScreen());
+        menu.Items.Add($"Bölge seç ({c.Settings.HotkeySelectRegion})", null, (_, _) => _ = c.SelectRegionAsync());
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add("Ayarlar", null, (_, _) => ShowMain());
+        menu.Items.Add("Kurulum Rehberi", null, (_, _) => ShowMain("rehber"));
+        if (c.Access is { Enabled: true } access)
+            menu.Items.Add("Hesap", null, (_, _) => { if (access.SignedIn) ShowMain("ana"); else access.RequestLogin(); });
+        menu.Items.Add(new Forms.ToolStripSeparator());
+        menu.Items.Add("Çıkış", null, (_, _) => Quit());
+
+        _tray = new Forms.NotifyIcon
+        {
+            Icon = icon,
+            Text = "Oyun Çevirmen",
+            Visible = true,
+            ContextMenuStrip = menu,
+        };
+        _tray.DoubleClick += (_, _) => ShowMain();
+    }
+
+    public void Quit()
+    {
+        try
+        {
+            _controller?.Access?.Save();
+            _controller?.Updater.ApplyOnExit();
+            if (_tray is not null) { _tray.Visible = false; _tray.Dispose(); }
+            _main?.AllowClose();
+            _main?.Close();
+            _controller?.Dispose();
+        }
+        catch (Exception e) { Log.Error("Çıkış", e); }
+        Shutdown();
+    }
+}

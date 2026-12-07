@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oyun Çevirmen</title>
+<style>
+  body { margin:0; background:#0b0f14; color:#eef1f4; font-family:"Segoe UI", system-ui, sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; padding:32px 20px; }
+  h1 { font-size:28px; margin:0 0 6px; }
+  p { color:#aab4bf; line-height:1.55; }
+  a.card { display:block; text-decoration:none; color:inherit; background:#141a22; border:1px solid #243040;
+    border-radius:14px; padding:18px 20px; margin:14px 0; }
+  a.card:hover { border-color:#4cc38a; }
+  a.card b { font-size:20px; display:block; margin-bottom:4px; }
+  code { background:#1d2530; padding:2px 6px; border-radius:6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Oyun Çevirmen</h1>
+  <p>Bu sayfa bilgisayarınızdaki Oyun Çevirmen uygulamasından geliyor. Bir görünüm seçin:</p>
+  <a class="card" href="/ekran"><b>📱 İkinci ekran</b>Telefon, tablet ya da TV tarayıcısında büyük, canlı altyazı.</a>
+  <a class="card" href="/obs"><b>🎥 OBS katmanı</b>OBS'te <i>Tarayıcı Kaynağı</i> olarak ekleyin (1920×1080). Çeviriler oyun yazılarının üstüne basılır.
+    Seçenekler: <code>/obs?mod=bant</code> (yalnız alt bant), <code>/obs?zemin=yesil</code> (yeşil zemin, keyer için).</a>
+  <p>Geliştiriciler için: <code>/api/durum</code> JSON verir; <code>?v=sürüm</code> eklenirse değişiklik olana kadar bekler.</p>
+</div>
+</body>
+</html>

@@ -1,0 +1,671 @@
+<Window x:Class="OyunCevirmen.App.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:OyunCevirmen.App.UI"
+        Title="Oyun Çevirmen" Width="1080" Height="760" MinWidth="860" MinHeight="560"
+        WindowStartupLocation="CenterScreen" ThemeMode="Dark" Icon="/Assets/app.ico">
+    <Window.Resources>
+        <ui:EnumStringConverter x:Key="EnumStr" />
+        <BooleanToVisibilityConverter x:Key="BoolVis" />
+        <Style x:Key="H1" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,6" />
+        </Style>
+        <Style x:Key="H2" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,18,0,6" />
+        </Style>
+        <Style x:Key="Note" TargetType="TextBlock">
+            <Setter Property="Opacity" Value="0.72" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,2,0,6" />
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="#14FFFFFF" />
+            <Setter Property="BorderBrush" Value="#22FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16" />
+            <Setter Property="Margin" Value="0,6,0,6" />
+        </Style>
+        <Style x:Key="Field" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,12,0" />
+        </Style>
+        <Style x:Key="BigButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinWidth" Value="200" />
+            <Setter Property="Height" Value="64" />
+            <Setter Property="Margin" Value="0,0,10,10" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="14,6" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Alt durum çubuğu -->
+        <Border DockPanel.Dock="Bottom" Padding="14,8" Background="#10FFFFFF" BorderBrush="#22FFFFFF" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <TextBlock x:Name="ModeText" DockPanel.Dock="Right" Opacity="0.8" />
+                <TextBlock x:Name="StatusText" Text="Hazır." TextTrimming="CharacterEllipsis" Opacity="0.85" />
+            </DockPanel>
+        </Border>
+
+        <TabControl x:Name="Tabs" TabStripPlacement="Left" Padding="0" BorderThickness="0">
+            <TabControl.Resources>
+                <Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}">
+                    <Setter Property="MinWidth" Value="190" />
+                    <Setter Property="Padding" Value="14,10" />
+                    <Setter Property="FontSize" Value="14" />
+                </Style>
+            </TabControl.Resources>
+
+            <!-- ================= ANA SAYFA ================= -->
+            <TabItem Header="🏠  Ana Sayfa" Tag="ana">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24,18">
+                        <TextBlock Style="{StaticResource H1}" Text="Oyun Çevirmen" />
+                        <TextBlock Style="{StaticResource Note}" Text="Oyunu açın, kısayola basın: ekrandaki İngilizce yazılar Türkçesiyle üstüne yazılır. Pencere kapansa da uygulama sağ alttaki simgede çalışmaya devam eder." />
+
+                        <Border x:Name="AccountCard" Style="{StaticResource Card}" Visibility="Collapsed">
+                            <DockPanel>
+                                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                    <Button x:Name="AccountButton" Content="Giriş yap / Kayıt ol" Style="{DynamicResource AccentButtonStyle}" Click="Account_Click" />
+                                    <Button x:Name="SignOutButton" Margin="8,0,0,0" Content="Çıkış yap" Click="SignOut_Click" Visibility="Collapsed" />
+                                </WrapPanel>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="AccountTitle" FontWeight="SemiBold" FontSize="15" />
+                                    <TextBlock x:Name="AccountDetail" Opacity="0.75" TextWrapping="Wrap" Margin="0,2,12,0" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Style="{StaticResource Field}" Text="Oyun profili" />
+                                <ComboBox x:Name="HomeProfile" Grid.Column="1" DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="HomeProfile_Changed" />
+                                <Button Grid.Column="2" Margin="10,0,0,0" Content="Profilleri düzenle" Click="GoProfiles_Click" />
+                            </Grid>
+                        </Border>
+                        <TextBlock x:Name="EngineSummary" Style="{StaticResource Note}" />
+
+                        <WrapPanel Margin="0,10,0,0">
+                            <Button x:Name="BtnScreen" Style="{StaticResource BigButton}" Click="BtnScreen_Click">
+                                <StackPanel><TextBlock FontSize="16" FontWeight="SemiBold" Text="🖥  Ekranı çevir" /><TextBlock x:Name="KeyScreen" Opacity="0.7" /></StackPanel>
+                            </Button>
+                            <Button x:Name="BtnLive" Style="{StaticResource BigButton}" Click="BtnLive_Click">
+                                <StackPanel><TextBlock x:Name="LiveTitle" FontSize="16" FontWeight="SemiBold" Text="▶  Canlı altyazı" /><TextBlock x:Name="KeyLive" Opacity="0.7" /></StackPanel>
+                            </Button>
+                            <Button x:Name="BtnLiveScreen" Style="{StaticResource BigButton}" Click="BtnLiveScreen_Click">
+                                <StackPanel><TextBlock x:Name="LiveScreenTitle" FontSize="16" FontWeight="SemiBold" Text="▶  Canlı tam ekran" /><TextBlock x:Name="KeyLiveScreen" Opacity="0.7" /></StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource BigButton}" Click="BtnVision_Click">
+                                <StackPanel><TextBlock FontSize="16" FontWeight="SemiBold" Text="✨  Gemini görsel çeviri" /><TextBlock x:Name="KeyVision" Opacity="0.7" /></StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource BigButton}" Click="BtnRegion_Click">
+                                <StackPanel><TextBlock FontSize="16" FontWeight="SemiBold" Text="⬚  Okuma bölgesi seç" /><TextBlock x:Name="KeyRegion" Opacity="0.7" /></StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource BigButton}" Click="BtnSample_Click">
+                                <StackPanel><TextBlock FontSize="16" FontWeight="SemiBold" Text="👁  Örnek göster" /><TextBlock Opacity="0.7" Text="Görünümü dene" /></StackPanel>
+                            </Button>
+                        </WrapPanel>
+
+                        <TextBlock Style="{StaticResource H2}" Text="Son çeviri" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock x:Name="LastTr" FontSize="18" TextWrapping="Wrap" Text="—" />
+                                <TextBlock x:Name="LastEn" Style="{StaticResource Note}" />
+                                <Button HorizontalAlignment="Left" Margin="0,6,0,0" Content="Kopyala" Click="CopyLast_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource H2}" Text="Olaylar" />
+                        <ListBox x:Name="LogList" Height="170" FontSize="13" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= KAYNAK VE OKUMA ================= -->
+            <TabItem Header="🎯  Kaynak ve Okuma" Tag="kaynak">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24,18">
+                        <TextBlock Style="{StaticResource H1}" Text="Görüntü kaynağı ve yazı tanıma" />
+
+                        <TextBlock Style="{StaticResource H2}" Text="Görüntü nereden okunacak?" />
+                        <RadioButton x:Name="SrcScreen" GroupName="src" Content="Ekran — PC oyunu (oyunu Kenarlıksız Pencere / Borderless modunda açın)" Checked="Source_Changed" />
+                        <StackPanel Orientation="Horizontal" Margin="28,6,0,8">
+                            <TextBlock Style="{StaticResource Field}" Text="Monitör" />
+                            <ComboBox x:Name="MonitorBox" MinWidth="320" SelectionChanged="Monitor_Changed" />
+                        </StackPanel>
+                        <RadioButton x:Name="SrcWindow" GroupName="src" Content="Pencere — PS5 Remote Play, chiaki-ng, yakalama kartı yazılımı ya da OBS projektörü" Checked="Source_Changed" />
+                        <Grid Margin="28,6,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox x:Name="WindowBox" IsEditable="True" Text="{Binding WindowTitle, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Grid.Column="1" Margin="8,0,0,0" Content="Yenile" Click="RefreshWindows_Click" />
+                            <Button Grid.Column="2" Margin="8,0,0,0" Content="🎮 PS5 penceresini bul" Click="FindPs5_Click" />
+                        </Grid>
+                        <TextBlock Margin="28,4,0,0" Style="{StaticResource Note}" Text="Pencere başka pencerelerin arkasında kalabilir ama simge durumuna küçültülmemeli. Başlıkta geçen bir parça yazmanız yeterli (ör. 'PS Remote Play')." />
+
+                        <TextBlock Style="{StaticResource H2}" Text="Okuma bölgesi (canlı altyazı için)" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="RegionText" Style="{StaticResource Field}" />
+                            <Button Content="Bölgeyi çiz" Click="BtnRegion_Click" />
+                            <Button Margin="8,0,0,0" Content="Alt yarı" Click="RegionPreset_Click" Tag="0.05,0.55,0.95,0.97" />
+                            <Button Margin="8,0,0,0" Content="Altyazı bandı" Click="RegionPreset_Click" Tag="0.15,0.72,0.85,0.96" />
+                            <Button Margin="8,0,0,0" Content="Üst bölge" Click="RegionPreset_Click" Tag="0.02,0.03,0.98,0.30" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <TextBlock Style="{StaticResource Field}" Text="Canlı okuma hızı (kare/sn)" />
+                            <Slider x:Name="FpsSlider" Width="220" Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding LiveFps}" />
+                            <TextBlock Margin="10,0" VerticalAlignment="Center" Text="{Binding LiveFps}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource Field}" Text="Canlı tam ekran aralığı (ms)" />
+                            <TextBox Width="100" Text="{Binding LiveScreenIntervalMs, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+
+                        <TextBlock Style="{StaticResource H2}" Text="Yazı tanıma (OCR)" />
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Field}" Text="Motor" />
+                            <ComboBox x:Name="OcrBox" MinWidth="320" SelectedValuePath="Tag" SelectedValue="{Binding Ocr, Converter={StaticResource EnumStr}}" SelectionChanged="Ocr_Changed">
+                                <ComboBoxItem Tag="Windows" Content="Windows OCR (hızlı, kurulum gerektirmez)" />
+                                <ComboBoxItem Tag="Paddle" Content="PaddleOCR (ekran kartı, süslü yazılarda daha iyi)" />
+                            </ComboBox>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <TextBlock Style="{StaticResource Field}" Text="Windows OCR dili" />
+                            <ComboBox x:Name="OcrLangBox" MinWidth="200" SelectionChanged="OcrLang_Changed" />
+                            <Button Margin="8,0,0,0" Content="İngilizce OCR paketini kur" Click="InstallOcrLang_Click" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                            <CheckBox x:Name="PaddleGpu" Content="PaddleOCR ekran kartını kullansın (DirectML)" IsChecked="{Binding PaddleUseGpu}" Checked="Ocr_Changed" Unchecked="Ocr_Changed" />
+                            <Button Margin="16,0,0,0" Content="PaddleOCR modellerini indir (~15 MB)" Click="DownloadPaddle_Click" />
+                        </StackPanel>
+                        <TextBlock x:Name="OcrInfo" Style="{StaticResource Note}" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= ÇEVİRİ ================= -->
+            <TabItem Header="🌐  Çeviri" Tag="ceviri">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24,18">
+                        <TextBlock Style="{StaticResource H1}" Text="Çeviri motorları" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Field}" Text="Ana motor" Width="110" />
+                                    <ComboBox x:Name="MainEngineBox" MinWidth="300" SelectedValuePath="Tag" SelectedValue="{Binding MainEngine, Converter={StaticResource EnumStr}}">
+                                        <ComboBoxItem Tag="Gemini" Content="Google Gemini (en kaliteli, bağlamı anlar)" />
+                                        <ComboBoxItem Tag="Ollama" Content="Ollama — yerel, NVIDIA ekran kartı (ücretsiz, internetsiz)" />
+                                        <ComboBoxItem Tag="GoogleFree" Content="Google Çeviri (ücretsiz, anahtarsız)" />
+                                        <ComboBoxItem Tag="OpenAiCompatible" Content="OpenAI uyumlu sunucu (LM Studio vb.)" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <CheckBox Margin="0,10,0,0" IsChecked="{Binding HybridEnabled}" Content="Melez mod: önce hızlı motor hemen göstersin, ana motorun çevirisi gelince yerine geçsin" />
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <TextBlock Style="{StaticResource Field}" Text="Hızlı / yedek" Width="110" />
+                                    <ComboBox MinWidth="300" SelectedValuePath="Tag" SelectedValue="{Binding FastEngine, Converter={StaticResource EnumStr}}">
+                                        <ComboBoxItem Tag="GoogleFree" Content="Google Çeviri (ücretsiz)" />
+                                        <ComboBoxItem Tag="Ollama" Content="Ollama (yerel, ekran kartı)" />
+                                        <ComboBoxItem Tag="Gemini" Content="Google Gemini" />
+                                        <ComboBoxItem Tag="OpenAiCompatible" Content="OpenAI uyumlu sunucu" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Note}" Text="Ana motor çalışmazsa (kota, internet, anahtar) çeviri otomatik olarak yedek motorla sürer." />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource H2}" Text="Google Gemini" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Note}" Text="Ücretsiz anahtar: aistudio.google.com/apikey adresinde Google hesabınızla 'Create API key'. Ücretsiz kullanımda dakika/gün sınırı vardır ve Google gönderilen metni ürünlerini geliştirmek için kullanabilir." />
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Field}" Text="API anahtarı" />
+                                    <PasswordBox x:Name="GeminiKey" Grid.Column="1" PasswordChanged="GeminiKey_Changed" />
+                                    <Button Grid.Column="2" Margin="8,0,0,0" Content="Anahtar al" Click="GetGeminiKey_Click" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Field}" Text="Model" />
+                                    <ComboBox x:Name="GeminiModelBox" Grid.Column="1" IsEditable="True" Text="{Binding GeminiModel, UpdateSourceTrigger=PropertyChanged}" />
+                                    <Button Grid.Column="2" Margin="8,0,0,0" Content="Modelleri getir" Click="GeminiModels_Click" />
+                                    <Button Grid.Column="3" Margin="8,0,0,0" Content="Dene" Click="TestGemini_Click" />
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <TextBlock Style="{StaticResource Field}" Text="İstekler arası en az (ms)" />
+                                    <TextBox Width="90" Text="{Binding GeminiMinIntervalMs, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Style="{StaticResource Note}" Margin="10,0,0,0" VerticalAlignment="Center" Text="Ücretsiz katmanda kota dolarsa artırın (ör. 4000)." />
+                                </StackPanel>
+                                <TextBlock x:Name="GeminiInfo" Style="{StaticResource Note}" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource H2}" Text="Ollama — NVIDIA ekran kartında yerel yapay zekâ" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Note}" Text="İnternetsiz ve ücretsiz. Önerilen model: 12-16 GB ekran kartı belleği için 'gemma3:12b' ya da 'qwen3:14b'; 8 GB için 'gemma3:4b'. İlk indirme birkaç GB'tır." />
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Field}" Text="Adres" />
+                                    <TextBox Grid.Column="1" Text="{Binding OllamaUrl, UpdateSourceTrigger=PropertyChanged}" />
+                                </Grid>
+                                <Grid Margin="0,8,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Field}" Text="Model" />
+                                    <ComboBox x:Name="OllamaModelBox" Grid.Column="1" IsEditable="True" Text="{Binding OllamaModel, UpdateSourceTrigger=PropertyChanged}">
+                                        <ComboBoxItem Content="gemma3:12b" />
+                                        <ComboBoxItem Content="qwen3:14b" />
+                                        <ComboBoxItem Content="gemma3:4b" />
+                                        <ComboBoxItem Content="qwen3:8b" />
+                                    </ComboBox>
+                                    <Button Grid.Column="2" Margin="8,0,0,0" Content="Kurulu modeller" Click="OllamaModels_Click" />
+                                </Grid>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <Button Margin="0,0,8,0" Content="Ollama'yı kur" Click="InstallOllama_Click" />
+                                    <Button Margin="0,0,8,0" Content="Ollama'yı başlat" Click="StartOllama_Click" />
+                                    <Button Margin="0,0,8,0" Content="Modeli indir" Click="PullOllama_Click" />
+                                    <Button Margin="0,0,8,0" Content="Dene" Click="TestOllama_Click" />
+                                </WrapPanel>
+                                <ProgressBar x:Name="OllamaProgress" Height="6" Margin="0,8,0,0" Visibility="Collapsed" Maximum="1" />
+                                <TextBlock x:Name="OllamaInfo" Style="{StaticResource Note}" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource H2}" Text="OpenAI uyumlu sunucu (isteğe bağlı)" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="110" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition />
+                                        <RowDefinition />
+                                        <RowDefinition />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Style="{StaticResource Field}" Text="Adres" />
+                                    <TextBox Grid.Column="1" Text="{Binding OpenAiUrl, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="1" Style="{StaticResource Field}" Text="Model" Margin="0,8,12,0" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Margin="0,8,0,0" Text="{Binding OpenAiModel, UpdateSourceTrigger=PropertyChanged}" />
+                                    <TextBlock Grid.Row="2" Style="{StaticResource Field}" Text="Anahtar" Margin="0,8,12,0" />
+                                    <PasswordBox x:Name="OpenAiKey" Grid.Row="2" Grid.Column="1" Margin="0,8,0,0" PasswordChanged="OpenAiKey_Changed" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource H2}" Text="Hazır çeviriler ve önbellek" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <CheckBox IsChecked="{Binding UsePacks}" Content="Hazır çeviri paketlerini kullan (ekrandaki cümle pakette varsa anında gösterilir)" />
+                                <TextBlock x:Name="CacheInfo" Style="{StaticResource Note}" />
+                                <WrapPanel>
+                                    <Button Margin="0,0,8,0" Content="Bu profilin önbelleğini temizle" Click="ClearCache_Click" />
+                                    <Button Content="Paket seç (Profiller sekmesi)" Click="GoProfiles_Click" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= PROFİLLER ================= -->
+            <TabItem Header="🎮  Oyun Profilleri" Tag="profil">
+                <Grid Margin="24,18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="220" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <DockPanel Margin="0,0,16,0">
+                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource H1}" Text="Profiller" />
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                            <Button HorizontalAlignment="Stretch" Content="+ Yeni profil" Click="NewProfile_Click" />
+                            <Button HorizontalAlignment="Stretch" Margin="0,6,0,0" Content="Sil" Click="DeleteProfile_Click" />
+                        </StackPanel>
+                        <ListBox x:Name="ProfileList" DisplayMemberPath="Name" SelectionChanged="ProfileList_Changed" />
+                    </DockPanel>
+                    <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="ProfileEditor">
+                            <TextBlock Style="{StaticResource Note}" Text="Her oyun için ayrı profil açın: yapay zekâ oyunu tanır, karakter ve yer adlarını sözlüğe göre çevirir, okuma bölgesi ve önbellek oyuna özel olur." />
+                            <TextBlock Style="{StaticResource H2}" Text="Oyunun adı" />
+                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Style="{StaticResource H2}" Text="Oyun hakkında (çevirmene not)" />
+                            <TextBox Height="90" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Text="{Binding Context, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Style="{StaticResource Note}" Text="Ör: 'Vahşi Batı'da geçen açık dünya oyunu. Kovboy argosu, samimi ve sert konuşmalar. Arthur ve Dutch adları çevrilmez.'" />
+                            <TextBlock Style="{StaticResource H2}" Text="Terim sözlüğü" />
+                            <TextBlock Style="{StaticResource Note}" Text="Soldaki İngilizce ifade her zaman sağdaki gibi çevrilir. Sağ boş bırakılırsa ifade çevrilmeden kalır (ad, unvan)." />
+                            <DataGrid x:Name="GlossaryGrid" Height="220" AutoGenerateColumns="False" CanUserAddRows="True" CanUserDeleteRows="True" ItemsSource="{Binding Glossary}" HeadersVisibility="Column">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="İngilizce" Binding="{Binding Source}" Width="*" />
+                                    <DataGridTextColumn Header="Türkçe" Binding="{Binding Target}" Width="*" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock Style="{StaticResource H2}" Text="Hazır çeviri paketi" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox IsReadOnly="True" Text="{Binding PackPath}" />
+                                <Button Grid.Column="1" Margin="8,0,0,0" Content="Seç…" Click="PickPack_Click" />
+                                <Button Grid.Column="2" Margin="8,0,0,0" Content="GameTranslator yamaları" Click="PickGameTranslatorPack_Click" />
+                                <Button Grid.Column="3" Margin="8,0,0,0" Content="Kaldır" Click="RemovePack_Click" />
+                            </Grid>
+                            <TextBlock x:Name="PackInfo" Style="{StaticResource Note}" />
+                            <TextBlock Style="{StaticResource H2}" Text="Bu oyunun penceresi (isteğe bağlı)" />
+                            <TextBox Text="{Binding WindowTitle, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Style="{StaticResource Note}" Text="Doluysa ve kaynak 'Pencere' ise bu profil açıkken bu pencere okunur." />
+                            <WrapPanel Margin="0,14,0,0">
+                                <Button Margin="0,0,8,0" Content="✔ Bu profili kullan" Click="UseProfile_Click" />
+                                <Button Margin="0,0,8,0" Content="Bölgeyi bu profile özel yap" Click="ProfileRegion_Click" />
+                                <Button Content="Önbellekten paket dışa aktar" Click="ExportPack_Click" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </TabItem>
+
+            <!-- ================= GÖRÜNÜM ================= -->
+            <TabItem Header="🎨  Görünüm" Tag="gorunum">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24,18">
+                        <TextBlock Style="{StaticResource H1}" Text="Çevirilerin görünümü" />
+                        <TextBlock Style="{StaticResource H2}" Text="Canlı altyazının yeri" />
+                        <ComboBox HorizontalAlignment="Left" MinWidth="380" SelectedValuePath="Tag" SelectedValue="{Binding Placement, Converter={StaticResource EnumStr}}">
+                            <ComboBoxItem Tag="CoverRegion" Content="İngilizce yazının üstünü örtsün" />
+                            <ComboBoxItem Tag="AboveRegion" Content="İngilizce yazının hemen üstünde dursun" />
+                            <ComboBoxItem Tag="BottomBar" Content="Ekranın altında bant" />
+                        </ComboBox>
+                        <Grid Margin="0,16,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="230" />
+                                <ColumnDefinition Width="260" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource Field}" Text="Yazı boyutu çarpanı" />
+                            <Slider Grid.Column="1" Minimum="0.6" Maximum="2" Value="{Binding FontScale}" />
+                            <TextBlock Grid.Column="2" Margin="10,0" VerticalAlignment="Center" Text="{Binding FontScale, StringFormat=×{0:0.00}}" />
+
+                            <TextBlock Grid.Row="1" Style="{StaticResource Field}" Margin="0,12,12,0" Text="Arka plan koyuluğu (%)" />
+                            <Slider Grid.Row="1" Grid.Column="1" Margin="0,12,0,0" Minimum="0" Maximum="100" Value="{Binding BackgroundOpacity}" />
+                            <TextBlock Grid.Row="1" Grid.Column="2" Margin="10,12,0,0" VerticalAlignment="Center" Text="{Binding BackgroundOpacity}" />
+
+                            <TextBlock Grid.Row="2" Style="{StaticResource Field}" Margin="0,12,12,0" Text="Bant yazı boyutu (1080p'de)" />
+                            <Slider Grid.Row="2" Grid.Column="1" Margin="0,12,0,0" Minimum="16" Maximum="64" Value="{Binding BarFontSize}" />
+                            <TextBlock Grid.Row="2" Grid.Column="2" Margin="10,12,0,0" VerticalAlignment="Center" Text="{Binding BarFontSize, StringFormat={}{0:0}}" />
+
+                            <TextBlock Grid.Row="3" Style="{StaticResource Field}" Margin="0,12,12,0" Text="Bandın alttan uzaklığı (%)" />
+                            <Slider Grid.Row="3" Grid.Column="1" Margin="0,12,0,0" Minimum="0" Maximum="40" Value="{Binding BarBottomPercent}" />
+                            <TextBlock Grid.Row="3" Grid.Column="2" Margin="10,12,0,0" VerticalAlignment="Center" Text="{Binding BarBottomPercent, StringFormat={}{0:0}}" />
+
+                            <TextBlock Grid.Row="4" Style="{StaticResource Field}" Margin="0,12,12,0" Text="Yazı rengi" />
+                            <TextBox Grid.Row="4" Grid.Column="1" Margin="0,12,0,0" Text="{Binding TextColor, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Row="4" Grid.Column="2" Margin="10,12,0,0" Style="{StaticResource Note}" Text="#FFFFFF, #FFE066, Yellow…" />
+
+                            <TextBlock Grid.Row="5" Style="{StaticResource Field}" Margin="0,12,12,0" Text="Arka plan rengi" />
+                            <TextBox Grid.Row="5" Grid.Column="1" Margin="0,12,0,0" Text="{Binding BackgroundColor, UpdateSourceTrigger=PropertyChanged}" />
+
+                            <TextBlock Grid.Row="6" Style="{StaticResource Field}" Margin="0,12,12,0" Text="Yazı tipi" />
+                            <ComboBox Grid.Row="6" Grid.Column="1" Margin="0,12,0,0" IsEditable="True" Text="{Binding FontFamily, UpdateSourceTrigger=PropertyChanged}">
+                                <ComboBoxItem Content="Segoe UI" />
+                                <ComboBoxItem Content="Segoe UI Variable Display" />
+                                <ComboBoxItem Content="Arial" />
+                                <ComboBoxItem Content="Verdana" />
+                                <ComboBoxItem Content="Bahnschrift" />
+                                <ComboBoxItem Content="Trebuchet MS" />
+                            </ComboBox>
+
+                            <TextBlock Grid.Row="7" Style="{StaticResource Field}" Margin="0,12,12,0" Text="Tam ekran çeviri süresi (sn)" />
+                            <TextBox Grid.Row="7" Grid.Column="1" Margin="0,12,0,0" Text="{Binding ScreenTranslateSeconds, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Row="7" Grid.Column="2" Margin="10,12,0,0" Style="{StaticResource Note}" Text="0: kısayola yeniden basılana kadar kalır." />
+                        </Grid>
+                        <CheckBox Margin="0,14,0,0" IsChecked="{Binding ShowSourceInBar}" Content="Altyazıda İngilizce aslını da küçük göster" />
+                        <Button HorizontalAlignment="Left" Margin="0,16,0,0" Content="👁 Örnek göster" Click="BtnSample_Click" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= KISAYOLLAR ================= -->
+            <TabItem Header="⌨  Kısayollar" Tag="kisayol">
+                <StackPanel Margin="24,18">
+                    <TextBlock Style="{StaticResource H1}" Text="Kısayol tuşları" />
+                    <TextBlock Style="{StaticResource Note}" Text="Oyun öndeyken de çalışır. Yazım: F9, Ctrl+F10, Ctrl+Shift+T, Alt+Q. Değiştirdikten sonra 'Uygula'ya basın." />
+                    <Grid Margin="0,10,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="260" />
+                            <ColumnDefinition Width="220" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Field}" Text="Ekranı çevir / kapat" />
+                        <TextBox Grid.Column="1" Margin="0,4" Text="{Binding HotkeyScreen, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource Field}" Text="Canlı altyazı aç / kapat" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Margin="0,4" Text="{Binding HotkeyLive, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="2" Style="{StaticResource Field}" Text="Canlı tam ekran aç / kapat" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Margin="0,4" Text="{Binding HotkeyLiveScreen, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="3" Style="{StaticResource Field}" Text="Okuma bölgesi seç" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Margin="0,4" Text="{Binding HotkeySelectRegion, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="4" Style="{StaticResource Field}" Text="Katmanı gizle / göster" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Margin="0,4" Text="{Binding HotkeyToggleOverlay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="5" Style="{StaticResource Field}" Text="Gemini görsel çeviri" />
+                        <TextBox Grid.Row="5" Grid.Column="1" Margin="0,4" Text="{Binding HotkeyVision, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                    <Button HorizontalAlignment="Left" Margin="0,14,0,0" Content="Uygula" Click="ApplyHotkeys_Click" />
+                    <TextBlock x:Name="HotkeyInfo" Style="{StaticResource Note}" />
+                    <TextBlock Style="{StaticResource H2}" Text="Genel" />
+                    <CheckBox IsChecked="{Binding StartMinimized}" Content="Açılışta pencereyi gösterme (yalnız sağ alttaki simge)" />
+                    <CheckBox x:Name="AutoStart" Margin="0,8,0,0" Content="Windows açılınca başlat" Checked="AutoStart_Changed" Unchecked="AutoStart_Changed" />
+                </StackPanel>
+            </TabItem>
+
+            <!-- ================= PS5 VE İKİNCİ EKRAN ================= -->
+            <TabItem Header="📺  PS5 ve İkinci Ekran" Tag="ps5">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24,18">
+                        <TextBlock Style="{StaticResource H1}" Text="PS5 ve ikinci ekran" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock FontWeight="SemiBold" FontSize="15" Text="PS5 ile nasıl çalışır?" />
+                                <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap">
+                                    1) Bilgisayarda resmi <Bold>PS Remote Play</Bold> uygulamasıyla PS5'e bağlanın (kumanda TV'den kopmasın diye bilgisayarda ikinci bir PSN hesabı kullanın — Kurulum Rehberi'nde adım adım).<LineBreak />
+                                    2) Aşağıdaki düğmeyle Remote Play penceresini kaynak yapın.<LineBreak />
+                                    3) Çeviriyi nerede göreceğinizi seçin: monitörde Remote Play penceresinin üstünde (otomatik), telefonda/tablette/TV tarayıcısında (ikinci ekran) ya da yakalama kartı / ATEM ile TV'de oyun görüntüsünün üstünde (keyer çıkışı).
+                                </TextBlock>
+                                <Button HorizontalAlignment="Left" Margin="0,6,0,0" Content="🎮 PS5 penceresini bul ve kaynak yap" Click="FindPs5_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource H2}" Text="İkinci ekran (telefon, tablet, TV tarayıcısı) ve OBS" />
+                        <Border Style="{StaticResource Card}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <CheckBox x:Name="ServerToggle" IsChecked="{Binding ServerEnabled}" Content="İkinci ekran sunucusunu aç" Checked="Server_Changed" Unchecked="Server_Changed" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <TextBlock Style="{StaticResource Field}" Text="Bağlantı noktası" />
+                                        <TextBox Width="90" Text="{Binding ServerPort, UpdateSourceTrigger=LostFocus}" />
+                                    </StackPanel>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0" Text="Telefon/tablet aynı Wi-Fi'da olmalı. QR kodu kamerayla okutun ya da adresi tarayıcıya yazın:" />
+                                    <ItemsControl x:Name="UrlList">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBox IsReadOnly="True" BorderThickness="0" Background="Transparent" FontSize="15" Text="{Binding Mode=OneWay}" Margin="0,2" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <WrapPanel Margin="0,8,0,0">
+                                        <Button Margin="0,0,8,0" Content="Tarayıcıda aç" Click="OpenSecondScreen_Click" />
+                                        <Button Margin="0,0,8,0" Content="Güvenlik duvarı izni ver" Click="Firewall_Click" />
+                                    </WrapPanel>
+                                    <TextBlock Style="{StaticResource Note}" Margin="0,10,0,0" Text="OBS: Kaynak ekle > Tarayıcı > adres http://localhost:8787/obs, boyut 1920x1080. Yalnız alt bant için /obs?mod=bant." />
+                                </StackPanel>
+                                <Image x:Name="QrImage" Grid.Column="1" Width="190" Height="190" Margin="16,0,0,0" VerticalAlignment="Top" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource H2}" Text="Keyer çıkışı — TV'de oyun görüntüsünün üstüne bindirme" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Note}" Text="Bilgisayarın ikinci ekran çıkışını (HDMI) bir video karıştırıcıya (ör. Blackmagic ATEM Mini) bağlayın; PS5 diğer girişte. Seçilen monitör düz yeşil zemin üstünde yalnız çevirileri gösterir, karıştırıcı yeşili silip çevirileri PS5 görüntüsünün üstüne koyar (chroma key). Çeviriler PS5 görüntüsündeki yerleriyle aynı konumda durur." />
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <TextBlock Style="{StaticResource Field}" Text="Monitör" />
+                                    <ComboBox x:Name="KeyerMonitor" MinWidth="280" />
+                                    <TextBlock Style="{StaticResource Field}" Margin="16,0,8,0" Text="Zemin" />
+                                    <ComboBox x:Name="KeyerColor" Width="140" SelectedIndex="0">
+                                        <ComboBoxItem Content="#00FF00" />
+                                        <ComboBoxItem Content="#0000FF" />
+                                        <ComboBoxItem Content="#000000" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <Button x:Name="KeyerButton" Margin="0,0,8,0" Content="Keyer çıkışını aç" Click="Keyer_Click" />
+                                </WrapPanel>
+                                <TextBlock x:Name="KeyerInfo" Style="{StaticResource Note}" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= KURULUM REHBERİ ================= -->
+            <TabItem Header="🧭  Kurulum Rehberi" Tag="rehber">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="24,18">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="↻ Yeniden denetle" Click="RunChecks_Click" />
+                            <Button DockPanel.Dock="Right" Margin="0,0,8,0" Content="Rehberi tarayıcıda aç" Click="OpenGuide_Click" />
+                            <TextBlock Style="{StaticResource H1}" Text="Kurulum Rehberi" />
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Note}" Text="Sistem kontrolü eksikleri gösterir; düğmeye basmanız yeterli. Ardından aşağıdaki adımları izleyin." />
+
+                        <TextBlock Style="{StaticResource H2}" Text="Sistem kontrolü" />
+                        <ItemsControl x:Name="CheckList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Padding="12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="36" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="26" Height="26" CornerRadius="13" Background="{Binding Color}" VerticalAlignment="Top">
+                                                <TextBlock Text="{Binding Icon}" Foreground="White" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <StackPanel Grid.Column="1">
+                                                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                                                <TextBlock Style="{StaticResource Note}" Text="{Binding Detail}" />
+                                            </StackPanel>
+                                            <Button Grid.Column="2" VerticalAlignment="Center" Margin="10,0,0,0" Content="{Binding ActionText}" Click="CheckAction_Click"
+                                                    Visibility="{Binding HasAction, Converter={StaticResource BoolVis}}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <TextBlock Style="{StaticResource H2}" Text="Adım adım: PC oyunu" />
+                        <Border Style="{StaticResource Card}">
+                            <TextBlock TextWrapping="Wrap" LineHeight="22">
+                                <Bold>1.</Bold> Çeviri motoru seçin: <Bold>Çeviri</Bold> sekmesi. En kolay: Google Çeviri (hiçbir şey gerekmez). En kaliteli: Gemini (ücretsiz anahtar). İnternetsiz: Ollama.<LineBreak />
+                                <Bold>2.</Bold> Oyunun grafik ayarlarında görüntü modunu <Bold>Kenarlıksız pencere (Borderless)</Bold> yapın. "Tam ekran (Exclusive)" modunda çeviri katmanı oyunun üstünde görünmez.<LineBreak />
+                                <Bold>3.</Bold> <Bold>Oyun Profilleri</Bold>nde oyun için profil açın, oyunu bir cümleyle anlatın (isteğe bağlı).<LineBreak />
+                                <Bold>4.</Bold> Oyunda <Bold>F9</Bold>: tüm ekran bir kez çevrilir (menüler, görevler, eşya açıklamaları). Tekrar F9 kapatır.<LineBreak />
+                                <Bold>5.</Bold> Altyazılı sahneler için <Bold>Ctrl+F9</Bold> ile altyazı alanını çizin, <Bold>F10</Bold> ile canlı çeviriyi açın.<LineBreak />
+                                <Bold>6.</Bold> Yazılar yanlış okunuyorsa: İngilizce OCR paketini kurun ya da OCR motorunu PaddleOCR yapın.
+                            </TextBlock>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource H2}" Text="Adım adım: PS5" />
+                        <Border Style="{StaticResource Card}">
+                            <TextBlock TextWrapping="Wrap" LineHeight="22">
+                                <Bold>1.</Bold> PS5: Ayarlar › Sistem › Uzaktan Oynatma › <Bold>Uzaktan Oynatmayı Etkinleştir</Bold>. Ayarlar › Kullanıcılar ve Hesaplar › Diğer › Konsol Paylaşımı ve Çevrimdışı Oynatma › <Bold>Etkinleştir</Bold>.<LineBreak />
+                                <Bold>2.</Bold> PS5'e <Bold>ikinci bir kullanıcı</Bold> ekleyin (ücretsiz yeni PSN hesabı). Kendi hesabınızla TV'de oynarken bilgisayar bu ikinci hesapla bağlanır; böylece kumandanız TV'den kopmaz.<LineBreak />
+                                <Bold>3.</Bold> Bilgisayara <Bold>PS Remote Play</Bold> uygulamasını kurun (playstation.com/remote-play), ikinci hesapla giriş yapıp PS5'e bağlanın. Remote Play'in sesini Windows ses karıştırıcısından kapatın.<LineBreak />
+                                <Bold>4.</Bold> <Bold>PS5 ve İkinci Ekran</Bold> sekmesinde "PS5 penceresini bul"a basın.<LineBreak />
+                                <Bold>5.</Bold> Çeviriyi görme yolu: <Bold>a)</Bold> İkinci ekranı açın, telefon/tableti TV'nin önüne koyun ya da TV'nin tarayıcısında adresi açın. <Bold>b)</Bold> Yakalama kartınız varsa PS5'i karta bağlayın, kartın görüntüsünü bilgisayarda tam ekran açıp kaynak olarak seçin; çeviri doğrudan oyun görüntüsünün üstünde görünür. <Bold>c)</Bold> ATEM gibi karıştırıcınız varsa Keyer çıkışını kullanın.<LineBreak />
+                                <Bold>6.</Bold> Ctrl+F9 ile Remote Play penceresinde altyazı alanını çizin, F10 ile canlı çeviriyi açın.
+                            </TextBlock>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource H2}" Text="Sık sorulanlar" />
+                        <Border Style="{StaticResource Card}">
+                            <TextBlock TextWrapping="Wrap" LineHeight="22">
+                                <Bold>Çeviri oyunun üstünde görünmüyor:</Bold> Oyunu kenarlıksız pencere moduna alın. Oyun yönetici olarak çalışıyorsa Oyun Çevirmen'i de sağ tık › Yönetici olarak çalıştırın.<LineBreak />
+                                <Bold>Hile koruması (anti-cheat) sorun çıkarır mı?</Bold> Oyun Çevirmen oyunun içine girmez, yalnız ekran görüntüsü alır ve üstüne ayrı bir pencere çizer. Yine de çok sıkı korumalı çevrimiçi oyunlarda kendi sorumluluğunuzda kullanın.<LineBreak />
+                                <Bold>Gemini "kota" diyor:</Bold> Ücretsiz katmanın dakikalık sınırı doldu; çeviri otomatik olarak yedek motora geçer. Çeviri sekmesinde istekler arası süreyi artırın.<LineBreak />
+                                <Bold>Ollama yavaş:</Bold> Modelin ekran kartına sığdığından emin olun (16 GB için 12-14B, 8 GB için 4B model).
+                            </TextBlock>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ================= HAKKINDA ================= -->
+            <TabItem Header="ℹ  Hakkında" Tag="hakkinda">
+                <StackPanel Margin="24,18">
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="/Assets/app.png" Width="64" Height="64" Margin="0,0,16,0" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Style="{StaticResource H1}" Text="Oyun Çevirmen" Margin="0" />
+                            <TextBlock x:Name="VersionText" Opacity="0.75" />
+                        </StackPanel>
+                    </StackPanel>
+                    <WrapPanel Margin="0,16,0,0">
+                        <Button Margin="0,0,8,0" Content="Güncellemeleri denetle" Click="CheckUpdate_Click" />
+                        <Button x:Name="ApplyUpdate" Margin="0,0,8,0" Content="Yeniden başlat ve güncelle" Click="ApplyUpdate_Click" IsEnabled="False" />
+                        <Button Margin="0,0,8,0" Content="Günlük dosyasını aç" Click="OpenLog_Click" />
+                        <Button Content="Ayar klasörünü aç" Click="OpenData_Click" />
+                    </WrapPanel>
+                    <TextBlock x:Name="UpdateInfo" Style="{StaticResource Note}" />
+                    <TextBlock Style="{StaticResource H2}" Text="Teşekkürler ve lisanslar" />
+                    <TextBlock Style="{StaticResource Note}" Text="Kullanılan açık kaynak bileşenler: ONNX Runtime (MIT), PaddleOCR modelleri (Apache-2.0, RapidOCR dönüşümü), Velopack (MIT), QRCoder (MIT). Ollama, Google Gemini ve Google Çeviri ayrı hizmetlerdir ve kendi kullanım koşulları geçerlidir. Fikir ilhamı: GameTranslator (Sefflex). Hazır çeviri paketleri kendi sahiplerinin koşullarına tabidir." />
+                </StackPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

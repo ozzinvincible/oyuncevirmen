@@ -1,0 +1,963 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using OyunCevirmen.App.Capture;
+using OyunCevirmen.App.Native;
+using OyunCevirmen.App.Ocr;
+using OyunCevirmen.App.Overlay;
+using OyunCevirmen.Core.Pipeline;
+using OyunCevirmen.Core.Server;
+using OyunCevirmen.Core.Settings;
+using OyunCevirmen.Core.Text;
+using OyunCevirmen.Core.Translation;
+using TextBox = OyunCevirmen.Core.Text.TextBox;
+
+namespace OyunCevirmen.App.Services;
+
+/// <summary>Uygulamanın beyni: ayarlar, motorlar, katmanlar, modlar ve kısayollar.</summary>
+public sealed class AppController : IDisposable
+{
+    private readonly Dispatcher _ui;
+    private readonly SemaphoreSlim _ocrGate = new(1, 1);
+    private TranslatorOptions _options = new();
+    private IOcrEngine? _ocr;
+    private string _ocrKey = "";
+    private (string Title, IntPtr Handle) _windowCache;
+
+    private CancellationTokenSource? _screenCts;
+    private CancellationTokenSource? _liveCts;
+    private CancellationTokenSource? _liveScreenCts;
+    private DispatcherTimer? _screenHideTimer;
+
+    public AppSettings Settings { get; private set; }
+    public TranslationCache Cache { get; }
+    public PackLibrary Packs { get; } = new();
+    public TranslationService Translation { get; }
+    public GeminiTranslator Gemini { get; }
+    public OllamaTranslator Ollama { get; }
+    public SubtitleHub Hub { get; } = new();
+    public SubtitleServer Server { get; }
+    public Updater Updater { get; } = new();
+    public OverlayWindow Overlay { get; private set; } = null!;
+    public OverlayWindow? Keyer { get; private set; }
+    public HotkeyManager? Hotkeys { get; private set; }
+    public PaddleOcr Paddle { get; } = new();
+
+    public bool ScreenShown { get; private set; }
+    public bool LiveRunning => _liveCts is not null;
+    public bool LiveScreenRunning => _liveScreenCts is not null;
+    public bool OverlayHidden { get; private set; }
+    public string LastSource { get; private set; } = "";
+    public string LastTranslation { get; private set; } = "";
+    /// <summary>Çeviri başlatmadan önce sorulur (hesap / deneme süresi). false dönerse işlem başlamaz.</summary>
+    public Func<bool>? AccessCheck { get; set; }
+    /// <summary>Hesap ve deneme süresi yöneticisi (App kurar).</summary>
+    public AccessManager? Access { get; set; }
+    /// <summary>Şu an bir çeviri modu çalışıyor ya da ekranda çeviri var mı (deneme süresi sayımı için).</summary>
+    public bool IsActive => ScreenShown || LiveRunning || LiveScreenRunning || _screenCts is not null;
+    private bool Allowed() => AccessCheck?.Invoke() ?? true;
+    public IReadOnlyList<string> HotkeyErrors { get; private set; } = Array.Empty<string>();
+
+    /// <summary>Mod değişti (düğmeler güncellensin).</summary>
+    public event Action? StateChanged;
+    /// <summary>Kullanıcıya gösterilecek durum satırı.</summary>
+    public event Action<string>? StatusChanged;
+    /// <summary>Son çeviri değişti.</summary>
+    public event Action? TranslationChanged;
+
+    public AppController(Dispatcher ui)
+    {
+        _ui = ui;
+        Settings = SettingsStore.Load();
+        RefreshOptions();
+        Cache = new TranslationCache();
+        Gemini = new GeminiTranslator(() => _options);
+        Ollama = new OllamaTranslator(() => _options);
+        var engines = new ITranslator[] { Gemini, Ollama, new OpenAiCompatibleTranslator(() => _options), new GoogleFreeTranslator() };
+        Translation = new TranslationService(() => Settings, engines, Cache, Packs);
+        Translation.Status += msg => Status(msg, overlaySeconds: 5);
+        Server = new SubtitleServer(Hub);
+    }
+
+    public void Initialize()
+    {
+        Overlay = new OverlayWindow(() => Settings);
+        Overlay.Show();
+        Overlay.SetTarget(DefaultTarget().Bounds);
+        Hotkeys = new HotkeyManager();
+        RegisterHotkeys();
+        ApplyServer();
+        LoadPack();
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(8));
+            var msg = await Updater.CheckAndDownloadAsync();
+            Log.Info(msg);
+            if (Updater.UpdateReady) Status(msg);
+        });
+    }
+
+    // ===================== Ayarlar =====================
+
+    public TranslatorOptions Options => _options;
+
+    private void RefreshOptions()
+    {
+        var s = Settings;
+        _options = new TranslatorOptions
+        {
+            GeminiApiKey = Secrets.Unprotect(s.GeminiApiKeyProtected),
+            GeminiModel = s.GeminiModel,
+            GeminiMinIntervalMs = s.GeminiMinIntervalMs,
+            OllamaUrl = s.OllamaUrl,
+            OllamaModel = s.OllamaModel,
+            OpenAiUrl = s.OpenAiUrl,
+            OpenAiModel = s.OpenAiModel,
+            OpenAiKey = Secrets.Unprotect(s.OpenAiKeyProtected),
+        };
+    }
+
+    /// <summary>Ayarlar değişti: kaydet ve etkilenen parçaları yenile.</summary>
+    public void SaveSettings(bool reapplyHotkeys = false)
+    {
+        try { SettingsStore.Save(Settings); }
+        catch (Exception e) { Log.Error("Ayarlar kaydedilemedi", e); Status("Ayarlar kaydedilemedi: " + e.Message); }
+        RefreshOptions();
+        _windowCache = default;
+        if (reapplyHotkeys) RegisterHotkeys();
+        ApplyServer();
+        Overlay.SetTarget(DefaultTarget().Bounds);
+    }
+
+    public void RegisterHotkeys()
+    {
+        if (Hotkeys is null) return;
+        Hotkeys.UnregisterAll();
+        var s = Settings;
+        var errors = new List<string>();
+        void Reg(string g, Action a)
+        {
+            var err = Hotkeys.Register(g, a);
+            if (err is not null) errors.Add(err);
+        }
+        Reg(s.HotkeyScreen, () => _ = ToggleScreenAsync());
+        Reg(s.HotkeyLive, ToggleLive);
+        Reg(s.HotkeyLiveScreen, ToggleLiveScreen);
+        Reg(s.HotkeySelectRegion, () => _ = SelectRegionAsync());
+        Reg(s.HotkeyToggleOverlay, ToggleOverlayVisible);
+        Reg(s.HotkeyVision, () => _ = VisionAsync());
+        HotkeyErrors = errors;
+        foreach (var e in errors) Status("Kısayol: " + e);
+    }
+
+    public void ApplyServer()
+    {
+        var s = Settings;
+        if (s.ServerEnabled)
+        {
+            if (!Server.IsRunning || Server.Port != s.ServerPort)
+            {
+                if (!Server.Start(s.ServerPort)) Status("İkinci ekran sunucusu başlatılamadı: " + Server.LastError);
+            }
+        }
+        else if (Server.IsRunning)
+        {
+            Server.Stop();
+        }
+    }
+
+    public string LoadPack()
+    {
+        var path = Settings.ActiveProfile.PackPath;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            Packs.Unload();
+            return "Bu profilde hazır çeviri paketi yok.";
+        }
+        try
+        {
+            Packs.Load(path);
+            return $"Paket yüklendi: {Packs.Title} ({Packs.Count:N0} satır).";
+        }
+        catch (Exception e)
+        {
+            Packs.Unload();
+            Log.Error("Paket", e);
+            return "Paket yüklenemedi: " + e.Message;
+        }
+    }
+
+    public void SwitchProfile(string id)
+    {
+        if (Settings.Profiles.All(p => p.Id != id)) return;
+        Settings.ActiveProfileId = id;
+        SaveSettings();
+        var msg = LoadPack();
+        Status($"Profil: {Settings.ActiveProfile.Name}. {msg}");
+    }
+
+    // ===================== Hedef ve yakalama =====================
+
+    public CaptureTarget DefaultTarget()
+    {
+        var monitors = ScreenCapture.Monitors();
+        var m = monitors[Math.Clamp(Settings.MonitorIndex, 0, monitors.Count - 1)];
+        return new CaptureTarget(m.Name, m.Bounds, IntPtr.Zero);
+    }
+
+    /// <summary>Ayarlara göre yakalanacak ekran ya da pencere. Pencere bulunamazsa hata metniyle null.</summary>
+    public CaptureTarget? ResolveTarget(out string error)
+    {
+        error = "";
+        var s = Settings;
+        if (s.Source == CaptureSourceKind.Screen) return DefaultTarget();
+
+        var title = s.ActiveProfile.WindowTitle is { Length: > 0 } pw ? pw : s.WindowTitle;
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            error = "Kaynak 'Pencere' ama pencere seçilmemiş. Kaynak sekmesinden pencereyi seçin.";
+            return null;
+        }
+        IntPtr hwnd = _windowCache.Title == title && Win32.IsWindow(_windowCache.Handle) ? _windowCache.Handle : IntPtr.Zero;
+        if (hwnd == IntPtr.Zero)
+        {
+            var w = ScreenCapture.FindWindow(title);
+            if (w is null)
+            {
+                error = $"'{title}' penceresi bulunamadı. Uygulama (ör. PS Remote Play) açık mı?";
+                return null;
+            }
+            hwnd = w.Handle;
+            _windowCache = (title, hwnd);
+        }
+        if (Win32.IsIconic(hwnd))
+        {
+            error = "Pencere simge durumuna küçültülmüş; görüntü alınamıyor. Pencereyi açık tutun (arkada kalabilir).";
+            return null;
+        }
+        var rect = Win32.ClientRectOnScreen(hwnd);
+        if (rect.IsEmpty)
+        {
+            error = "Pencerenin boyutu alınamadı.";
+            return null;
+        }
+        return new CaptureTarget(title, rect, hwnd);
+    }
+
+    private async Task<Frame> CaptureAsync(CaptureTarget target, TextBox? region = null)
+    {
+        // Katman yakalamadan hariç tutulamıyorsa (eski Windows) yakalarken kısa süre gizle.
+        bool hide = !Overlay.ExcludedFromCapture && !OverlayHidden && region is null;
+        if (hide)
+        {
+            await _ui.InvokeAsync(() => Overlay.Visibility = Visibility.Hidden);
+            await Task.Delay(60);
+        }
+        try
+        {
+            return await Task.Run(() =>
+            {
+                if (region is { } r && !target.IsWindow)
+                {
+                    var b = target.Bounds;
+                    var sub = new RECT(
+                        b.Left + (int)(r.Left * b.Width), b.Top + (int)(r.Top * b.Height),
+                        b.Left + (int)(r.Right * b.Width), b.Top + (int)(r.Bottom * b.Height));
+                    return ScreenCapture.CaptureScreen(sub);
+                }
+                var frame = ScreenCapture.Capture(target);
+                return region is { } rr ? frame.Crop(rr) : frame;
+            });
+        }
+        finally
+        {
+            if (hide) await _ui.InvokeAsync(() => Overlay.Visibility = Visibility.Visible);
+        }
+    }
+
+    private IOcrEngine GetOcr()
+    {
+        var s = Settings;
+        var key = $"{s.Ocr}|{s.OcrLanguage}|{s.PaddleUseGpu}";
+        if (_ocr is not null && key == _ocrKey) return _ocr;
+        _ocrKey = key;
+        if (s.Ocr == OcrEngineKind.Paddle)
+        {
+            if (Paddle.TryLoad(s.PaddleUseGpu, out var err))
+            {
+                _ocr = Paddle;
+                return _ocr;
+            }
+            Status("PaddleOCR açılamadı, Windows OCR kullanılıyor: " + err, 6);
+        }
+        _ocr = WindowsOcr.Create(s.OcrLanguage)
+               ?? throw new InvalidOperationException("Windows'ta hiç OCR dili yüklü değil. Kurulum Rehberi > İngilizce OCR paketini kurun.");
+        return _ocr;
+    }
+
+    public void ResetOcr()
+    {
+        _ocr = null;
+        _ocrKey = "";
+    }
+
+    private async Task<OcrReading> ReadAsync(Frame frame, CancellationToken ct)
+    {
+        await _ocrGate.WaitAsync(ct);
+        try
+        {
+            var ocr = GetOcr();
+            return await ocr.ReadAsync(frame, ct);
+        }
+        finally
+        {
+            _ocrGate.Release();
+        }
+    }
+
+    // ===================== F9: Ekranı çevir =====================
+
+    public async Task ToggleScreenAsync()
+    {
+        if (ScreenShown || _screenCts is not null || LiveScreenRunning)
+        {
+            ClearScreen();
+            StopLiveScreen();
+            return;
+        }
+        if (!Allowed()) return;
+        var cts = new CancellationTokenSource();
+        _screenCts = cts;
+        try
+        {
+            var target = ResolveTarget(out var error);
+            if (target is null)
+            {
+                Status(error, 6);
+                return;
+            }
+            Overlay.SetTarget(target.Bounds);
+            Overlay.ShowStatus("Ekran okunuyor…", 0);
+            var frame = await CaptureAsync(target);
+            var reading = await ReadAsync(frame, cts.Token);
+            var groups = ScreenGrouper.Group(reading);
+            if (groups.Count == 0)
+            {
+                Overlay.ShowStatus("Ekranda çevrilecek yazı bulunamadı.", 3);
+                return;
+            }
+            ScreenShown = true;
+            StateChanged?.Invoke();
+            Overlay.ShowStatus($"Çevriliyor… ({groups.Count} yazı)", 0);
+            await TranslateGroupsAsync(groups, "ekran", cts.Token);
+            if (cts.IsCancellationRequested) return;
+            Overlay.ShowStatus($"Çeviri hazır. Kapatmak için {Settings.HotkeyScreen}.", 2.5);
+            StartScreenHideTimer();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            Log.Error("Ekranı çevir", e);
+            Status("Hata: " + e.Message, 6);
+        }
+        finally
+        {
+            if (_screenCts == cts) _screenCts = null;
+            StateChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Grupların paragraflarını çevirir, katmanda (ve keyer'da) kendi yerlerine yazar.</summary>
+    private async Task TranslateGroupsAsync(IReadOnlyList<TextGroup> groups, string hubMode, CancellationToken ct, string idPrefix = "g")
+    {
+        var flat = new List<string>();
+        var owner = new List<(int Group, int Para)>();
+        for (int g = 0; g < groups.Count; g++)
+            for (int p = 0; p < groups[g].Paragraphs.Count; p++)
+            {
+                flat.Add(groups[g].Paragraphs[p]);
+                owner.Add((g, p));
+            }
+
+        var translated = groups.Select(g => g.Paragraphs.Select(_ => (string?)null).ToArray()).ToArray();
+        var changed = new bool[groups.Count];
+
+        void Render(int g)
+        {
+            var parts = groups[g].Paragraphs.Select((src, i) => translated[g][i] ?? src).ToList();
+            bool pending = translated[g].Any(t => t is null);
+            var item = new OverlayItem($"{idPrefix}{g}", string.Join("\n", parts), groups[g].Box, groups[g].LineHeight, pending);
+            ForEachOverlay(o => o.AddItem(item));
+        }
+
+        await Translation.TranslateAsync(flat, u =>
+        {
+            var (g, p) = owner[u.Index];
+            _ui.InvokeAsync(() =>
+            {
+                if (ct.IsCancellationRequested) return;
+                translated[g][p] = u.Translation;
+                changed[g] = true;
+                Render(g);
+                LastSource = flat[u.Index];
+                LastTranslation = u.Translation;
+                TranslationChanged?.Invoke();
+            });
+        }, ct);
+
+        await _ui.InvokeAsync(() =>
+        {
+            if (ct.IsCancellationRequested) return;
+            var shared = new List<SharedItem>();
+            for (int g = 0; g < groups.Count; g++)
+            {
+                if (!changed[g])
+                {
+                    ForEachOverlay(o => o.RemoveItem($"{idPrefix}{g}"));
+                    continue;
+                }
+                // Hâlâ bekleyen paragraf kaldıysa (motor hatası) kaynağıyla bekleme işaretsiz göster.
+                if (translated[g].Any(t => t is null)) { for (int i = 0; i < translated[g].Length; i++) translated[g][i] ??= groups[g].Paragraphs[i]; Render(g); }
+                ForEachOverlay(o => o.UpdateItem($"{idPrefix}{g}", string.Join("\n", translated[g]!)));
+                shared.Add(new SharedItem(groups[g].Source, string.Join("\n", translated[g]!), SharedBox.From(groups[g].Box), groups[g].LineHeight));
+            }
+            Hub.Publish(hubMode, shared);
+        });
+    }
+
+    private void StartScreenHideTimer()
+    {
+        _screenHideTimer?.Stop();
+        if (Settings.ScreenTranslateSeconds <= 0) return;
+        _screenHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(Settings.ScreenTranslateSeconds) };
+        _screenHideTimer.Tick += (_, _) => ClearScreen();
+        _screenHideTimer.Start();
+    }
+
+    public void ClearScreen()
+    {
+        _screenCts?.Cancel();
+        _screenCts = null;
+        _screenHideTimer?.Stop();
+        ForEachOverlay(o =>
+        {
+            foreach (var id in o.ItemIds.Where(i => i.StartsWith('g') || i.StartsWith('v')).ToList()) o.RemoveItem(id);
+        });
+        Overlay.HideStatus();
+        if (ScreenShown) Hub.Clear();
+        ScreenShown = false;
+        StateChanged?.Invoke();
+    }
+
+    // ===================== Gemini görsel mod =====================
+
+    public async Task VisionAsync()
+    {
+        if (ScreenShown)
+        {
+            ClearScreen();
+            return;
+        }
+        if (!Allowed()) return;
+        if (!Gemini.IsConfigured)
+        {
+            Status("Görsel çeviri için Gemini anahtarı gerekli (Çeviri sekmesi).", 6);
+            return;
+        }
+        var cts = new CancellationTokenSource();
+        _screenCts = cts;
+        try
+        {
+            var target = ResolveTarget(out var error);
+            if (target is null) { Status(error, 6); return; }
+            Overlay.SetTarget(target.Bounds);
+            Overlay.ShowStatus("Ekran görüntüsü Gemini'ye gönderiliyor…", 0);
+            var frame = await CaptureAsync(target);
+            var png = await Task.Run(() => EncodePng(frame.Width > 1600 ? frame.Scale(1600.0 / frame.Width) : frame));
+            var items = await Gemini.TranslateImageAsync(png, Translation.ContextFor(Settings), cts.Token);
+            if (cts.IsCancellationRequested) return;
+            if (items.Count == 0)
+            {
+                Overlay.ShowStatus("Gemini ekranda çevrilecek yazı bulmadı.", 3);
+                return;
+            }
+            ScreenShown = true;
+            var shared = new List<SharedItem>();
+            int n = 0;
+            foreach (var it in items)
+            {
+                int lines = Math.Max(1, it.Source.Split('\n').Length);
+                double lh = Math.Clamp(it.Box.Height / lines, 0.012, 0.08);
+                var item = new OverlayItem($"v{n++}", it.Translation, it.Box, lh);
+                ForEachOverlay(o => o.AddItem(item));
+                shared.Add(new SharedItem(it.Source, it.Translation, SharedBox.From(it.Box), lh));
+                Cache.Put(Settings.ActiveProfileId, it.Source, Settings.TargetLanguage, it.Translation, 1);
+            }
+            Hub.Publish("ekran", shared);
+            LastSource = items[^1].Source;
+            LastTranslation = items[^1].Translation;
+            TranslationChanged?.Invoke();
+            Overlay.ShowStatus($"Gemini görsel çeviri hazır. Kapatmak için {Settings.HotkeyVision}.", 2.5);
+            StartScreenHideTimer();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            Log.Error("Görsel çeviri", e);
+            Status("Görsel çeviri: " + e.Message, 6);
+        }
+        finally
+        {
+            if (_screenCts == cts) _screenCts = null;
+            StateChanged?.Invoke();
+        }
+    }
+
+    private static byte[] EncodePng(Frame frame)
+    {
+        var bmp = BitmapSource.Create(frame.Width, frame.Height, 96, 96, PixelFormats.Bgra32, null, frame.Pixels, frame.Stride);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var ms = new MemoryStream();
+        enc.Save(ms);
+        return ms.ToArray();
+    }
+
+    // ===================== F10: Canlı bölge takibi =====================
+
+    public void ToggleLive()
+    {
+        if (LiveRunning) StopLive();
+        else StartLive();
+    }
+
+    public void StartLive()
+    {
+        if (LiveRunning || !Allowed()) return;
+        var cts = new CancellationTokenSource();
+        _liveCts = cts;
+        Overlay.ShowStatus($"Canlı çeviri açık ({Settings.HotkeyLive} ile kapatın).", 2.5);
+        StateChanged?.Invoke();
+        _ = Task.Run(() => LiveLoopAsync(cts.Token));
+    }
+
+    public void StopLive()
+    {
+        if (_liveCts is null) return;
+        _liveCts.Cancel();
+        _liveCts = null;
+        ForEachOverlay(o => o.ClearBar());
+        Hub.Clear();
+        Overlay.ShowStatus("Canlı çeviri kapandı.", 1.5);
+        StateChanged?.Invoke();
+    }
+
+    private async Task LiveLoopAsync(CancellationToken ct)
+    {
+        var scheduler = new ReadScheduler();
+        var stabilizer = new SubtitleStabilizer();
+        long seq = 0, shownSeq = 0;
+        DateTime shownAt = DateTime.MinValue;
+        string shownText = "";
+        bool clearPending = false;
+        string lastError = "";
+
+        while (!ct.IsCancellationRequested)
+        {
+            var started = DateTime.UtcNow;
+            try
+            {
+                var target = ResolveTarget(out var error);
+                if (target is null)
+                {
+                    if (error != lastError) Status(error, 6);
+                    lastError = error;
+                    await Task.Delay(1500, ct);
+                    continue;
+                }
+                lastError = "";
+                await _ui.InvokeAsync(() => Overlay.SetTarget(target.Bounds));
+                var region = Settings.EffectiveRegion;
+                var frame = await CaptureAsync(target, region);
+                if (scheduler.ShouldRead(frame.Signature()))
+                {
+                    var reading = await ReadAsync(frame, ct);
+                    var lines = reading.Lines
+                        .Select(l => l with { Text = OcrCleaner.CleanLine(l.Text) })
+                        .Where(l => OcrCleaner.IsWords(l.Text) && !OcrCleaner.IsButtonPrompt(l.Text))
+                        .OrderBy(l => l.Box.Top)
+                        .ToList();
+                    var text = string.Join("\n", ScreenGrouper.Paragraphs(lines.Select(l => l.Text)));
+                    TextBox? textBox = null;
+                    double lh = 0.035;
+                    if (lines.Count > 0)
+                    {
+                        var local = lines.Skip(1).Aggregate(lines[0].Box, (a, l) => a.Union(l.Box));
+                        textBox = local.Within(region);
+                        lh = lines.Select(l => l.Box.Height).OrderBy(h => h).ElementAt(lines.Count / 2) * region.Height;
+                    }
+
+                    var action = stabilizer.Feed(text);
+                    if (action.Kind == StabilizerKind.Translate)
+                    {
+                        long mySeq = ++seq;
+                        var source = action.Text;
+                        var box = textBox;
+                        double myLh = lh;
+                        clearPending = false;
+                        _ = Task.Run(async () =>
+                        {
+                            try
+                            {
+                                var results = await Translation.TranslateAsync(new[] { source }, u =>
+                                {
+                                    _ui.InvokeAsync(() =>
+                                    {
+                                        if (ct.IsCancellationRequested || mySeq < shownSeq) return;
+                                        shownSeq = mySeq;
+                                        shownAt = DateTime.UtcNow;
+                                        shownText = u.Translation;
+                                        ForEachOverlay(o => o.ShowSubtitle(u.Translation, source, box, myLh));
+                                        Hub.Publish("altyazi", new[] { new SharedItem(source, u.Translation, box is { } b ? SharedBox.From(b) : null, myLh) });
+                                        LastSource = source;
+                                        LastTranslation = u.Translation;
+                                        TranslationChanged?.Invoke();
+                                    });
+                                }, ct);
+                                if (results.Count == 0 || results[0].Origin == TranslationOrigin.Unchanged && results[0].Translation == source)
+                                {
+                                    // Çevrilemedi (motor hatası) ya da zaten Türkçe: ekranda kaldıkça yeniden denensin.
+                                    if (!string.IsNullOrEmpty(Translation.LastError)) stabilizer.ForgetSent();
+                                }
+                            }
+                            catch (OperationCanceledException) { }
+                            catch (Exception e)
+                            {
+                                Log.Error("Canlı çeviri", e);
+                                stabilizer.ForgetSent();
+                            }
+                        }, ct);
+                    }
+                    else if (action.Kind == StabilizerKind.Clear)
+                    {
+                        clearPending = true;
+                    }
+                }
+
+                if (clearPending && shownText.Length > 0)
+                {
+                    var minShow = TimeSpan.FromMilliseconds(Math.Clamp(1200 + shownText.Length * 45, 1500, 6000));
+                    if (DateTime.UtcNow - shownAt >= minShow)
+                    {
+                        clearPending = false;
+                        shownText = "";
+                        await _ui.InvokeAsync(() =>
+                        {
+                            ForEachOverlay(o => o.ClearBar());
+                            Hub.Publish("altyazi", Array.Empty<SharedItem>());
+                        });
+                    }
+                }
+            }
+            catch (OperationCanceledException) { break; }
+            catch (Exception e)
+            {
+                Log.Error("Canlı döngü", e);
+                if (e.Message != lastError) Status("Canlı çeviri: " + e.Message, 6);
+                lastError = e.Message;
+                try { await Task.Delay(1000, ct); } catch (OperationCanceledException) { break; }
+            }
+
+            var period = TimeSpan.FromMilliseconds(1000.0 / Math.Clamp(Settings.LiveFps, 1, 15));
+            var wait = period - (DateTime.UtcNow - started);
+            if (wait > TimeSpan.Zero)
+            {
+                try { await Task.Delay(wait, ct); } catch (OperationCanceledException) { break; }
+            }
+        }
+    }
+
+    // ===================== Ctrl+F10: Canlı tam ekran =====================
+
+    public void ToggleLiveScreen()
+    {
+        if (LiveScreenRunning) StopLiveScreen();
+        else StartLiveScreen();
+    }
+
+    public void StartLiveScreen()
+    {
+        if (LiveScreenRunning || !Allowed()) return;
+        ClearScreen();
+        var cts = new CancellationTokenSource();
+        _liveScreenCts = cts;
+        Overlay.ShowStatus($"Canlı tam ekran çeviri açık ({Settings.HotkeyLiveScreen} ile kapatın).", 2.5);
+        StateChanged?.Invoke();
+        _ = Task.Run(() => LiveScreenLoopAsync(cts.Token));
+    }
+
+    public void StopLiveScreen()
+    {
+        if (_liveScreenCts is null) return;
+        _liveScreenCts.Cancel();
+        _liveScreenCts = null;
+        ForEachOverlay(o =>
+        {
+            foreach (var id in o.ItemIds.Where(i => i.StartsWith('s')).ToList()) o.RemoveItem(id);
+        });
+        Hub.Clear();
+        StateChanged?.Invoke();
+    }
+
+    private sealed class LiveGroup
+    {
+        public required string Id;
+        public required string Key;
+        public required TextGroup Group;
+        public string? Translation;
+        public int Missing;
+        public bool Requested;
+    }
+
+    private async Task LiveScreenLoopAsync(CancellationToken ct)
+    {
+        var scheduler = new ReadScheduler(maxReuse: 5);
+        var shown = new List<LiveGroup>();
+        int counter = 0;
+        string lastError = "";
+        Task? inflight = null;
+
+        while (!ct.IsCancellationRequested)
+        {
+            var started = DateTime.UtcNow;
+            try
+            {
+                var target = ResolveTarget(out var error);
+                if (target is null)
+                {
+                    if (error != lastError) Status(error, 6);
+                    lastError = error;
+                    await Task.Delay(1500, ct);
+                    continue;
+                }
+                await _ui.InvokeAsync(() => Overlay.SetTarget(target.Bounds));
+                var frame = await CaptureAsync(target);
+                if (scheduler.ShouldRead(frame.Signature()))
+                {
+                    var groups = ScreenGrouper.Group(await ReadAsync(frame, ct));
+                    var seen = new HashSet<LiveGroup>();
+                    var fresh = new List<LiveGroup>();
+                    foreach (var g in groups)
+                    {
+                        var key = TextMatch.Normalize(g.Source);
+                        var match = shown.FirstOrDefault(x => !seen.Contains(x) && (x.Key == key || TextMatch.IsSimilar(x.Key, key, 0.85)));
+                        if (match is null)
+                        {
+                            match = new LiveGroup { Id = $"s{counter++}", Key = key, Group = g };
+                            shown.Add(match);
+                            fresh.Add(match);
+                        }
+                        else
+                        {
+                            match.Group = g;
+                            match.Missing = 0;
+                            if (match.Translation is not null)
+                            {
+                                var item = new OverlayItem(match.Id, match.Translation, g.Box, g.LineHeight);
+                                await _ui.InvokeAsync(() => ForEachOverlay(o => o.AddItem(item)));
+                            }
+                        }
+                        seen.Add(match);
+                    }
+
+                    foreach (var gone in shown.Where(x => !seen.Contains(x)).ToList())
+                    {
+                        if (++gone.Missing < 2) continue;
+                        shown.Remove(gone);
+                        await _ui.InvokeAsync(() => ForEachOverlay(o => o.RemoveItem(gone.Id)));
+                    }
+
+                    var toTranslate = shown.Where(x => !x.Requested).ToList();
+                    if (toTranslate.Count > 0 && (inflight is null || inflight.IsCompleted))
+                    {
+                        foreach (var x in toTranslate) x.Requested = true;
+                        inflight = TranslateLiveGroupsAsync(toTranslate, shown, ct);
+                    }
+                }
+            }
+            catch (OperationCanceledException) { break; }
+            catch (Exception e)
+            {
+                Log.Error("Canlı tam ekran", e);
+                if (e.Message != lastError) Status("Canlı tam ekran: " + e.Message, 6);
+                lastError = e.Message;
+                try { await Task.Delay(1000, ct); } catch (OperationCanceledException) { break; }
+            }
+
+            var wait = TimeSpan.FromMilliseconds(Math.Clamp(Settings.LiveScreenIntervalMs, 300, 10000)) - (DateTime.UtcNow - started);
+            if (wait > TimeSpan.Zero)
+            {
+                try { await Task.Delay(wait, ct); } catch (OperationCanceledException) { break; }
+            }
+        }
+    }
+
+    private async Task TranslateLiveGroupsAsync(List<LiveGroup> groups, List<LiveGroup> shown, CancellationToken ct)
+    {
+        var flat = new List<string>();
+        var owner = new List<(LiveGroup G, int P)>();
+        foreach (var g in groups)
+            for (int p = 0; p < g.Group.Paragraphs.Count; p++)
+            {
+                flat.Add(g.Group.Paragraphs[p]);
+                owner.Add((g, p));
+            }
+        var parts = groups.ToDictionary(g => g, g => g.Group.Paragraphs.Select(_ => (string?)null).ToArray());
+        try
+        {
+            await Translation.TranslateAsync(flat, u =>
+            {
+                var (g, p) = owner[u.Index];
+                _ui.InvokeAsync(() =>
+                {
+                    if (ct.IsCancellationRequested || !shown.Contains(g)) return;
+                    parts[g][p] = u.Translation;
+                    g.Translation = string.Join("\n", g.Group.Paragraphs.Select((src, i) => parts[g][i] ?? src));
+                    ForEachOverlay(o => o.AddItem(new OverlayItem(g.Id, g.Translation, g.Group.Box, g.Group.LineHeight)));
+                    Hub.Publish("ekran", shown.Where(x => x.Translation is not null)
+                        .Select(x => new SharedItem(x.Group.Source, x.Translation!, SharedBox.From(x.Group.Box), x.Group.LineHeight)).ToList());
+                    LastSource = flat[u.Index];
+                    LastTranslation = u.Translation;
+                    TranslationChanged?.Invoke();
+                });
+            }, ct);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e)
+        {
+            Log.Error("Canlı tam ekran çevirisi", e);
+            foreach (var g in groups) g.Requested = false;
+        }
+    }
+
+    // ===================== Diğer =====================
+
+    public async Task SelectRegionAsync()
+    {
+        var target = ResolveTarget(out var error);
+        if (target is null)
+        {
+            Status(error, 6);
+            return;
+        }
+        Frame? background = null;
+        try { background = await CaptureAsync(target); }
+        catch (Exception e) { Log.Error("Bölge seçimi görüntüsü", e); }
+
+        var win = new RegionSelectWindow(target.Bounds, background, Settings.EffectiveRegion);
+        if (win.ShowDialog() == true && win.Result is { } region)
+        {
+            if (Settings.ActiveProfile.Region is not null || Settings.ActiveProfile.Id != "genel")
+                Settings.ActiveProfile.Region = region;
+            else
+                Settings.Region = region;
+            SaveSettings();
+            Status("Okuma bölgesi kaydedildi.", 2);
+            StateChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Tüm çeviri modlarını kapatır (deneme süresi bitince).</summary>
+    public void StopAll()
+    {
+        StopLive();
+        StopLiveScreen();
+        _screenCts?.Cancel();
+        ClearScreen();
+    }
+
+    public void ToggleOverlayVisible()
+    {
+        OverlayHidden = !OverlayHidden;
+        Overlay.Visibility = OverlayHidden ? Visibility.Hidden : Visibility.Visible;
+        StateChanged?.Invoke();
+    }
+
+    /// <summary>Görünümü denemek için örnek yazılar.</summary>
+    public void ShowSample()
+    {
+        Overlay.SetTarget(DefaultTarget().Bounds);
+        ClearScreen();
+        ForEachOverlay(o =>
+        {
+            o.AddItem(new OverlayItem("g-ornek1", "Görev: Kasabanın batısındaki eski değirmene git", new TextBox(0.03, 0.12, 0.33, 0.16), 0.028));
+            o.AddItem(new OverlayItem("g-ornek2", "Envanter\nHaritalar\nAyarlar", new TextBox(0.78, 0.3, 0.92, 0.42), 0.03));
+            o.ShowSubtitle("ARTHUR: Acele et, şerif adamları her an burada olabilir!", "ARTHUR: Hurry up, the sheriff's men could be here any minute!",
+                Settings.Placement == SubtitlePlacement.BottomBar ? null : Settings.EffectiveRegion, 0.035);
+        });
+        ScreenShown = true;
+        StateChanged?.Invoke();
+        _screenHideTimer?.Stop();
+        _screenHideTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        _screenHideTimer.Tick += (_, _) => { ClearScreen(); ForEachOverlay(o => o.ClearBar()); };
+        _screenHideTimer.Start();
+    }
+
+    // ===================== Keyer çıkışı =====================
+
+    public string StartKeyer(int monitorIndex, string color)
+    {
+        StopKeyer();
+        var monitors = ScreenCapture.Monitors();
+        if (monitorIndex < 0 || monitorIndex >= monitors.Count) return "Monitör bulunamadı.";
+        Keyer = new OverlayWindow(() => Settings, keyer: true, keyColor: color);
+        Keyer.Show();
+        Keyer.SetTarget(monitors[monitorIndex].Bounds);
+        StateChanged?.Invoke();
+        return $"Keyer çıkışı açık: {monitors[monitorIndex].Name}";
+    }
+
+    public void StopKeyer()
+    {
+        Keyer?.Close();
+        Keyer = null;
+        StateChanged?.Invoke();
+    }
+
+    private void ForEachOverlay(Action<OverlayWindow> action)
+    {
+        if (!_ui.CheckAccess())
+        {
+            _ui.InvokeAsync(() => ForEachOverlay(action));
+            return;
+        }
+        action(Overlay);
+        if (Keyer is not null) action(Keyer);
+    }
+
+    public void Status(string message, double overlaySeconds = 0)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return;
+        Log.Info(message);
+        _ui.InvokeAsync(() =>
+        {
+            StatusChanged?.Invoke(message);
+            if (overlaySeconds > 0) Overlay?.ShowStatus(message, overlaySeconds);
+        });
+    }
+
+    public void Dispose()
+    {
+        _liveCts?.Cancel();
+        _liveScreenCts?.Cancel();
+        _screenCts?.Cancel();
+        Hotkeys?.Dispose();
+        Server.Dispose();
+        Cache.Dispose();
+        Paddle.Dispose();
+        Keyer?.Close();
+        Overlay?.Close();
+    }
+}
