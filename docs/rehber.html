@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oyun Çevirmen — Kurulum ve Kullanım Rehberi</title>
+<style>
+  :root {
+    --bg: #15161b; --panel: #1e2027; --panel2: #262934; --text: #e9e9ee; --muted: #a7a9b4;
+    --accent: #6fb6ff; --ok: #6fd39a; --warn: #ffc46b; --line: #333644; --code: #2b2e3a;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 "Segoe UI", system-ui, sans-serif; }
+  a { color: var(--accent); }
+  .wrap { display: grid; grid-template-columns: 270px minmax(0, 1fr); max-width: 1240px; margin: 0 auto; }
+  nav { position: sticky; top: 0; height: 100vh; overflow: auto; padding: 28px 20px; border-right: 1px solid var(--line); }
+  nav .logo { font-weight: 700; font-size: 19px; margin-bottom: 4px; }
+  nav .sub { color: var(--muted); font-size: 13px; margin-bottom: 20px; }
+  nav ol { list-style: none; padding: 0; margin: 0; counter-reset: n; }
+  nav li { margin: 2px 0; }
+  nav a { display: block; color: var(--text); text-decoration: none; padding: 5px 10px; border-radius: 7px; font-size: 14.5px; }
+  nav a:hover { background: var(--panel2); }
+  nav .grp { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; margin: 16px 10px 4px; }
+  main { padding: 36px 48px 80px; max-width: 900px; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 0 0 8px; }
+  h2 { font-size: 24px; margin: 56px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 18px; margin: 28px 0 8px; }
+  .lead { color: var(--muted); font-size: 17px; margin-bottom: 24px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin: 18px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card b { display: block; margin-bottom: 4px; }
+  .card span { color: var(--muted); font-size: 14.5px; }
+  .steps { counter-reset: s; list-style: none; padding: 0; }
+  .steps > li { position: relative; padding: 4px 0 14px 48px; }
+  .steps > li::before { counter-increment: s; content: counter(s); position: absolute; left: 0; top: 2px; width: 32px; height: 32px;
+    border-radius: 50%; background: var(--panel2); border: 1px solid var(--line); display: grid; place-items: center; font-weight: 700; }
+  .note, .tip, .warn { border-radius: 10px; padding: 12px 16px; margin: 14px 0; border: 1px solid var(--line); background: var(--panel); }
+  .tip { border-left: 4px solid var(--ok); }
+  .note { border-left: 4px solid var(--accent); }
+  .warn { border-left: 4px solid var(--warn); }
+  kbd { background: var(--code); border: 1px solid #444859; border-bottom-width: 2px; border-radius: 5px; padding: 1px 7px; font: 13.5px Consolas, monospace; }
+  code { background: var(--code); border-radius: 5px; padding: 1px 6px; font: 14px Consolas, monospace; }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  figure { margin: 18px 0; }
+  figure img { max-width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  figcaption { color: var(--muted); font-size: 13.5px; margin-top: 6px; }
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; margin: 8px 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  .path { display: inline-block; background: var(--panel2); border-radius: 6px; padding: 0 8px; font-size: 14.5px; }
+  @media (max-width: 900px) { .wrap { display: block; } nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); } main { padding: 24px 20px 60px; } }
+  @media print { nav { display: none; } .wrap { display: block; } body { background: #fff; color: #000; } .card, .note, .tip, .warn, details { background: #f6f6f6; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <div class="logo">Oyun Çevirmen</div>
+  <div class="sub">Kurulum ve kullanım rehberi</div>
+  <ol>
+    <li><a href="#nedir">Ne yapar?</a></li>
+    <li><a href="#gereksinim">Gereksinimler</a></li>
+    <div class="grp">Bilgisayar</div>
+    <li><a href="#kurulum">1. Kurulum</a></li>
+    <li><a href="#ilk-acilis">2. İlk açılış</a></li>
+    <li><a href="#motor">3. Çeviri motoru seçimi</a></li>
+    <li><a href="#kullanim">4. Oyunda kullanım</a></li>
+    <li><a href="#profil">5. Oyun profilleri ve paketler</a></li>
+    <div class="grp">PlayStation 5</div>
+    <li><a href="#ps5">PS5 ile kullanım</a></li>
+    <li><a href="#ps5-goruntu">Çeviriyi nerede görürüm?</a></li>
+    <div class="grp">Diğer</div>
+    <li><a href="#hesap">Hesap ve deneme süresi</a></li>
+    <li><a href="#guncelleme">Güncellemeler</a></li>
+    <li><a href="#sss">Sorun giderme ve SSS</a></li>
+    <li><a href="#gizlilik">Gizlilik</a></li>
+    <li><a href="#kaldirma">Kaldırma</a></li>
+  </ol>
+</nav>
+
+<main>
+<h1>Oyun Çevirmen — Kurulum ve Kullanım Rehberi</h1>
+<p class="lead">İngilizce oyunlardaki yazıları ekrandan okuyup Türkçesini anında yazıların üstüne yazan Windows uygulaması.
+Bilgisayar oyunlarında ve PlayStation 5'te çalışır. Bu rehber kurulumdan ilk çeviriye kadar her adımı anlatır.</p>
+
+<!-- ============================================================ -->
+<h2 id="nedir">Ne yapar?</h2>
+<p>Oyun açıkken bir tuşa basarsınız; uygulama ekranın görüntüsünü alır, içindeki İngilizce yazıları okur (OCR),
+yapay zekâ ya da çeviri servisiyle Türkçeye çevirir ve çevirileri <b>yazıların tam yerine</b> yarı saydam kutularla basar.
+Oyunun dosyalarına dokunmaz; yalnızca ekranda görüneni okur.</p>
+<figure>
+  <img src="img/katman.jpg" alt="Oyun ekranında İngilizce menü, görev ve diyalog yazılarının üstüne Türkçe çevirileri basılmış hâli">
+  <figcaption>Menü, görev metni ve diyalog aynı anda çevrildi; konuşan kişinin adı korunur.</figcaption>
+</figure>
+<div class="cards">
+  <div class="card"><b>Tek tuşla ekran çevirisi</b><span><kbd>F9</kbd> ekrandaki tüm yazıları çevirir; tekrar basınca kapanır.</span></div>
+  <div class="card"><b>Canlı altyazı</b><span><kbd>F10</kbd> seçtiğiniz bölgeyi (ör. altyazı alanı) sürekli izler, yeni satır gelince çevirir.</span></div>
+  <div class="card"><b>Ekran kartı gücü</b><span>NVIDIA kartınız varsa yapay zekâ çevirisi internetsiz, ücretsiz ve bilgisayarınızda çalışır.</span></div>
+  <div class="card"><b>PS5 desteği</b><span>PS Remote Play penceresini okur; çeviri monitörde, telefonda ya da TV'de gösterilebilir.</span></div>
+</div>
+
+<!-- ============================================================ -->
+<h2 id="gereksinim">Gereksinimler</h2>
+<table>
+  <tr><th>Gerekli</th><td>Windows 10 (sürüm 2004 / 20H1 ya da daha yeni) veya Windows 11, 64 bit. Ayrıca bir şey kurmanız gerekmez; uygulama kendi parçalarıyla gelir.</td></tr>
+  <tr><th>İnternet</th><td>MyMemory ve Gemini çevirisi için gerekir. Ollama (yerel yapay zekâ) kurarsanız internetsiz de çalışır.</td></tr>
+  <tr><th>Ekran kartı</th><td>Zorunlu değil. NVIDIA (8 GB ve üstü bellek önerilir) yerel yapay zekâ çevirisini hızlandırır.</td></tr>
+  <tr><th>PS5 için</th><td>PS5, aynı ev ağında bir bilgisayar, PlayStation Network hesabı (tercihen ikinci bir hesap — aşağıda neden).</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="kurulum">1. Kurulum</h2>
+<ol class="steps">
+  <li><b>Kurulum dosyasını indirin.</b> Uygulamanın indirme sayfasındaki (GitHub "Releases") son sürümden
+      <code>OyunCevirmen-win-Setup.exe</code> dosyasını indirin.</li>
+  <li><b>Çalıştırın.</b> Windows mavi bir "Windows bilgisayarınızı korudu" penceresi gösterebilir. Bu, uygulamanın ücretli bir
+      dijital imzası olmadığı içindir. <b>Ek bilgi</b> yazısına, ardından <b>Yine de çalıştır</b> düğmesine tıklayın.</li>
+  <li><b>Kurulum kendiliğinden biter.</b> Soru sorulmaz, yönetici izni istenmez. Masaüstüne ve Başlat menüsüne
+      <b>Oyun Çevirmen</b> kısayolu eklenir ve uygulama açılır.</li>
+</ol>
+<div class="note"><b>Kurulum istemiyorsanız:</b> <code>OyunCevirmen-win-Portable.zip</code> dosyasını indirip bir klasöre çıkarın ve
+içindeki <code>OyunCevirmen.exe</code>'yi çalıştırın. Taşınabilir sürüm de kendini günceller.</div>
+<div class="warn"><b>Antivirüs uyarısı verirse:</b> Uygulama ekran görüntüsü aldığı ve kısayol tuşlarını dinlediği için bazı
+antivirüsler temkinli davranabilir. Dosyayı yalnızca resmî indirme sayfasından aldığınızdan emin olun.</div>
+
+<!-- ============================================================ -->
+<h2 id="ilk-acilis">2. İlk açılış</h2>
+<p>Uygulama ilk açılışta <b>Kurulum Rehberi</b> sekmesini gösterir. Buradaki <b>Sistem kontrolü</b> eksikleri listeler;
+her satırın yanındaki düğme o eksiği tek tıkla giderir.</p>
+<table>
+  <tr><th>Satır</th><th>Ne yapmalı?</th></tr>
+  <tr><td>Windows OCR (İngilizce)</td><td><b>İngilizce OCR paketini kur</b> düğmesine basın. Windows izin ister; "Evet" deyin. Birkaç dakika sürebilir,
+      bitince uygulamayı kapatıp açın. Bu paket İngilizce yazıları çok daha doğru okutur.</td></tr>
+  <tr><td>PaddleOCR modelleri</td><td>İsteğe bağlı. Süslü, gölgeli, renkli oyun yazılarını daha iyi okur ve ekran kartında çalışır (~14 MB indirme: <b>Modelleri indir</b> düğmesi).
+      İndirdikten sonra <b>Kaynak ve Okuma</b> sekmesinde OCR motorunu PaddleOCR yapın.</td></tr>
+  <tr><td>Google Gemini anahtarı</td><td>İsteğe bağlı ama önerilir — <a href="#motor">3. adım</a>.</td></tr>
+  <tr><td>Ollama</td><td>İsteğe bağlı; NVIDIA kartınız varsa internetsiz çeviri için — <a href="#motor">3. adım</a>.</td></tr>
+</table>
+<div class="tip">Pencereyi kapatmak uygulamayı kapatmaz; sağ alttaki (saatin yanındaki) <b>Oyun Çevirmen</b> simgesine küçülür ve
+kısayollar çalışmaya devam eder. Tamamen kapatmak için simgeye sağ tıklayıp <b>Çıkış</b>'ı seçin.</div>
+<figure>
+  <img src="img/ana-sayfa.jpg" alt="Oyun Çevirmen ana sayfası: profil seçimi, Ekranı çevir, Canlı altyazı, Canlı tam ekran, Gemini görsel çeviri, Okuma bölgesi seç ve Örnek göster düğmeleri">
+  <figcaption>Ana sayfa. <b>Örnek göster</b> çevirilerin ekranda nasıl duracağını oyun açmadan gösterir.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="motor">3. Çeviri motoru seçimi</h2>
+<p>Çeviriyi kimin yapacağını <b>Çeviri</b> sekmesinden seçersiniz. Hiçbir şey yapmasanız da uygulama çalışır (MyMemory ile).
+Daha iyi çeviri için aşağıdakilerden birini ayarlayın.</p>
+<table>
+  <tr><th>Motor</th><th>Kalite</th><th>Ne gerekir?</th></tr>
+  <tr><td><b>MyMemory</b></td><td>İyi</td><td>Hiçbir şey. Günde ~5.000 karakter sınırı vardır; Çeviri sekmesine e-posta yazarsanız ~50.000'e çıkar.</td></tr>
+  <tr><td><b>Google Gemini</b> (önerilen)</td><td>En iyi — oyunun bağlamını ve konuşma dilini anlar</td><td>Ücretsiz bir API anahtarı (1 dakika).</td></tr>
+  <tr><td><b>Ollama</b></td><td>Çok iyi</td><td>NVIDIA ekran kartı (8 GB+), birkaç GB indirme. İnternetsiz, sınırsız, ücretsiz.</td></tr>
+</table>
+
+<h3>Google Gemini anahtarı almak</h3>
+<ol class="steps">
+  <li><a href="https://aistudio.google.com/apikey">aistudio.google.com/apikey</a> adresini açın ve Google hesabınızla giriş yapın
+      (uygulamadaki <b>Anahtar al</b> düğmesi de bu sayfayı açar).</li>
+  <li><b>Create API key</b> (API anahtarı oluştur) düğmesine basın. Oluşan anahtarı <b>kopyalayın</b>.</li>
+  <li>Oyun Çevirmen'de <b>Çeviri</b> sekmesinde <b>API anahtarı</b> kutusuna yapıştırın, <b>Dene</b>'ye basın.
+      "Çalışıyor" yazısını görünce <b>Ana motor</b>'un "Google Gemini" olduğundan emin olun.</li>
+</ol>
+<div class="note">Ücretsiz katmanda dakikalık ve günlük istek sınırı vardır. Sınır dolarsa uygulama çeviriye otomatik olarak yedek
+motorla (MyMemory) devam eder. Google, ücretsiz katmanda gönderilen metni ürünlerini geliştirmek için kullanabilir.
+Anahtarınız bilgisayarınızda şifreli saklanır, başkasıyla paylaşmayın.</div>
+
+<h3>Ollama ile ekran kartında yerel çeviri (NVIDIA)</h3>
+<ol class="steps">
+  <li><b>Çeviri</b> sekmesinde <b>Ollama'yı kur</b> düğmesine basın (ya da <a href="https://ollama.com/download">ollama.com/download</a> adresinden kurun).</li>
+  <li>Kurulum bitince <b>Ollama'yı başlat</b>'a basın.</li>
+  <li>Model kutusundan ekran kartınıza uygun bir model seçip <b>Modeli indir</b>'e basın:
+    <table>
+      <tr><th>Ekran kartı belleği</th><th>Önerilen model</th></tr>
+      <tr><td>6–8 GB</td><td><code>gemma3:4b</code> ya da <code>qwen3:4b</code></td></tr>
+      <tr><td>12–16 GB</td><td><code>gemma3:12b</code> ya da <code>qwen3:14b</code></td></tr>
+      <tr><td>24 GB ve üstü</td><td><code>gemma3:27b</code></td></tr>
+    </table>
+  </li>
+  <li>İndirme bitince <b>Dene</b>'ye basın, ardından <b>Ana motor</b>'u "Ollama" yapın.</li>
+</ol>
+<div class="tip"><b>Melez mod</b> (varsayılan açık): Önce hızlı motorun çevirisi hemen görünür, kaliteli motorun (Gemini/Ollama)
+çevirisi gelince yerine geçer. Böylece hem hızlı hem kaliteli olur. Her çeviri ayrıca önbelleğe yazılır; aynı cümle
+bir daha geldiğinde anında gösterilir.</div>
+<figure>
+  <img src="img/ceviri-sekmesi.jpg" alt="Çeviri sekmesi: ana motor, melez mod, yedek motor, Gemini anahtarı ve model ayarları">
+  <figcaption>Çeviri sekmesi.</figcaption>
+</figure>
+
+<!-- ============================================================ -->
+<h2 id="kullanim">4. Oyunda kullanım</h2>
+<div class="warn"><b>Önemli:</b> Oyunun görüntü ayarlarında ekran modunu <b>Kenarlıksız pencere</b> (Borderless / Windowed Fullscreen)
+yapın. "Özel tam ekran" (Exclusive Fullscreen) modunda Windows başka pencerelerin oyunun üstünde görünmesine izin vermez; çeviriler görünmeyebilir.</div>
+
+<h3>Kısayollar</h3>
+<table>
+  <tr><th>Tuş</th><th>Ne yapar?</th></tr>
+  <tr><td><kbd>F9</kbd></td><td><b>Ekranı çevir:</b> ekrandaki tüm yazıları bir kez okuyup çevirir. Tekrar basınca çeviriler kalkar.</td></tr>
+  <tr><td><kbd>F10</kbd></td><td><b>Canlı altyazı:</b> okuma bölgesini sürekli izler; diyalog değiştikçe yeni satırı çevirir. Tekrar basınca durur.</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>F10</kbd></td><td><b>Canlı tam ekran:</b> tüm ekranı sürekli izler (menüler, görev listeleri). Daha çok işlemci kullanır.</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>F9</kbd></td><td><b>Okuma bölgesi seç:</b> ekranda fareyle altyazı alanını çizin. Canlı altyazı yalnızca burayı okur.</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F9</kbd></td><td><b>Gemini görsel çeviri:</b> ekran görüntüsünü doğrudan Gemini'ye gönderir; çok süslü yazılarda en iyi sonucu verir (Gemini anahtarı gerekir).</td></tr>
+  <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F9</kbd></td><td>Çevirileri geçici olarak gizler / gösterir.</td></tr>
+</table>
+<p>Tuşları <b>Kısayollar</b> sekmesinden değiştirebilirsiniz. Bir tuş başka bir uygulama tarafından kullanılıyorsa uygulama bunu söyler.</p>
+
+<h3>Altyazılar için en iyi ayar</h3>
+<ol class="steps">
+  <li>Oyunda altyazıları açın ve mümkünse yazı boyutunu büyütün (OCR büyük yazıyı daha iyi okur).</li>
+  <li>Bir diyalog ekrandayken <kbd>Ctrl</kbd>+<kbd>F9</kbd> ile altyazı alanını çizin (biraz geniş tutun).</li>
+  <li><kbd>F10</kbd> ile canlı altyazıyı açın. Çeviri, seçtiğiniz yerleşime göre altyazının üstünde ya da ekranın altındaki bantta görünür
+      (<b>Görünüm</b> sekmesi).</li>
+</ol>
+<p><b>Görünüm</b> sekmesinde yazı tipi, yazı boyutu, renkler, arka plan saydamlığı ve çevirinin yerleşimi ayarlanır.
+<b>Altyazıda İngilizce aslını da küçük göster</b> seçeneğiyle orijinal satır çevirinin altında küçük olarak görünür.</p>
+
+<!-- ============================================================ -->
+<h2 id="profil">5. Oyun profilleri ve hazır paketler</h2>
+<p><b>Oyun Profilleri</b> sekmesinde her oyun için ayrı profil açabilirsiniz:</p>
+<ul>
+  <li><b>Bağlam:</b> Oyunun türü ve dünyası (ör. "Vahşi Batı, kovboy argosu"). Yapay zekâ motorları çeviriyi buna göre yapar.</li>
+  <li><b>Sözlük:</b> Çevrilmemesi ya da hep aynı çevrilmesi gereken adlar (ör. "Dutch → Dutch", "Stamina → Dayanıklılık").</li>
+  <li><b>Okuma bölgesi:</b> Her oyunun altyazı yeri farklıdır; profile özel bölge saklanır.</li>
+  <li><b>Hazır çeviri paketi:</b> Daha önce hazırlanmış çeviri dosyaları (GameTranslator paketleri dahil) yüklenebilir;
+      paketteki satırlar internete gitmeden anında gösterilir. Kendi çevirilerinizi de <b>Önbellekten paket dışa aktar</b> ile paylaşabilirsiniz.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="ps5">PS5 ile kullanım</h2>
+<p>PS5'e başka bir program yüklenemez. Bu yüzden Oyun Çevirmen, PS5 görüntüsünü bilgisayardaki resmî
+<b>PS Remote Play</b> uygulamasının penceresinden (ya da bir yakalama kartından) okur.</p>
+
+<h3>A. PS5'i hazırlayın (bir kez)</h3>
+<ol class="steps">
+  <li>PS5'te <span class="path">Ayarlar → Sistem → Uzaktan Oynatma</span> yolunu izleyip <b>Uzaktan Oynatmayı Etkinleştir</b>'i açın.</li>
+  <li><span class="path">Ayarlar → Sistem → Güç Tasarrufu → Dinlenme Modunda Kullanılabilen Özellikler</span>:
+      <b>İnternete Bağlı Kal</b> ve <b>Ağ Üzerinden PS5'i Açmayı Etkinleştir</b>'i açın.</li>
+  <li>PS5'i mümkünse kabloyla (Ethernet) modeme bağlayın; Wi-Fi'da görüntü daha çok bozulur.</li>
+</ol>
+
+<h3>B. Bilgisayara PS Remote Play kurun</h3>
+<ol class="steps">
+  <li><a href="https://remoteplay.dl.playstation.net/remoteplay/">PS Remote Play</a> uygulamasını indirip kurun.</li>
+  <li>Uygulamaya <b>ikinci bir PSN hesabıyla</b> giriş yapın (ücretsiz açılır) ve PS5'e bağlanın.</li>
+</ol>
+<div class="note"><b>Neden ikinci hesap?</b> Remote Play'e PS5'te oynadığınız hesapla bağlanırsanız PS5 o oturumu bilgisayara
+devreder ve elinizdeki kumanda bağlantıyı kaybedebilir. İkinci hesapla bağlanınca bilgisayar yalnızca "izleyici" olur;
+siz TV'de kumandayla oynamaya devam edersiniz, bilgisayar aynı görüntüyü okuyup çevirir.</div>
+
+<h3>C. Oyun Çevirmen'i bağlayın</h3>
+<ol class="steps">
+  <li>Remote Play penceresi açıkken Oyun Çevirmen'de <b>PS5 ve İkinci Ekran</b> sekmesine gidin.</li>
+  <li><b>PS5 penceresini bul ve kaynak yap</b> düğmesine basın. Uygulama artık tüm ekranı değil, Remote Play penceresini okur
+      (pencere başka bir pencerenin arkasında kalsa bile).</li>
+  <li>Bir diyalog ekrandayken <kbd>Ctrl</kbd>+<kbd>F9</kbd> ile altyazı alanını seçip <kbd>F10</kbd>'a basın.</li>
+</ol>
+<figure>
+  <img src="img/ps5-sekmesi.jpg" alt="PS5 ve İkinci Ekran sekmesi: PS5 penceresini bul düğmesi, ikinci ekran sunucusu ve keyer ayarları">
+  <figcaption>PS5 ve İkinci Ekran sekmesi.</figcaption>
+</figure>
+
+<h2 id="ps5-goruntu">Çeviriyi nerede görürüm?</h2>
+<table>
+  <tr><th>Yöntem</th><th>Ne gerekir?</th><th>Nasıl görünür?</th></tr>
+  <tr><td><b>1. Bilgisayar monitörü</b> (en kolay)</td><td>Hiçbir şey</td>
+      <td>Remote Play penceresinin üstünde, yazıların yerinde. Oyunu monitörde Remote Play ile oynarsanız ideal.</td></tr>
+  <tr><td><b>2. Telefon / tablet / TV tarayıcısı</b></td><td>Aynı Wi-Fi ağı</td>
+      <td>Çeviriler ayrı bir ekranda altyazı gibi akar. Siz TV'de oynarken telefonu yanınıza koyarsınız.</td></tr>
+  <tr><td><b>3. TV'de oyun görüntüsünün üstünde</b></td><td>Yakalama kartı (ör. Elgato) ya da ATEM Mini</td>
+      <td>Çeviri doğrudan TV'deki oyun görüntüsünün üstüne biner.</td></tr>
+</table>
+
+<h3>Yöntem 2: Telefon ya da tablette ikinci ekran</h3>
+<ol class="steps">
+  <li><b>PS5 ve İkinci Ekran</b> sekmesinde <b>İkinci ekran sunucusunu aç</b>'ı işaretleyin.</li>
+  <li>İlk seferde <b>Güvenlik duvarı izni ver</b>'e basın (Windows izin ister).</li>
+  <li>Telefonun kamerasıyla ekrandaki <b>QR kodu</b> okutun ya da altındaki adresi telefonun tarayıcısına yazın.
+      Telefon ve bilgisayar aynı Wi-Fi ağında olmalıdır.</li>
+</ol>
+<p>Aynı adres yayın yapanlar için OBS'te de kullanılabilir: OBS'te <span class="path">Kaynak ekle → Tarayıcı</span> ve adres
+<code>http://localhost:8787/obs</code> (yalnızca alt bant için <code>/obs?mod=bant</code>).</p>
+
+<h3>Yöntem 3a: Yakalama kartıyla TV'de</h3>
+<ol class="steps">
+  <li>PS5'te <span class="path">Ayarlar → Sistem → HDMI</span> altında <b>HDCP'yi Etkinleştir</b>'i kapatın (yakalama kartının görüntüyü alabilmesi için).</li>
+  <li>PS5 → yakalama kartı → bilgisayar bağlantısını kurun; kartın önizleme penceresini (ya da OBS projektörünü) tam ekran açın.</li>
+  <li>Oyun Çevirmen'de <b>PS5 penceresini bul</b>'a basın; kartın penceresi kaynak olur ve çeviriler o pencerenin üstüne basılır.
+      Bilgisayarın görüntüsünü TV'ye verirseniz TV'de çevirili görüntüyü görürsünüz (~30–60 ms gecikme).</li>
+</ol>
+<h3>Yöntem 3b: ATEM Mini ile TV'de (gecikmesiz)</h3>
+<p>PS5 ATEM'in bir girişine, bilgisayarın ikinci ekran çıkışı diğer girişine bağlanır. Oyun Çevirmen'de <b>Keyer çıkışını aç</b>
+dediğinizde seçilen monitör düz yeşil zemin üstünde yalnızca çevirileri gösterir; ATEM yeşili silip çevirileri PS5 görüntüsünün
+üstüne koyar (chroma key). Oyun görüntüsü bilgisayardan geçmediği için gecikme olmaz.</p>
+<div class="note"><b>Yakalama kartı olmadan TV'de üstüne bindirme:</b> Android TV / Google TV için küçük bir yardımcı uygulama
+üzerinde çalışılıyor. Hazır olduğunda PS5 doğrudan TV'ye bağlı kalırken çeviriler TV'nin kendisinde görüntünün üstüne çizilecek.</div>
+
+<!-- ============================================================ -->
+<h2 id="hesap">Hesap ve deneme süresi</h2>
+<p>Uygulamayı hesap açmadan <b>30 dakika</b> kullanabilirsiniz. Süre yalnızca çeviri gerçekten çalışırken (canlı mod açıkken ya
+da ekranda çeviri varken) azalır; uygulamanın açık durması süreyi harcamaz. Ana sayfada kalan süre görünür.</p>
+<p>Süre bitince ücretsiz bir hesapla sınırsız devam edersiniz:</p>
+<ul>
+  <li><b>Google ile devam et:</b> Tarayıcıda Google'ın kendi giriş sayfası açılır, hesabınızı seçersiniz, uygulamaya otomatik dönülür.</li>
+  <li><b>E-posta ile:</b> E-posta ve en az 6 karakterli bir şifreyle <b>Kayıt ol</b>. Doğrulama e-postası gelirse içindeki bağlantıya tıklayıp
+      ardından <b>Giriş yap</b>'a basın. Şifrenizi unutursanız <b>Şifremi unuttum</b>'a basın.</li>
+</ul>
+<figure style="max-width:330px">
+  <img src="img/giris.jpg" alt="Giriş penceresi: Google ile devam et düğmesi, e-posta ve şifre alanları, Giriş yap ve Kayıt ol düğmeleri">
+  <figcaption>Giriş / kayıt penceresi.</figcaption>
+</figure>
+<p>Hesapta yalnızca e-posta adresiniz tutulur. Oyun ekranınız ve çevirileriniz hesap sunucusuna gönderilmez.
+Bir kez giriş yaptıktan sonra uygulama sizi hatırlar; internet yokken de çalışır.</p>
+
+<!-- ============================================================ -->
+<h2 id="guncelleme">Güncellemeler</h2>
+<p>Uygulama açılışta yeni sürüm olup olmadığına bakar ve varsa arka planda indirir. Uygulamayı bir sonraki kapatışınızda
+güncelleme kurulur. Hemen kurmak için <b>Hakkında</b> sekmesinde <b>Yeniden başlat ve güncelle</b>'ye basın.
+Ayarlarınız, önbelleğiniz ve hesabınız güncellemeden etkilenmez.</p>
+
+<!-- ============================================================ -->
+<h2 id="sss">Sorun giderme ve SSS</h2>
+<details><summary>Çeviriler oyunun üstünde görünmüyor</summary>
+<p>Oyunu <b>Kenarlıksız pencere</b> moduna alın. Oyun yönetici olarak çalışıyorsa (bazı başlatıcılar böyle açar) Oyun Çevirmen'i de
+sağ tıklayıp <b>Yönetici olarak çalıştır</b> ile açın. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F9</kbd> ile katmanı gizlemediğinizden emin olun.</p></details>
+<details><summary>Yazılar yanlış ya da eksik okunuyor</summary>
+<ul>
+  <li>Kurulum Rehberi'nden <b>İngilizce OCR paketini</b> kurun.</li>
+  <li>Süslü yazı tiplerinde <b>PaddleOCR</b>'ı deneyin (Kaynak ve Okuma sekmesi) ya da <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F9</kbd> ile Gemini görsel çeviriyi kullanın.</li>
+  <li>Oyunda altyazı boyutunu büyütün, altyazı arka planını açın.</li>
+  <li>Canlı altyazıda okuma bölgesini yalnızca altyazı alanını kapsayacak şekilde seçin.</li>
+</ul></details>
+<details><summary>Çeviri gelmiyor ya da İngilizce kalıyor</summary>
+<p>Ana sayfadaki <b>Olaylar</b> listesinde hata mesajı yazar. Çoğu zaman: internet yoktur, Gemini anahtarı hatalıdır ya da ücretsiz
+günlük sınır dolmuştur. <b>Çeviri</b> sekmesinde <b>Dene</b> düğmesiyle motoru sınayın. MyMemory sınırı dolduysa Gemini anahtarı
+ekleyin ya da Ollama kurun.</p></details>
+<details><summary>Kısayol tuşu çalışmıyor</summary>
+<p>Tuş başka bir uygulama (ör. ekran kaydedici, Discord, Steam) tarafından kullanılıyor olabilir. <b>Kısayollar</b> sekmesinde başka bir tuş
+seçip <b>Uygula</b>'ya basın; çakışma varsa orada yazar.</p></details>
+<details><summary>PS5 penceresi bulunamıyor</summary>
+<p>Önce PS Remote Play'i açıp PS5'e bağlanın; pencere görünür olmalı (simge durumuna küçültülmüş pencere okunamaz, başka pencerelerin
+arkasında kalması sorun değildir). Yakalama kartı kullanıyorsanız kartın önizleme penceresini açın. <b>Kaynak ve Okuma</b> sekmesinde
+pencereyi listeden elle de seçebilirsiniz.</p></details>
+<details><summary>Telefon ikinci ekrana bağlanamıyor</summary>
+<p>Telefon ve bilgisayar aynı Wi-Fi ağında olmalı (misafir ağı olmamalı). <b>Güvenlik duvarı izni ver</b>'e basın. Windows ağ türünü
+"Özel" yapın (<span class="path">Ayarlar → Ağ ve İnternet → Wi-Fi/Ethernet → Ağ profili türü → Özel</span>).</p></details>
+<details><summary>Hile koruması (anti-cheat) olan oyunlarda güvenli mi?</summary>
+<p>Oyun Çevirmen oyunun belleğine ya da dosyalarına dokunmaz; ekran kaydı ve yayın programları gibi yalnızca ekran görüntüsü alır ve
+üstüne şeffaf bir pencere çizer. Yine de her oyunun kuralları farklıdır; çevrimiçi rekabetçi oyunlarda kullanım sorumluluğu size aittir.</p></details>
+<details><summary>Oyunu yavaşlatır mı?</summary>
+<p><kbd>F9</kbd> ve canlı altyazı çok hafiftir. Canlı tam ekran mod ve Ollama daha fazla kaynak kullanır; oyun takılırsa canlı altyazı
+(<kbd>F10</kbd>) moduna geçin ya da Ollama yerine Gemini kullanın.</p></details>
+<details><summary>Deneme süresi bitti ama hesap açmak istemiyorum</summary>
+<p>Hesap ücretsizdir ve yalnızca e-posta adresinizi saklar. Google ile devam et seçeneği tek tıktır.</p></details>
+
+<!-- ============================================================ -->
+<h2 id="gizlilik">Gizlilik</h2>
+<ul>
+  <li>Ekran görüntüleri bilgisayarınızda işlenir ve kaydedilmez. Yalnızca <b>Gemini görsel çeviri</b> (<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>F9</kbd>)
+      kullandığınızda o anki görüntü Google'a gönderilir.</li>
+  <li>Okunan İngilizce metin, seçtiğiniz çeviri motoruna (MyMemory, Google Gemini ya da kendi bilgisayarınızdaki Ollama) gönderilir.</li>
+  <li>Ayarlar, önbellek ve şifreli anahtarlar <code>%APPDATA%\OyunCevirmen</code> klasöründedir.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="kaldirma">Kaldırma</h2>
+<p><span class="path">Windows Ayarları → Uygulamalar → Yüklü uygulamalar → Oyun Çevirmen → Kaldır</span>.
+Ayarlarınızı da silmek isterseniz ardından <code>%APPDATA%\OyunCevirmen</code> klasörünü silin.</p>
+
+</main>
+</div>
+</body>
+</html>

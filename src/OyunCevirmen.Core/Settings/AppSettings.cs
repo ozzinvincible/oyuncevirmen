@@ -72,7 +72,7 @@ public sealed class AppSettings
 
     // --- Görünüm ---
     public double FontScale { get; set; } = 1.0;
-    public int BackgroundOpacity { get; set; } = 90;
+    public int BackgroundOpacity { get; set; } = 95;
     public string TextColor { get; set; } = "#FFFFFF";
     public string BackgroundColor { get; set; } = "#0E1218";
     public string FontFamily { get; set; } = "Segoe UI";

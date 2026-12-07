@@ -13,14 +13,14 @@ OyunCevirmen/
   src/OyunCevirmen.Core    net10.0   — platformdan bağımsız mantık (test edilir)
       Text/          sadeleştirme, benzerlik, OCR çöpü temizleme, ekran gruplama, konuşmacı adı
       Pipeline/      değişiklik takibi (ReadScheduler), altyazı sabitleme (SubtitleStabilizer)
-      Translation/   motorlar (Gemini, Ollama, OpenAI uyumlu, Google ücretsiz), önbellek, sözlük,
+      Translation/   motorlar (Gemini, Ollama, OpenAI uyumlu, MyMemory, Google ücretsiz), önbellek, sözlük,
                      hazır yamalar (PackLibrary), melez çeviri servisi
       Settings/      ayarlar, oyun profilleri
       Server/        ikinci ekran / OBS için küçük HTTP sunucusu (8787)
   src/OyunCevirmen.App     net10.0-windows (WPF) — arayüz, ekran yakalama, OCR, katman, kısayollar, tepsi
   tests/OyunCevirmen.Tests xUnit
-  installer/               Kur.cmd / Kur.ps1 / Kaldir.ps1, Paketle.ps1
-  docs/                    KURULUM.md, rehber.html (dağıtılacak resimli kurulum rehberi)
+  installer/               Paketle.ps1 (yayımlama + Velopack: Setup.exe, taşınabilir zip, güncelleme paketi)
+  docs/                    rehber.html (dağıtılacak resimli kullanıcı rehberi), YAYINCI.md (yayın + hesap kurulumu)
 ```
 
 ## Akış
@@ -35,7 +35,8 @@ OyunCevirmen/
    - Gemini API (kaliteli, bağlamlı, ücretsiz katman var)
    - Ollama (yerel, NVIDIA ekran kartında, internetsiz, ücretsiz)
    - OpenAI uyumlu sunucu (LM Studio, llama.cpp…)
-   - Google Çeviri (ücretsiz, anahtarsız, resmi olmayan uç)
+   - MyMemory (ücretsiz, anahtarsız, resmî API; günlük sınırlı) — varsayılan yedek motor
+   - Google Çeviri (resmî olmayan uç; .NET istemcilerini bot sayıp 429 ile engelliyor, yalnızca seçenek olarak kaldı)
    - **Melez mod:** hızlı motor hemen gösterir, Gemini gelince yerine geçer. Hata/kota olursa yedek motora düşer.
 5. **Gösterim:** oyunun üstünde saydam, tıklama geçiren katman (her çeviri kendi İngilizce yazısının üstünde)
    ya da altyazı bandı; ikinci ekran sayfası `/ekran`, OBS sayfası `/obs`.
@@ -83,12 +84,19 @@ OyunCevirmen/
   ekran kartı, Ollama, model, Gemini anahtarı, ikinci ekran sunucusu, güvenlik duvarı) ve tek tık düzeltme
   düğmeleri (OCR paketini kur, Ollama'yı kur, modeli indir, güvenlik duvarı izni).
 - `docs/rehber.html`: dağıtılacak tek sayfalık resimli rehber (PC ve PS5 ayrı yollar, SSS, sorun giderme).
-- `installer/`: zip içinden `Kur.cmd` → `%LOCALAPPDATA%\Programs\OyunCevirmen`, masaüstü + Başlat kısayolu,
-  Program Ekle/Kaldır kaydı, isteğe bağlı güvenlik duvarı kuralı ve İngilizce OCR paketi (yönetici izniyle).
+- Kurulum: Velopack `OyunCevirmen-win-Setup.exe` (yönetici izni istemez; kısayollar, Program Ekle/Kaldır kaydı,
+  otomatik güncelleme). Güvenlik duvarı kuralı ve İngilizce OCR paketi uygulamanın Sistem kontrolünden kurulur.
+
+## Hesap ve deneme
+
+- Supabase Auth: e-posta/şifre kayıt-giriş, Google ile giriş (PKCE, tarayıcı 127.0.0.1:53682'ye döner), oturum
+  yenileme; oturum DPAPI ile şifreli. Ayarlar `AuthConfig.cs` ya da GitHub depo değişkenleri (SUPABASE_URL,
+  SUPABASE_ANON_KEY). Boşsa hesap sistemi kapalı.
+- Kayıtsız 30 dakika deneme; yalnızca çeviri çalışırken sayılır, şifreli olarak dosya + kayıt defterinde tutulur.
 
 ## Aşamalar
 
-1. **Temel:** yakalama, Windows OCR, Gemini + Google ücretsiz + Ollama motorları, F9 tam ekran çeviri, katman,
+1. **Temel:** yakalama, Windows OCR, Gemini + MyMemory + Ollama motorları, F9 tam ekran çeviri, katman,
    tepsi simgesi, ayarlar penceresi.
 2. **Canlı bölge:** bölge seçici, değişiklik takibi, altyazı sabitleme, kalıcı önbellek, altyazı bandı.
 3. **Melez ve profiller:** melez mod, yedek motor, oyun profilleri (bağlam + sözlük), Gemini görsel mod,

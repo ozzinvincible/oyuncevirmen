@@ -17,8 +17,8 @@
     <Product>Oyun Çevirmen</Product>
     <Company>Oyun Çevirmen</Company>
     <Copyright>Oyun Çevirmen</Copyright>
-    <!-- WPF Fluent teması (ThemeMode) .NET 10'da hâlâ "deneysel" uyarısı veriyor. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- WPF Fluent teması (ThemeMode) .NET 10'da hâlâ "deneysel" uyarısı veriyor. -->
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SatelliteResourceLanguages>tr;en</SatelliteResourceLanguages>
@@ -36,6 +36,14 @@
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
+  <!-- Derleme sırasında verilebilen yayın ayarları (GitHub iş akışı bunları depo ayarlarından geçirir):
+       dotnet publish -p:UpdateRepository=https://github.com/kullanici/OyunCevirmen -p:SupabaseUrl=... -p:SupabaseAnonKey=... -->
+  <ItemGroup>
+    <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" Condition="'$(UpdateRepository)' != ''" />
+    <AssemblyMetadata Include="SupabaseUrl" Value="$(SupabaseUrl)" Condition="'$(SupabaseUrl)' != ''" />
+    <AssemblyMetadata Include="SupabaseAnonKey" Value="$(SupabaseAnonKey)" Condition="'$(SupabaseAnonKey)' != ''" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\OyunCevirmen.Core\OyunCevirmen.Core.csproj" />
   </ItemGroup>
@@ -44,6 +52,7 @@
     <Resource Include="Assets\app.png" />
     <Resource Include="Assets\app.ico" />
     <Content Include="..\..\docs\rehber.html" Link="Rehber\rehber.html" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\docs\rehber.html')" />
+    <Content Include="..\..\docs\img\*.jpg" Link="Rehber\img\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

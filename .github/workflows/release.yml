@@ -1,0 +1,74 @@
+# Yeni sürüm yayınlama: sürüm numarasıyla bir etiket itin, gerisini bu iş akışı yapar.
+#   git tag v1.0.1
+#   git push origin v1.0.1
+# Testleri çalıştırır, uygulamayı paketler, GitHub "Releases" sayfasına kurulum dosyasını ve güncelleme
+# paketlerini yükler. Kurulu uygulamalar açılışta yeni sürümü görür ve kendini günceller.
+#
+# İsteğe bağlı depo değişkenleri (Settings → Secrets and variables → Actions → Variables):
+#   SUPABASE_URL       örn. https://abcdefgh.supabase.co   (hesap sistemi; boşsa uygulama girişsiz çalışır)
+#   SUPABASE_ANON_KEY  Supabase "anon public" ya da "publishable" anahtarı (herkese açık anahtardır)
+name: Sürüm yayınla
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Sürüm (örn. 1.0.1)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Sürümü belirle
+        id: ver
+        shell: pwsh
+        run: |
+          $v = "${{ github.event.inputs.version }}"
+          if (-not $v) { $v = "${{ github.ref_name }}".TrimStart("v") }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Testler
+        run: dotnet test tests/OyunCevirmen.Tests -c Release
+
+      - name: Yayımla
+        shell: pwsh
+        run: >
+          dotnet publish src/OyunCevirmen.App -c Release -r win-x64 --self-contained true -o publish
+          -p:Version=${{ steps.ver.outputs.version }}
+          "-p:UpdateRepository=${{ github.server_url }}/${{ github.repository }}"
+          "-p:SupabaseUrl=${{ vars.SUPABASE_URL }}"
+          "-p:SupabaseAnonKey=${{ vars.SUPABASE_ANON_KEY }}"
+
+      - name: Velopack aracı
+        run: dotnet tool restore
+
+      - name: Önceki sürümü indir (fark güncellemesi için)
+        continue-on-error: true
+        run: dotnet vpk download github --repoUrl ${{ github.server_url }}/${{ github.repository }} --token ${{ secrets.GITHUB_TOKEN }} -o releases
+
+      - name: Paketle
+        run: >
+          dotnet vpk pack --packId OyunCevirmen --packVersion ${{ steps.ver.outputs.version }}
+          --packDir publish --mainExe OyunCevirmen.exe --packTitle "Oyun Çevirmen"
+          --icon src/OyunCevirmen.App/Assets/app.ico -o releases
+
+      - name: GitHub sürümüne yükle
+        run: >
+          dotnet vpk upload github --repoUrl ${{ github.server_url }}/${{ github.repository }}
+          --token ${{ secrets.GITHUB_TOKEN }} --publish --releaseName "Oyun Çevirmen ${{ steps.ver.outputs.version }}"
+          --tag v${{ steps.ver.outputs.version }} -o releases

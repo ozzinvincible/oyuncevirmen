@@ -24,6 +24,10 @@ public static class AuthConfig
     /// Redirect URLs listesine "http://127.0.0.1:53682/**" eklenmelidir.</summary>
     public const int LoopbackPort = 53682;
 
-    public static bool Enabled =>
-        SupabaseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && SupabaseAnonKey.Length > 20;
+    /// <summary>Kullanılan değerler: yukarıdaki sabitler ya da GitHub iş akışının depo ayarlarından gömdükleri
+    /// (Settings → Secrets and variables → Actions → Variables: SUPABASE_URL, SUPABASE_ANON_KEY).</summary>
+    public static string Url => BuildInfo.Pick(SupabaseUrl, "SupabaseUrl");
+    public static string AnonKey => BuildInfo.Pick(SupabaseAnonKey, "SupabaseAnonKey");
+
+    public static bool Enabled => Url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) && AnonKey.Length > 20;
 }

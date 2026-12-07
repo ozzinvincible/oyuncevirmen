@@ -100,8 +100,9 @@ public sealed class Updater
     private UpdateManager? Manager()
     {
         if (_manager is not null) return _manager;
-        if (string.IsNullOrWhiteSpace(UpdateConfig.GitHubRepositoryUrl)) return null;
-        _manager = new UpdateManager(new GithubSource(UpdateConfig.GitHubRepositoryUrl, accessToken: null, prerelease: false));
+        var repo = UpdateConfig.Repository;
+        if (string.IsNullOrWhiteSpace(repo)) return null;
+        _manager = new UpdateManager(new GithubSource(repo, accessToken: null, prerelease: false));
         return _manager;
     }
 

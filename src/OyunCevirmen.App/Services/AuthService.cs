@@ -42,7 +42,7 @@ public sealed class AuthService
     /// <summary>Oturum dosyası yolu (testlerde değiştirilir).</summary>
     internal static string SessionPath { get; set; } = Path.Combine(SettingsStore.DataDirectory, "oturum.dat");
 
-    public AuthService() : this(AuthConfig.SupabaseUrl, AuthConfig.SupabaseAnonKey) { }
+    public AuthService() : this(AuthConfig.Url, AuthConfig.AnonKey) { }
 
     public AuthService(string url, string anonKey)
     {
