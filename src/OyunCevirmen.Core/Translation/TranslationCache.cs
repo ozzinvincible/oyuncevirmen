@@ -28,12 +28,17 @@ public sealed class TranslationCache : IDisposable
 
     public static string Key(string source, string targetLanguage) => targetLanguage + "|" + TextMatch.Normalize(source);
 
+    /// <summary>
+    /// Önce birebir aynı yazıyı arar. Bulamazsa (OCR aynı cümleyi bir iki harf farklı okumuş olabilir: "0pen" / "Open")
+    /// benzer bir kayıt arar. Kısa yazılarda ve sayısı farklı yazılarda benzerlik kullanılmaz ("Level 15" ≠ "Level 16").
+    /// </summary>
     public bool TryGet(string profileId, string source, string targetLanguage, out string text, out int quality)
     {
+        var key = Key(source, targetLanguage);
         lock (_lock)
         {
             var table = Table(profileId);
-            if (table.TryGetValue(Key(source, targetLanguage), out var e))
+            if (table.TryGetValue(key, out var e) || TryGetSimilar(table, key, targetLanguage, out e))
             {
                 text = e.Text;
                 quality = e.Quality;
@@ -43,6 +48,55 @@ public sealed class TranslationCache : IDisposable
         text = "";
         quality = -1;
         return false;
+    }
+
+    public const int FuzzyMinLength = 10;
+    public const double FuzzyThreshold = 0.9;
+
+    private static bool TryGetSimilar(Dictionary<string, (string Text, int Quality)> table, string key, string targetLanguage,
+                                      out (string Text, int Quality) found)
+    {
+        found = default;
+        int prefix = targetLanguage.Length + 1;
+        var body = key.AsSpan(prefix);
+        if (body.Length < FuzzyMinLength) return false;
+        var digits = Digits(body);
+        int maxDiff = (int)Math.Floor(body.Length * (1 - FuzzyThreshold)) + 1;
+        double best = 0;
+        foreach (var (k, v) in table)
+        {
+            int len = k.Length - prefix;
+            if (Math.Abs(len - body.Length) > maxDiff || len < FuzzyMinLength) continue;
+            if (!k.StartsWith(key.AsSpan(0, prefix), StringComparison.Ordinal)) continue;
+            var other = k.AsSpan(prefix);
+            if (!Digits(other).Equals(digits, StringComparison.Ordinal)) continue;
+            double sim = TextMatch.Similarity(body.ToString(), other.ToString());
+            if (sim >= FuzzyThreshold && (sim > best || (sim == best && v.Quality > found.Quality)))
+            {
+                best = sim;
+                found = v;
+            }
+        }
+        return best > 0;
+    }
+
+    /// <summary>
+    /// Yazıdaki sayılar ("1250", "x2"). Yalnız çoğunluğu rakam olan sözcükler sayılır: OCR'ın harf yerine okuduğu
+    /// rakamlar ("0pen", "weap0n") sayı sayılmaz.
+    /// </summary>
+    private static string Digits(ReadOnlySpan<char> text)
+    {
+        var sb = new System.Text.StringBuilder();
+        foreach (var range in text.Split(' '))
+        {
+            var word = text[range];
+            int d = 0;
+            foreach (var c in word) if (char.IsDigit(c)) d++;
+            if (d == 0 || d * 2 < word.Length) continue;
+            foreach (var c in word) if (char.IsDigit(c)) sb.Append(c);
+            sb.Append(' ');
+        }
+        return sb.ToString();
     }
 
     public void Put(string profileId, string source, string targetLanguage, string text, int quality)

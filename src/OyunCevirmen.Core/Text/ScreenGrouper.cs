@@ -40,10 +40,21 @@ public static class ScreenGrouper
         // ayrı kutular olarak çevrilirler.
         return groups.Take(maxGroups).Select(g =>
         {
-            var heights = g.Select(l => l.Box.Height).OrderBy(h => h).ToList();
+            var heights = g.Select(l => NormalizedHeight(l)).OrderBy(h => h).ToList();
             var box = g.Skip(1).Aggregate(g[0].Box, (acc, l) => acc.Union(l.Box));
             return new TextGroup(Paragraphs(g.Select(l => l.Text)), box, heights[heights.Count / 2]);
         }).ToList();
+    }
+
+    /// <summary>
+    /// OCR satır kutusu harflere sıkı oturur: alt uzantılı harf (g, j, p, q, y) yoksa kutu yazı boyundan belirgin kısadır.
+    /// Böyle satırların yüksekliği, alt uzantılı bir satırınkine denk gelecek şekilde büyütülür; böylece aynı boyda
+    /// yazılmış iki satır aynı yazı boyuyla çevrilir.
+    /// </summary>
+    public static double NormalizedHeight(OcrLine line)
+    {
+        bool descender = line.Text.IndexOfAny(['g', 'j', 'p', 'q', 'y', ',', ';', 'ğ', 'ş', 'ç']) >= 0;
+        return descender ? line.Box.Height : line.Box.Height * 1.3;
     }
 
     private static bool Belongs(TextBox lower, TextBox upper)

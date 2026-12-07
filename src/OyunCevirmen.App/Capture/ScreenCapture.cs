@@ -37,6 +37,16 @@ public sealed class Frame
         return new Frame(w, h, dst);
     }
 
+    /// <summary>Başka bir karenin (sx, sy) noktasından başlayan w × h parçasını bu karenin (dx, dy) noktasına yazar.</summary>
+    public void Paste(Frame src, int sx, int sy, int dx, int dy, int w, int h)
+    {
+        w = Math.Min(w, Math.Min(src.Width - sx, Width - dx));
+        h = Math.Min(h, Math.Min(src.Height - sy, Height - dy));
+        if (w <= 0 || h <= 0 || sx < 0 || sy < 0 || dx < 0 || dy < 0) return;
+        for (int y = 0; y < h; y++)
+            Buffer.BlockCopy(src.Pixels, ((sy + y) * src.Width + sx) * 4, Pixels, ((dy + y) * Width + dx) * 4, w * 4);
+    }
+
     /// <summary>İkili doğrusal ölçekleme (küçük yazıları OCR için büyütmek ya da çok büyük kareyi küçültmek).</summary>
     public Frame Scale(double factor)
     {
@@ -108,31 +118,39 @@ public static class ScreenCapture
     /// Bir pencerenin istemci alanını yakalar. Önce PrintWindow (pencere başka pencerelerin arkasında olsa da çalışır),
     /// sonuç siyahsa ekrandan kopyalar.
     /// </summary>
-    public static Frame CaptureWindow(IntPtr hwnd)
+    public static Frame CaptureWindow(IntPtr hwnd) =>
+        TryPrintWindow(hwnd) ?? CaptureScreen(Win32.ClientRectOnScreen(hwnd));
+
+    /// <summary>
+    /// Pencerenin istemci alanını yalnızca PrintWindow ile alır (üstündeki pencereler, örneğin çeviri katmanı, görüntüye
+    /// girmez). Pencere küçültülmüşse ya da görüntü siyah gelirse null.
+    /// </summary>
+    public static Frame? TryPrintWindow(IntPtr hwnd)
     {
         var client = Win32.ClientRectOnScreen(hwnd);
-        if (client.IsEmpty) throw new InvalidOperationException("Pencerenin boyutu alınamadı (simge durumuna küçültülmüş olabilir).");
-        if (!Win32.IsIconic(hwnd))
+        if (client.IsEmpty || Win32.IsIconic(hwnd)) return null;
+        Win32.GetWindowRect(hwnd, out var full);
+        if (full.Width <= 0 || full.Height <= 0) return null;
+        var screen = Win32.GetDC(IntPtr.Zero);
+        try
         {
-            Win32.GetWindowRect(hwnd, out var full);
-            var screen = Win32.GetDC(IntPtr.Zero);
-            try
-            {
-                // PrintWindow pencerenin tamamını (çerçeve dahil) çizer; istemci alanını kırparız.
-                var whole = CaptureWith(screen, full.Width, full.Height, memDc => Win32.PrintWindow(hwnd, memDc, Win32.PW_RENDERFULLCONTENT));
-                var offsetX = client.Left - full.Left;
-                var offsetY = client.Top - full.Top;
-                var crop = whole.Crop(new TextBox(
+            var whole = CaptureWith(screen, full.Width, full.Height, memDc => Win32.PrintWindow(hwnd, memDc, Win32.PW_RENDERFULLCONTENT));
+            int offsetX = client.Left - full.Left, offsetY = client.Top - full.Top;
+            var crop = offsetX == 0 && offsetY == 0 && client.Width == whole.Width && client.Height == whole.Height
+                ? whole
+                : whole.Crop(new TextBox(
                     (double)offsetX / whole.Width, (double)offsetY / whole.Height,
                     (double)(offsetX + client.Width) / whole.Width, (double)(offsetY + client.Height) / whole.Height));
-                if (!FrameSignature.IsBlank(crop.Signature())) return crop;
-            }
-            finally
-            {
-                Win32.ReleaseDC(IntPtr.Zero, screen);
-            }
+            return FrameSignature.IsBlank(crop.Signature()) ? null : crop;
         }
-        return CaptureScreen(client);
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            Win32.ReleaseDC(IntPtr.Zero, screen);
+        }
     }
 
     public static Frame Capture(CaptureTarget target) =>
@@ -174,6 +192,28 @@ public static class ScreenCapture
             Win32.DeleteObject(dib);
             Win32.DeleteDC(memDc);
         }
+    }
+
+    /// <summary>
+    /// Ekranın verilen alanında en üstte duran pencere (kendi pencerelerimiz, saydam ve araç pencereleri - görev çubuğu,
+    /// ekran kaplamaları - hariç). Yoksa IntPtr.Zero.
+    /// </summary>
+    public static IntPtr TopWindowAt(RECT area)
+    {
+        var own = Environment.ProcessId;
+        IntPtr found = IntPtr.Zero;
+        Win32.EnumWindows((hwnd, _) =>
+        {
+            if (!Win32.IsWindowVisible(hwnd) || Win32.IsIconic(hwnd) || Win32.IsCloaked(hwnd)) return true;
+            Win32.GetWindowThreadProcessId(hwnd, out var pid);
+            if (pid == own) return true;
+            long ex = (long)Win32.GetWindowLongPtr(hwnd, Win32.GWL_EXSTYLE);
+            if ((ex & (Win32.WS_EX_TRANSPARENT | Win32.WS_EX_TOOLWINDOW)) != 0) return true;
+            if (!Win32.GetWindowRect(hwnd, out var r) || r.Width < 50 || r.Height < 50 || !r.Intersects(area)) return true;
+            found = hwnd;
+            return false;
+        }, IntPtr.Zero);
+        return found;
     }
 
     /// <summary>Görünür, başlıklı üst düzey pencereler (kendi pencerelerimiz hariç).</summary>

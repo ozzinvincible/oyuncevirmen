@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Net.Http;
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
@@ -119,7 +119,7 @@ public sealed class PaddleOcr : IOcrEngine, IDisposable
             EnableMemoryPattern = false,
             ExecutionMode = ExecutionMode.ORT_SEQUENTIAL,
         };
-        o.AppendExecutionProvider_DML(0);
+        o.AppendExecutionProvider_DML(Native.GpuAdapters.BestIndex()); // işlemci grafiği/sanal ekran değil, asıl kart
         return o;
     }
 

@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Threading;
 using System.Windows;
 using System.Windows.Threading;
@@ -22,8 +22,20 @@ public static class Program
             return UiShots.Run(args);
         if (args.Contains("--livetest"))
             return LiveTest.Run(args);
+        if (args.Contains("--overlaytest"))
+            return LiveTest.OverlayTest(args);
+        if (args.Contains("--regiontest"))
+            return LiveTest.RegionTest(args);
         if (args.Contains("--fakegame"))
             return LiveTest.FakeGame();
+        if (args.Contains("--iconexport"))
+        {
+            var app0 = new Application();
+            UI.Brand.Export(args.SkipWhile(a => a != "--iconexport").Skip(1).FirstOrDefault() ?? "simge");
+            return 0;
+        }
+        if (args.Contains("--splashtest"))
+            return UI.SplashWindow.Test(args);
 #endif
         if (args.Contains("--authtest"))
             return AuthSelfTest.Run(args);
@@ -74,6 +86,8 @@ public sealed class App : Application
         _controller = new AppController(Dispatcher);
         _controller.Initialize();
         _controller.Access = new AccessManager(_controller, Dispatcher);
+        _controller.Games = new GameDetector(_controller, Dispatcher);
+        _controller.Games.Start();
 
         _main = new MainWindow(_controller);
         CreateTray();
@@ -86,7 +100,18 @@ public sealed class App : Application
         }) { IsBackground = true };
         t.Start();
 
-        if (!_controller.Settings.StartMinimized || !_controller.Settings.FirstRunDone) ShowMain();
+        if (!_controller.Settings.StartMinimized || !_controller.Settings.FirstRunDone)
+        {
+            if (_controller.Settings.SplashEnabled && !e.Args.Contains("--sessiz"))
+            {
+                // Açılış animasyonu, bitince (ya da tıklanınca) ana pencere.
+                var splash = new SplashWindow(_controller.Settings.SplashSound);
+                splash.Finished += () => ShowMain();
+                try { splash.Show(); }
+                catch (Exception ex) { Log.Error("Açılış animasyonu", ex); ShowMain(); }
+            }
+            else ShowMain();
+        }
         else _tray!.ShowBalloonTip(3000, "Oyun Çevirmen", $"Arka planda çalışıyor. {_controller.Settings.HotkeyScreen}: ekranı çevir.", Forms.ToolTipIcon.Info);
     }
 

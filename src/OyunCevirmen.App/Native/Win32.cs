@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using System.Text;
 
 namespace OyunCevirmen.App.Native;
@@ -12,6 +12,11 @@ public struct RECT
     public readonly int Height => Bottom - Top;
     public readonly bool IsEmpty => Width <= 0 || Height <= 0;
     public override readonly string ToString() => $"{Left},{Top} {Width}x{Height}";
+
+    public readonly bool Intersects(RECT o) => o.Left < Right && o.Right > Left && o.Top < Bottom && o.Bottom > Top;
+    public readonly bool Contains(RECT o) => o.Left >= Left && o.Top >= Top && o.Right <= Right && o.Bottom <= Bottom;
+    public readonly RECT Intersect(RECT o) =>
+        new(Math.Max(Left, o.Left), Math.Max(Top, o.Top), Math.Min(Right, o.Right), Math.Min(Bottom, o.Bottom));
 }
 
 [StructLayout(LayoutKind.Sequential)]
@@ -83,6 +88,12 @@ internal static partial class Win32
 
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool IsIconic(IntPtr hwnd);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool ShowWindow(IntPtr hwnd, int cmd);
+
+    public const int SW_SHOWNOACTIVATE = 4;
 
     [LibraryImport("user32.dll")] public static partial IntPtr GetForegroundWindow();
 

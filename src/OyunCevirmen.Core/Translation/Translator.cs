@@ -1,4 +1,4 @@
-using OyunCevirmen.Core.Settings;
+﻿using OyunCevirmen.Core.Settings;
 
 namespace OyunCevirmen.Core.Translation;
 
@@ -17,7 +17,7 @@ public sealed record TranslationContext(
 public sealed record TranslatorOptions
 {
     public string GeminiApiKey { get; init; } = "";
-    public string GeminiModel { get; init; } = "gemini-2.5-flash";
+    public string GeminiModel { get; init; } = GeminiDefaults.Model;
     public int GeminiMinIntervalMs { get; init; } = 1000;
     public string OllamaUrl { get; init; } = "http://localhost:11434";
     public string OllamaModel { get; init; } = "gemma3:12b";

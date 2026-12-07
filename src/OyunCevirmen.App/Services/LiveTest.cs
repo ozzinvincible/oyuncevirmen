@@ -6,6 +6,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using OyunCevirmen.Core.Settings;
 using TextBox = OyunCevirmen.Core.Text.TextBox;
 
@@ -60,6 +61,117 @@ public static class LiveTest
         return app.Run();
     }
 
+    /// <summary>--regiontest sonuc.txt: bölge seçiciyi gerçek akışla açar, pencerenin yerini/boyutunu yazar, kapatır.</summary>
+    public static int RegionTest(string[] args)
+    {
+        int i = Array.IndexOf(args, "--regiontest");
+        var outPath = i + 1 < args.Length ? args[i + 1] : "regiontest.txt";
+        var log = new StringBuilder();
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Startup += async (_, _) =>
+        {
+            AppController? c = null;
+            try
+            {
+                c = new AppController(app.Dispatcher) { QuietStart = true };
+                c.Initialize();
+                c.StatusChanged += m => log.AppendLine("DURUM: " + m);
+                var target = c.ResolveTarget(out var err);
+                log.AppendLine($"Hedef: {target?.Name} {target?.Bounds.Left},{target?.Bounds.Top},{target?.Bounds.Width}x{target?.Bounds.Height} {err}");
+                _ = app.Dispatcher.InvokeAsync(async () =>
+                {
+                    await Task.Delay(2500);
+                    foreach (Window w in app.Windows)
+                    {
+                        if (w is not Overlay.RegionSelectWindow r) continue;
+                        var h = new System.Windows.Interop.WindowInteropHelper(r).Handle;
+                        Native.Win32.GetWindowRect(h, out var rc);
+                        log.AppendLine($"Seçici: görünür={r.IsVisible} etkin={r.IsActive} durum={r.WindowState} wpf={r.ActualWidth:0}x{r.ActualHeight:0} hwnd={rc.Left},{rc.Top},{rc.Width}x{rc.Height} ikonik={Native.Win32.IsIconic(h)}");
+                        r.Close();
+                    }
+                });
+                await c.SelectRegionAsync();
+                log.AppendLine("Seçim penceresi kapandı.");
+            }
+            catch (Exception e) { log.AppendLine("HATA: " + e); }
+            finally
+            {
+                c?.Dispose();
+                File.WriteAllText(outPath, log.ToString(), new UTF8Encoding(false));
+                app.Shutdown();
+            }
+        };
+        return app.Run();
+    }
+
+    /// <summary>
+    /// --overlaytest klasör: katmanı ekran görüntüsünde görünür yapıp önce örnek çeviriyi, sonra gerçek sürekli tam ekran
+    /// çevirisini ekranın fotoğrafıyla kaydeder. Katman gerçekten ekrana çiziyor mu, nereye çiziyor, böyle görülür.
+    /// </summary>
+    public static int OverlayTest(string[] args)
+    {
+        int i = Array.IndexOf(args, "--overlaytest");
+        var dir = i + 1 < args.Length ? args[i + 1] : ".";
+        Directory.CreateDirectory(dir);
+        var log = new StringBuilder();
+        var sw = Stopwatch.StartNew();
+        void Log(string s) { lock (log) log.AppendLine($"[{sw.Elapsed.TotalSeconds,5:0.0}s] {s}"); }
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Startup += async (_, _) =>
+        {
+            AppController? c = null;
+            try
+            {
+                c = new AppController(app.Dispatcher) { QuietStart = true };
+                c.Initialize();
+                c.TranslationChanged += () => Log($"ÇEVİRİ: {c.LastSource}  →  {c.LastTranslation}");
+                c.LiveTrace += m => Log("izleme: " + m);
+                var screen = c.DefaultTarget().Bounds;
+                // Parsec'in gördüğü gibi: katman otomatik moda göre yakalamada görünür ya da gizli; test buna dokunmaz.
+                Log($"Yayın programı: {AppController.RunningStreamingApp() ?? "yok"}; katman yayında görünür: {!c.Overlay.ExcludedFromCapture}");
+                async Task Shot(string name)
+                {
+                    await Task.Delay(200);
+                    var f = Capture.ScreenCapture.CaptureScreen(screen);
+                    Log($"{name}: son okuma yolu: {c.LastCaptureMode}");
+                    var bmp = BitmapSource.Create(f.Width, f.Height, 96, 96, PixelFormats.Bgra32, null, f.Pixels, f.Stride);
+                    var enc = new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(bmp));
+                    using var fs = File.Create(System.IO.Path.Combine(dir, name));
+                    enc.Save(fs);
+                    Log($"{name}: {c.Overlay.Describe()}");
+                }
+
+                await Task.Delay(1000);
+                Log("Katman: " + c.Overlay.Describe());
+                c.ShowSample();
+                await Task.Delay(1000);
+                await Shot("1-ornek.png");
+                c.ClearScreen();
+
+                c.Settings.ScreenContinuous = true;
+                await c.ToggleScreenAsync();
+                Log($"Sürekli tam ekran açık: {c.LiveScreenRunning}");
+                for (int k = 0; k < 10; k++)
+                {
+                    await Task.Delay(3000);
+                    Log($"durum: {c.Overlay.Describe()}  motor hatası: {c.Translation.LastError}");
+                    if (k == 2) await Shot("2-tam-ekran.png");
+                }
+                await Shot("3-tam-ekran-30sn.png");
+                await c.ToggleScreenAsync();
+            }
+            catch (Exception e) { Log("HATA: " + e); }
+            finally
+            {
+                c?.Dispose();
+                File.WriteAllText(System.IO.Path.Combine(dir, "sonuc.txt"), log.ToString(), new UTF8Encoding(false));
+                app.Shutdown();
+            }
+        };
+        return app.Run();
+    }
+
     public static int Run(string[] args)
     {
         int i = Array.IndexOf(args, "--livetest");
@@ -99,11 +211,14 @@ public static class LiveTest
                 await Task.Delay(1500);
                 c.StopLive();
                 await Task.Delay(1500);
-                Log("Ekran çevirisi (F9)");
+                Log("Sürekli tam ekran çevirisi (F9, ScreenContinuous)");
+                s.ScreenContinuous = true;
                 await c.ToggleScreenAsync();
-                await Task.Delay(2500);
+                Log($"Açık mı: {c.LiveScreenRunning}");
+                await Task.Delay(5000);
                 Log($"Katmandaki kutular: {string.Join(", ", c.Overlay.ItemIds)}");
-                c.ClearScreen();
+                await c.ToggleScreenAsync();
+                Log($"F9 ile kapandı mı: {!c.LiveScreenRunning}; kalan kutular: {string.Join(", ", c.Overlay.ItemIds)}");
             }
             catch (Exception e) { Log("HATA: " + e); }
             finally

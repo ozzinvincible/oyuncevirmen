@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Management;
 using OyunCevirmen.App.Ocr;
@@ -123,42 +123,40 @@ public static class SystemCheck
             }
         }
 
-        // 6. Ollama
-        bool installed = OllamaInstalled();
-        bool running = await c.Ollama.IsRunningAsync(CancellationToken.None);
-        if (!installed && !running)
-            list.Add(new CheckItem
-            {
-                Title = "Ollama (yerel yapay zekâ, isteğe bağlı)",
-                Detail = "Kurulu değil. İnternetsiz ve ücretsiz çeviri için NVIDIA ekran kartında model çalıştırır.",
-                State = s.MainEngine == EngineKind.Ollama || s.FastEngine == EngineKind.Ollama ? CheckState.Warning : CheckState.Info,
-                ActionText = "Ollama'yı kur",
-                Action = () => { InstallOllama(); return Task.CompletedTask; },
-            });
-        else if (!running)
-            list.Add(new CheckItem
-            {
-                Title = "Ollama",
-                Detail = "Kurulu ama çalışmıyor.",
-                State = CheckState.Warning,
-                ActionText = "Ollama'yı başlat",
-                Action = () => { StartOllama(); return Task.CompletedTask; },
-            });
-        else
+        // 5b. Yerel çeviri (ekran kartı)
         {
-            IReadOnlyList<string> models = Array.Empty<string>();
-            try { models = await c.Ollama.ListModelsAsync(CancellationToken.None); } catch { }
-            bool has = models.Any(m => m.Equals(s.OllamaModel, StringComparison.OrdinalIgnoreCase) || m.Equals(s.OllamaModel + ":latest", StringComparison.OrdinalIgnoreCase));
-            list.Add(has
-                ? new CheckItem { Title = "Ollama", Detail = $"Çalışıyor, '{s.OllamaModel}' modeli hazır.", State = CheckState.Ok }
+            bool present = OyunCevirmen.App.Translation.MarianTranslator.ModelsPresent();
+            bool wanted = s.MainEngine == EngineKind.LocalGpu || s.FastEngine == EngineKind.LocalGpu;
+            var gpu = Native.GpuAdapters.Best();
+            list.Add(new CheckItem
+            {
+                Title = "Yerel çeviri (ekran kartı)",
+                Detail = present ? $"Model indirilmiş. Kart: {gpu?.Name ?? "bulunamadı"}."
+                                 : "Model indirilmemiş (~590 MB). İnternetsiz, kotasız çeviri için Çeviri sekmesinden indirin.",
+                State = present ? CheckState.Ok : wanted ? CheckState.Warning : CheckState.Info,
+            });
+        }
+
+        // 6. Ollama
+        {
+            var ollamaModel = OllamaSetup.TargetModel(s.OllamaModel);
+            var (next, text) = await OllamaSetup.StatusAsync(c.Ollama, ollamaModel, CancellationToken.None);
+            bool wanted = s.MainEngine == EngineKind.Ollama || s.FastEngine == EngineKind.Ollama;
+            Func<Task> setup = async () =>
+            {
+                var model = await OllamaSetup.RunAsync(c.Ollama, s.OllamaModel, new Progress<(string Text, double Fraction)>(p => c.Status("Ollama: " + p.Text)), CancellationToken.None);
+                if (s.OllamaModel != model) { s.OllamaModel = model; c.SaveSettings(); }
+                c.Status($"Ollama hazır: {model}.");
+            };
+            list.Add(next == OllamaSetup.Step.Done
+                ? new CheckItem { Title = "Ollama", Detail = text, State = CheckState.Ok }
                 : new CheckItem
                 {
-                    Title = "Ollama",
-                    Detail = $"Çalışıyor ama '{s.OllamaModel}' modeli indirilmemiş." + (models.Count > 0 ? " Kurulu: " + string.Join(", ", models) : ""),
-                    State = CheckState.Warning,
-                    ActionText = "Modeli indir",
-                    Action = async () => await c.Ollama.PullAsync(s.OllamaModel, new Progress<(string Status, double Fraction)>(p =>
-                        c.Status(p.Fraction >= 0 ? $"Ollama: {p.Status} %{p.Fraction * 100:F0}" : "Ollama: " + p.Status)), CancellationToken.None),
+                    Title = "Ollama (yerel yapay zekâ, isteğe bağlı)",
+                    Detail = text + $" Tek tıkla kurulur ve ekran kartınıza uygun model ({ollamaModel}, {OllamaSetup.ModelSizeText(ollamaModel)}) indirilir.",
+                    State = wanted ? CheckState.Warning : CheckState.Info,
+                    ActionText = next == OllamaSetup.Step.Install ? "Kur ve hazırla" : "Hazırla",
+                    Action = setup,
                 });
         }
 
@@ -235,11 +233,25 @@ public static class SystemCheck
 
     public static bool OllamaInstalled() => OllamaPath() is not null;
 
+    /// <summary>Ollama sunucusunu pencere açmadan başlatır ("ollama serve"); bulunamazsa Ollama uygulamasını açar.</summary>
     public static void StartOllama()
     {
         var path = OllamaPath();
-        if (path is null) return;
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(path)! });
+        if (path is null || Process.GetProcessesByName("ollama").Length > 0) return;
+        var dir = Path.GetDirectoryName(path)!;
+        var server = Path.Combine(dir, "ollama.exe");
+        if (File.Exists(server))
+        {
+            Process.Start(new ProcessStartInfo(server, "serve")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WindowStyle = ProcessWindowStyle.Hidden,
+                WorkingDirectory = dir,
+            });
+            return;
+        }
+        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = dir });
     }
 
     /// <summary>winget varsa onunla (resmi paket), yoksa indirme sayfasını açar.</summary>

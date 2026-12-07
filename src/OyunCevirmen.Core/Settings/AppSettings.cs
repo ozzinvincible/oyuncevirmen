@@ -1,13 +1,17 @@
-using System.Text.Encodings.Web;
+﻿using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OyunCevirmen.Core.Text;
+using OyunCevirmen.Core.Translation;
 
 namespace OyunCevirmen.Core.Settings;
 
-public enum EngineKind { Gemini, Ollama, OpenAiCompatible, GoogleFree, MyMemory }
+public enum EngineKind { Gemini, Ollama, OpenAiCompatible, GoogleFree, MyMemory, LocalGpu }
 
 public enum CaptureSourceKind { Screen, Window }
+
+/// <summary>Katmanın ekran yakalayan programlarda (uzaktan oynama, yayın) görünürlüğü.</summary>
+public enum StreamOverlayMode { Auto, Always, Never }
 
 public enum OcrEngineKind { Windows, Paddle }
 
@@ -30,21 +34,37 @@ public sealed class GameProfile
     public TextBox? Region { get; set; }
     /// <summary>Bu profil açıkken kullanılacak pencere (boşsa genel ayar geçerli).</summary>
     public string? WindowTitle { get; set; }
+    /// <summary>Oyunun program adları (".exe" olmadan): oyun öne gelince bu profil kendiliğinden açılır.</summary>
+    public List<string> Processes { get; set; } = new();
+
+    /// <summary>Arayüzde düzenlemek için: virgülle ayrılmış program adları.</summary>
+    [JsonIgnore]
+    public string ProcessesText
+    {
+        get => string.Join(", ", Processes);
+        set => Processes = (value ?? "").Split([',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(p => p.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? p[..^4] : p)
+            .Where(p => p.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
 }
 
 public sealed class AppSettings
 {
-    public int Version { get; set; } = 1;
+    /// <summary>Ayar dosyasının biçim sürümü. Eski dosyalar yüklenirken <see cref="Migrate"/> ile güncellenir.</summary>
+    public int Version { get; set; } = CurrentVersion;
+    public const int CurrentVersion = 2;
 
     // --- Çeviri ---
-    public EngineKind MainEngine { get; set; } = EngineKind.Gemini;
-    public bool HybridEnabled { get; set; } = true;
-    public EngineKind FastEngine { get; set; } = EngineKind.MyMemory;
+    // Varsayılan düzen: ana motor ekran kartındaki yerel model; o çalışamazsa yedek olarak Ollama (yine yerel, ekran kartı).
+    // Melez mod kapalı: FastEngine burada yalnız yedek görevi görür (bkz. TranslationService.PickFallback).
+    public EngineKind MainEngine { get; set; } = EngineKind.LocalGpu;
+    public bool HybridEnabled { get; set; }
+    public EngineKind FastEngine { get; set; } = EngineKind.Ollama;
     public string SourceLanguage { get; set; } = "en";
     public string TargetLanguage { get; set; } = "tr";
     public bool UsePacks { get; set; } = true;
 
-    public string GeminiModel { get; set; } = "gemini-2.5-flash";
+    public string GeminiModel { get; set; } = GeminiDefaults.Model;
     /// <summary>DPAPI ile şifrelenmiş anahtar (base64). Düz metin hiç saklanmaz.</summary>
     public string GeminiApiKeyProtected { get; set; } = "";
     public int GeminiMinIntervalMs { get; set; } = 1000;
@@ -68,11 +88,11 @@ public sealed class AppSettings
     public bool PaddleUseGpu { get; set; } = true;
     public TextBox Region { get; set; } = new(0.15, 0.72, 0.85, 0.96);
     public int LiveFps { get; set; } = 4;
-    public int LiveScreenIntervalMs { get; set; } = 1200;
+    public int LiveScreenIntervalMs { get; set; } = 600;
 
     // --- Görünüm ---
     public double FontScale { get; set; } = 1.0;
-    public int BackgroundOpacity { get; set; } = 95;
+    public int BackgroundOpacity { get; set; } = 100;
     public string TextColor { get; set; } = "#FFFFFF";
     public string BackgroundColor { get; set; } = "#0E1218";
     public string FontFamily { get; set; } = "Segoe UI";
@@ -80,8 +100,20 @@ public sealed class AppSettings
     public double BarBottomPercent { get; set; } = 8;
     public double BarFontSize { get; set; } = 30;
     public bool ShowSourceInBar { get; set; }
+    /// <summary>Canlı altyazının görünümü (renk, yazı, kenarlık, boyut, konum).</summary>
+    public SubtitleStyle Subtitle { get; set; } = new();
     /// <summary>Tam ekran çevirinin ekranda kalma süresi (sn). 0: kısayola tekrar basılana kadar.</summary>
     public int ScreenTranslateSeconds { get; set; }
+    /// <summary>
+    /// Ekranı çevir (F9) açık kalsın: tüm ekran sürekli okunur, menü/diyalog değiştikçe yeni çıkan İngilizce yazılar
+    /// da çevrilir. Kapalıysa F9 tek seferlik çeviri yapar.
+    /// </summary>
+    public bool ScreenContinuous { get; set; } = true;
+    /// <summary>
+    /// Çeviri katmanı ekranı yakalayan programlarda (Parsec, Sunshine/Moonlight, OBS, Discord yayını) görünsün mü.
+    /// Otomatik: bu programlardan biri çalışıyorsa. Görünürken oyun, katman karışmasın diye kendi penceresinden okunur.
+    /// </summary>
+    public StreamOverlayMode StreamOverlay { get; set; } = StreamOverlayMode.Auto;
 
     // --- Kısayollar ---
     public string HotkeyScreen { get; set; } = "F9";
@@ -90,6 +122,11 @@ public sealed class AppSettings
     public string HotkeySelectRegion { get; set; } = "Ctrl+F9";
     public string HotkeyToggleOverlay { get; set; } = "Ctrl+Shift+F9";
     public string HotkeyVision { get; set; } = "Ctrl+Alt+F9";
+    // Oyundan çıkmadan altyazıyı büyüt/küçült, yukarı/aşağı taşı.
+    public string HotkeySubtitleBigger { get; set; } = "Ctrl+Shift+PageUp";
+    public string HotkeySubtitleSmaller { get; set; } = "Ctrl+Shift+PageDown";
+    public string HotkeySubtitleUp { get; set; } = "Ctrl+Shift+Up";
+    public string HotkeySubtitleDown { get; set; } = "Ctrl+Shift+Down";
 
     // --- İkinci ekran / OBS ---
     public bool ServerEnabled { get; set; }
@@ -97,10 +134,28 @@ public sealed class AppSettings
 
     // --- Profiller ---
     public List<GameProfile> Profiles { get; set; } = new() { new GameProfile { Id = "genel", Name = "Genel" } };
+    /// <summary>Öndeki oyunu tanı, profilini kendiliğinden aç.</summary>
+    public bool AutoDetectGame { get; set; } = true;
+    /// <summary>Profili olmayan yeni bir oyun algılanınca ona profil oluştur.</summary>
+    public bool AutoCreateProfiles { get; set; } = true;
+
+    /// <summary>Oyun algılanınca bilgisayardaki hazır yamalardan uygun olanı o oyuna bağla.</summary>
+    public bool AutoSelectPack { get; set; } = true;
+
+    /// <summary>Oyun algılanınca canlı ekran çevirisini kendiliğinden başlat.</summary>
+    public bool AutoStartLive { get; set; }
+    /// <summary>Kullanıcının profilini sildiği programlar: bunlar için yeniden profil açılmaz.</summary>
+    public List<string> IgnoredGameProcesses { get; set; } = new();
     public string ActiveProfileId { get; set; } = "genel";
 
     public bool FirstRunDone { get; set; }
+    /// <summary>İlk açılış kurulum sihirbazı tamamlandı ya da kapatıldı (Hakkında'dan yeniden açılabilir).</summary>
+    public bool SetupWizardDone { get; set; }
     public bool StartMinimized { get; set; }
+    /// <summary>Açılışta logo animasyonu.</summary>
+    public bool SplashEnabled { get; set; } = true;
+    /// <summary>Açılış animasyonunda sinema sesi.</summary>
+    public bool SplashSound { get; set; } = true;
 
     [JsonIgnore]
     public GameProfile ActiveProfile
@@ -155,6 +210,8 @@ public static class SettingsStore
                 var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(candidate), Json);
                 if (s is not null)
                 {
+                    s.Subtitle ??= new SubtitleStyle();
+                    Migrate(s);
                     if (s.Profiles.Count == 0) s.Profiles.Add(new GameProfile { Id = "genel", Name = "Genel" });
                     return s;
                 }
@@ -165,6 +222,17 @@ public static class SettingsStore
             }
         }
         return new AppSettings();
+    }
+
+    /// <summary>Eski sürümlerin varsayılanlarını yenileriyle değiştirir (kullanıcının elle değiştirdiği değerlere dokunmaz).</summary>
+    public static void Migrate(AppSettings s)
+    {
+        if (s.Version < 2)
+        {
+            // Sürekli tam ekran okuma aralığı 1200 → 600 ms: yeni çıkan yazılar yarım saniye daha erken çevrilir.
+            if (s.LiveScreenIntervalMs == 1200) s.LiveScreenIntervalMs = 600;
+        }
+        s.Version = AppSettings.CurrentVersion;
     }
 
     public static void Save(AppSettings settings, string? path = null)

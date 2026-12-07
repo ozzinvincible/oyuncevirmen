@@ -19,15 +19,25 @@ public sealed class HotkeyManager : IDisposable
     }
 
     /// <summary>Kaydeder; başarısızsa (başka uygulama kullanıyor ya da yazım hatalı) hata metni döner.</summary>
-    public string? Register(string gesture, Action action)
+    public string? Register(string gesture, Action action) => Register(gesture, action, out _);
+
+    /// <summary>Kaydeder ve kimliğini verir (sonra yalnız bunu kaldırmak için). Başarısızsa id = 0.</summary>
+    public string? Register(string gesture, Action action, out int id)
     {
+        id = 0;
         if (string.IsNullOrWhiteSpace(gesture)) return null;
         if (!TryParse(gesture, out var mods, out var vk)) return $"'{gesture}' anlaşılamadı (ör. F9, Ctrl+F10, Ctrl+Shift+T).";
-        int id = _nextId++;
-        if (!Win32.RegisterHotKey(_source.Handle, id, mods | Win32.MOD_NOREPEAT, vk))
+        int next = _nextId++;
+        if (!Win32.RegisterHotKey(_source.Handle, next, mods | Win32.MOD_NOREPEAT, vk))
             return $"'{gesture}' başka bir uygulama tarafından kullanılıyor.";
-        _actions[id] = action;
+        _actions[next] = action;
+        id = next;
         return null;
+    }
+
+    public void Unregister(int id)
+    {
+        if (_actions.Remove(id)) Win32.UnregisterHotKey(_source.Handle, id);
     }
 
     public void UnregisterAll()

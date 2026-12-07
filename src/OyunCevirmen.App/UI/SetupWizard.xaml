@@ -1,0 +1,241 @@
+<Window x:Class="OyunCevirmen.App.UI.SetupWizard"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Oyun Çevirmen — Kurulum sihirbazı" Width="900" Height="620" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ThemeMode="Dark" Icon="/Assets/app.ico" Background="#0D0F13">
+    <Window.Resources>
+        <!-- Uygulamanın turkuaz vurgu rengi (ana pencereyle aynı). -->
+        <SolidColorBrush x:Key="AccentBrush" Color="#2FD3A8" />
+        <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#4FD8B4" />
+        <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#E64FD8B4" />
+        <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#CC4FD8B4" />
+        <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#8DEBD2" />
+        <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#8DEBD2" />
+        <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#6FDFC2" />
+
+        <!-- Birincil düğme: uygulamanın turkuaz rengi (sistemin vurgu rengi değil). -->
+        <Style x:Key="Primary" TargetType="Button">
+            <Setter Property="Foreground" Value="#06140F" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Padding" Value="18,8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="8" Padding="{TemplateBinding Padding}">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#63F5D2" Offset="0" />
+                                    <GradientStop Color="#2FD3A8" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.75" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.35" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+        <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+        <Style x:Key="Title" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+            <Setter Property="FontSize" Value="26" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="Body" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="LineHeight" Value="22" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Opacity" Value="0.86" />
+            <Setter Property="Margin" Value="0,10,0,0" />
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="#0DFFFFFF" />
+            <Setter Property="BorderBrush" Value="#16FFFFFF" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="18,16" />
+            <Setter Property="Margin" Value="0,18,0,0" />
+        </Style>
+        <Style x:Key="Point" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="13.5" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,4,0,0" />
+            <Setter Property="Opacity" Value="0.85" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="240" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sol: adımlar -->
+        <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,1,0">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#141920" Offset="0" />
+                    <GradientStop Color="#0B0D11" Offset="1" />
+                </LinearGradientBrush>
+            </Border.Background>
+            <DockPanel Margin="18,22,18,18">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,26">
+                    <Image Source="/Assets/app.png" Width="36" Height="36" />
+                    <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Oyun Çevirmen" FontFamily="{StaticResource DisplayFont}" FontSize="15.5" FontWeight="SemiBold" />
+                        <TextBlock Text="Kurulum sihirbazı" FontSize="11.5" Opacity="0.6" />
+                    </StackPanel>
+                </StackPanel>
+                <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" FontSize="11.5" Opacity="0.5"
+                           Text="Bu ayarların hepsini daha sonra Çeviri sekmesinden değiştirebilir, sihirbazı Hakkında sekmesinden yeniden açabilirsin." />
+                <StackPanel x:Name="StepList" />
+            </DockPanel>
+        </Border>
+
+        <!-- Sağ: içerik -->
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0.4,1">
+                    <GradientStop Color="#12161C" Offset="0" />
+                    <GradientStop Color="#0D0F13" Offset="1" />
+                </LinearGradientBrush>
+            </Grid.Background>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <Grid Margin="36,30,36,10">
+                    <!-- 1. Hoş geldin -->
+                    <StackPanel x:Name="PageWelcome">
+                        <TextBlock Text="ADIM 1 / 5" FontSize="11" FontWeight="SemiBold" Opacity="0.5" />
+                        <TextBlock Style="{StaticResource Title}" Text="Hoş geldin! Birkaç dakikada hazır olacağız" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource Body}"
+                                   Text="Oyun Çevirmen oyun ekranındaki İngilizce yazıları okur ve Türkçesini anında üstüne yazar: altyazılar, menüler, görev metinleri, eşya açıklamaları… Oyunun kendisine dokunmaz, yalnızca ekranı okur." />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Bu sihirbazda sırayla:" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource Point}" Text="1.  Ana çeviri motorunu (ekran kartında çalışan yerel model) hazırlayacağız." />
+                                <TextBlock Style="{StaticResource Point}" Text="2.  Yedek motoru (Ollama) kuracağız; ana motor bir sorun yaşarsa çeviri durmasın diye." />
+                                <TextBlock Style="{StaticResource Point}" Text="3.  Oyunda kullanacağın kısayolları göstereceğim." />
+                                <TextBlock Style="{StaticResource Point}" Text="4.  Her şeyi senin için kaydedip uygulamayı başlatacağım." />
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Style="{StaticResource Body}" Opacity="0.6" FontSize="12.5"
+                                   Text="Ana ve yedek motor senin bilgisayarında çalışır; bu düzende ekranındaki yazılar hiçbir sunucuya gönderilmez. Uygulama Ozzinvincible tarafından ücretsiz sunulmaktadır." />
+                    </StackPanel>
+
+                    <!-- 2. Ana motor -->
+                    <StackPanel x:Name="PageMain" Visibility="Collapsed">
+                        <TextBlock Text="ADIM 2 / 5 — ANA ÇEVİRİ MOTORU" FontSize="11" FontWeight="SemiBold" Opacity="0.5" />
+                        <TextBlock Style="{StaticResource Title}" Text="Ekran kartında çalışan yerel çeviri" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource Body}"
+                                   Text="Ana motor, İngilizce→Türkçe için eğitilmiş bir çeviri modelidir (OPUS-MT). Senin ekran kartında çalışır: internet gerektirmez, ücretsizdir, sınırı yoktur ve bir altyazıyı yaklaşık 0,2 saniyede çevirir." />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Neden ana motor bu?" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource Point}" Text="•  En hızlısı: oyun akarken altyazıya yetişir." />
+                                <TextBlock Style="{StaticResource Point}" Text="•  Ekran kartı belleğinden az yer kaplar (~1 GB); oyunun performansını pek etkilemez." />
+                                <TextBlock Style="{StaticResource Point}" Text="•  NVIDIA, AMD ve Intel kartlarda çalışır (DirectML)." />
+                                <TextBlock Style="{StaticResource Point}" Text="•  Bir kez indirilir (~590 MB), sonra hep bilgisayarında kalır." />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock x:Name="MainStatus" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock x:Name="MainDetail" Style="{StaticResource Point}" />
+                                <ProgressBar x:Name="MainProgress" Height="6" Margin="0,12,0,0" Maximum="1" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                    <Button x:Name="MainDownload" Content="Modeli indir (~590 MB)" Style="{StaticResource Primary}" Click="MainDownload_Click" />
+                                    <Button x:Name="MainTest" Content="Deneme çevirisi yap" Margin="8,0,0,0" Click="MainTest_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 3. Yedek motor -->
+                    <StackPanel x:Name="PageBackup" Visibility="Collapsed">
+                        <TextBlock Text="ADIM 3 / 5 — YEDEK ÇEVİRİ MOTORU" FontSize="11" FontWeight="SemiBold" Opacity="0.5" />
+                        <TextBlock Style="{StaticResource Title}" Text="Yedek: Ollama (yerel yapay zekâ)" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource Body}"
+                                   Text="Ollama, yapay zekâ dil modellerini yine senin ekran kartında çalıştıran ücretsiz bir programdır. Ana motor herhangi bir nedenle çeviri yapamazsa (model yüklenemezse, ekran kartı belleği dolarsa vb.) çeviri durmasın diye otomatik olarak devreye girer." />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Bilmen gerekenler" FontWeight="SemiBold" />
+                                <TextBlock Style="{StaticResource Point}" Text="•  Cümleleri daha doğal kurar ama ana motordan yavaştır; bu yüzden yedekte bekler." />
+                                <TextBlock x:Name="BackupModelText" Style="{StaticResource Point}" />
+                                <TextBlock Style="{StaticResource Point}" Text="•  Kurulum: Ollama programı (~1 GB) indirilir ve kurulur, sonra çeviri modeli indirilir. Tek tıkla hepsini ben yaparım." />
+                                <TextBlock Style="{StaticResource Point}" Text="•  İstemezsen bu adımı atlayabilirsin; o zaman ana motor hata verirse ücretsiz internet çevirisi kullanılır." />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock x:Name="BackupStatus" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                <TextBlock x:Name="BackupDetail" Style="{StaticResource Point}" />
+                                <ProgressBar x:Name="BackupProgress" Height="6" Margin="0,12,0,0" Maximum="1" Visibility="Collapsed" />
+                                <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                    <Button x:Name="BackupSetup" Content="Tek tıkla kur ve hazırla" Style="{StaticResource Primary}" Click="BackupSetup_Click" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- 4. Kısayollar -->
+                    <StackPanel x:Name="PageKeys" Visibility="Collapsed">
+                        <TextBlock Text="ADIM 4 / 5 — OYUNDA KULLANIM" FontSize="11" FontWeight="SemiBold" Opacity="0.5" />
+                        <TextBlock Style="{StaticResource Title}" Text="Oyundan çıkmadan, kısayollarla" Margin="0,6,0,0" />
+                        <TextBlock Style="{StaticResource Body}"
+                                   Text="Uygulama arka planda (saatin yanındaki simgede) bekler. Oyundayken şu tuşlarla yönetirsin; hepsini Kısayollar sekmesinden değiştirebilirsin." />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel x:Name="KeyList" />
+                        </Border>
+                        <TextBlock Style="{StaticResource Body}" FontSize="13"
+                                   Text="İpucu: altyazılar hep aynı yerde çıkıyorsa önce alan seç kısayoluyla altyazı bölgesini çiz, sonra canlı altyazıyı aç. Altyazının rengini, boyutunu ve yazı tipini Görünüm sekmesinden ayarlayabilirsin." />
+                    </StackPanel>
+
+                    <!-- 5. Hazır -->
+                    <StackPanel x:Name="PageDone" Visibility="Collapsed">
+                        <TextBlock Text="ADIM 5 / 5" FontSize="11" FontWeight="SemiBold" Opacity="0.5" />
+                        <TextBlock Style="{StaticResource Title}" Text="Her şey hazır, iyi oyunlar!" Margin="0,6,0,0" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel x:Name="Summary" />
+                        </Border>
+                        <TextBlock Style="{StaticResource Body}"
+                                   Text="Beğendiysen Instagram'dan takip edip destek olursan, yorumlarını ve önerilerini yazarsan çok mutlu olurum. Öneri kutusu Hakkında sekmesinde." />
+                        <Border Margin="0,14,0,0" Padding="12,9" CornerRadius="12" HorizontalAlignment="Left" Cursor="Hand"
+                                Background="#0DFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" MouseLeftButtonUp="Instagram_Click">
+                            <TextBlock FontWeight="SemiBold">
+                                <Run Text="Ozzinvincible" /><Run Text="  •  instagram.com/degisikadam" FontWeight="Normal" Foreground="#F78FB3" />
+                            </TextBlock>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+
+            <!-- Alt düğmeler -->
+            <Border Grid.Row="1" BorderBrush="#12FFFFFF" BorderThickness="0,1,0,0" Padding="36,14">
+                <DockPanel>
+                    <Button x:Name="BackButton" DockPanel.Dock="Left" Content="Geri" MinWidth="90" Click="Back_Click" />
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="SkipButton" Content="Bu adımı atla" MinWidth="110" Margin="0,0,8,0" Click="Skip_Click" />
+                        <Button x:Name="NextButton" Content="İleri" MinWidth="120" Style="{StaticResource Primary}" Click="Next_Click" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

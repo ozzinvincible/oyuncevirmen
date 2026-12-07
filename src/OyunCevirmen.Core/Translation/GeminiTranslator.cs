@@ -1,4 +1,4 @@
-using System.Net.Http.Json;
+﻿using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -6,6 +6,12 @@ using OyunCevirmen.Core.Settings;
 using OyunCevirmen.Core.Text;
 
 namespace OyunCevirmen.Core.Translation;
+
+/// <summary>Yeni kurulumların varsayılan Gemini modeli. Google kapatırsa çevirmen kendiliğinden başka modele geçer.</summary>
+public static class GeminiDefaults
+{
+    public const string Model = "gemini-3.5-flash-lite";
+}
 
 /// <summary>Gemini'nin ekran görüntüsünde bulduğu bir yazı.</summary>
 public sealed record VisionItem(string Source, string Translation, TextBox Box);
@@ -20,6 +26,13 @@ public sealed class GeminiTranslator : ITranslator
     private readonly SemaphoreSlim _gate = new(1, 1);
     private DateTime _nextAllowed = DateTime.MinValue;
     private DateTime _coolDownUntil = DateTime.MinValue;
+    private string? _fallbackModel;
+
+    /// <summary>Ayarlı model kapatıldığı için başka bir modele geçildi (ayarlara yazılsın diye).</summary>
+    public event Action<string>? ModelReplaced;
+
+    /// <summary>Bilgi kaydı için (isteğe bağlı).</summary>
+    public Action<string>? Log { get; set; }
 
     public GeminiTranslator(Func<TranslatorOptions> options, HttpClient? http = null)
     {
@@ -128,7 +141,8 @@ public sealed class GeminiTranslator : ITranslator
             var wait = _nextAllowed - DateTime.UtcNow;
             if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
 
-            var model = string.IsNullOrWhiteSpace(o.GeminiModel) ? "gemini-2.5-flash" : o.GeminiModel.Trim();
+            var model = _fallbackModel ?? (string.IsNullOrWhiteSpace(o.GeminiModel) ? GeminiDefaults.Model : o.GeminiModel.Trim());
+            bool switched = false;
             string? reply = null;
             foreach (var withThinking in new[] { true, false })
             {
@@ -153,6 +167,34 @@ public sealed class GeminiTranslator : ITranslator
                     }
                     if ((int)res.StatusCode == 400 && withThinking && text.Contains("thinking", StringComparison.OrdinalIgnoreCase))
                         continue; // Bu model düşünme ayarını kabul etmiyor; ayarsız dene.
+                    // Google eski modelleri yeni kullanıcılara kapatıyor (404 "no longer available"): çalışan bir modele geç.
+                    if (!switched && IsModelGone((int)res.StatusCode, text))
+                    {
+                        var next = await PickReplacementAsync(model, text, ct);
+                        if (next is not null)
+                        {
+                            Log?.Invoke($"Gemini modeli '{model}' artık kullanılamıyor; '{next}' modeline geçildi.");
+                            model = next;
+                            _fallbackModel = next;
+                            switched = true;
+                            ModelReplaced?.Invoke(next);
+                            body = BuildBody(system, parts, schema, model, withThinking);
+                            using var retry = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/models/{Uri.EscapeDataString(model)}:generateContent")
+                            {
+                                Content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json"),
+                            };
+                            retry.Headers.Add("x-goog-api-key", o.GeminiApiKey.Trim());
+                            HttpResponseMessage res2;
+                            try { res2 = await _http.SendAsync(retry, ct); }
+                            catch (HttpRequestException e) { throw new TranslatorException(TranslatorFailure.Network, "Gemini'ye bağlanılamadı: " + e.Message, e); }
+                            catch (TaskCanceledException e) when (!ct.IsCancellationRequested) { throw new TranslatorException(TranslatorFailure.Network, "Gemini yanıt vermedi (zaman aşımı).", e); }
+                            using var _ = res2;
+                            text = await res2.Content.ReadAsStringAsync(ct);
+                            if (res2.IsSuccessStatusCode) { reply = ExtractText(text); break; }
+                            if ((int)res2.StatusCode == 400 && withThinking && text.Contains("thinking", StringComparison.OrdinalIgnoreCase)) continue;
+                            throw new TranslatorException(Http.Classify(res2.StatusCode), ErrorMessage(text, res2.StatusCode));
+                        }
+                    }
                     var failure = Http.Classify(res.StatusCode);
                     if (failure == TranslatorFailure.Quota) _coolDownUntil = DateTime.UtcNow.AddSeconds(30);
                     if ((int)res.StatusCode == 400 && text.Contains("API key not valid", StringComparison.OrdinalIgnoreCase))
@@ -169,6 +211,48 @@ public sealed class GeminiTranslator : ITranslator
         }
     }
 
+    /// <summary>Kullanıcı modeli elle değiştirince önceki otomatik seçim unutulsun.</summary>
+    public void ResetModelChoice() => _fallbackModel = null;
+
+    internal static bool IsModelGone(int status, string body) =>
+        status == 404 || (status == 400 && (body.Contains("not found", StringComparison.OrdinalIgnoreCase)
+                                            || body.Contains("no longer available", StringComparison.OrdinalIgnoreCase)
+                                            || body.Contains("not supported", StringComparison.OrdinalIgnoreCase)));
+
+    private async Task<string?> PickReplacementAsync(string failed, string errorBody, CancellationToken ct)
+    {
+        IReadOnlyList<string> models;
+        try { models = await ListModelsAsync(ct); }
+        catch { return null; }
+        return PickReplacement(models, failed, errorBody);
+    }
+
+    /// <summary>Hata mesajının önerdiği model, yoksa listedeki en uygun "flash" modeli.</summary>
+    internal static string? PickReplacement(IReadOnlyList<string> available, string failed, string errorBody)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(errorBody, @"models/(gemini-[\w.\-]+)");
+        if (m.Success && !m.Groups[1].Value.Equals(failed, StringComparison.OrdinalIgnoreCase)
+            && (available.Count == 0 || available.Contains(m.Groups[1].Value, StringComparer.OrdinalIgnoreCase)))
+            return m.Groups[1].Value;
+        static bool Usable(string n) => !new[] { "image", "tts", "audio", "live", "embedding", "robotics", "computer-use", "learnlm", "exp" }
+            .Any(x => n.Contains(x, StringComparison.OrdinalIgnoreCase));
+        static double Version(string n)
+        {
+            var v = System.Text.RegularExpressions.Regex.Match(n, @"gemini-(\d+(?:\.\d+)?)");
+            return v.Success && double.TryParse(v.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0;
+        }
+        if (!GeminiDefaults.Model.Equals(failed, StringComparison.OrdinalIgnoreCase)
+            && available.Contains(GeminiDefaults.Model, StringComparer.OrdinalIgnoreCase))
+            return GeminiDefaults.Model;
+        return available
+            .Where(n => !n.Equals(failed, StringComparison.OrdinalIgnoreCase) && Usable(n) && n.Contains("flash", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(n => n.Contains("preview", StringComparison.OrdinalIgnoreCase))   // kararlı sürüm önce
+            .ThenByDescending(n => n.Contains("lite", StringComparison.OrdinalIgnoreCase)) // çeviri için hızlı, ucuz, kotası geniş
+            .ThenByDescending(Version)
+            .ThenBy(n => n.Length)
+            .FirstOrDefault();
+    }
+
     private static JsonObject BuildBody(string system, JsonArray parts, JsonObject schema, string model, bool withThinking)
     {
         var gen = new JsonObject
@@ -181,7 +265,7 @@ public sealed class GeminiTranslator : ITranslator
         {
             var m = model.ToLowerInvariant();
             if (m.Contains("2.5-flash")) gen["thinkingConfig"] = new JsonObject { ["thinkingBudget"] = 0 };
-            else if (m.Contains("gemini-3")) gen["thinkingConfig"] = new JsonObject { ["thinkingLevel"] = "low" };
+            else if (m.Contains("gemini-3")) gen["thinkingConfig"] = new JsonObject { ["thinkingLevel"] = "minimal" }; // desteklemezse ayarsız denenir
         }
         return new JsonObject
         {

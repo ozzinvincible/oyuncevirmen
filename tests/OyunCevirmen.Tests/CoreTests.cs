@@ -1,4 +1,5 @@
-using OyunCevirmen.Core.Pipeline;
+﻿using OyunCevirmen.Core.Pipeline;
+using OyunCevirmen.Core.Settings;
 using OyunCevirmen.Core.Text;
 using OyunCevirmen.Core.Translation;
 
@@ -76,6 +77,13 @@ public class OcrCleanerTests
     public void Fixes_apostrophes_read_as_l(string input, string expected) =>
         Assert.Equal(expected, OcrCleaner.CleanLine(input));
 
+    [Theory]
+    [InlineData("Follow the river north and fınd the ruined", "Follow the river north and find the ruined")]
+    [InlineData("MİRA", "MIRA")]
+    [InlineData("Görevler ışığı", "Görevler ışığı")]
+    public void Fixes_turkish_ocr_dotless_i_in_english(string input, string expected) =>
+        Assert.Equal(expected, OcrCleaner.CleanLine(input));
+
     [Fact]
     public void Detects_words_and_button_prompts()
     {
@@ -83,6 +91,42 @@ public class OcrCleanerTests
         Assert.False(OcrCleaner.IsWords("123 / 456"));
         Assert.True(OcrCleaner.IsButtonPrompt("[E]"));
         Assert.False(OcrCleaner.IsButtonPrompt("Find the old lighthouse keeper"));
+    }
+}
+
+public class GameDetectionTests
+{
+    [Fact]
+    public void Store_folder_or_fullscreen_means_game()
+    {
+        Assert.True(GameDetection.IsLikelyGame("RDR2", @"D:\SteamLibrary\steamapps\common\Red Dead Redemption 2\RDR2.exe", false));
+        Assert.True(GameDetection.IsLikelyGame("eldenring", null, true));
+        Assert.False(GameDetection.IsLikelyGame("Notes", @"C:\Program Files\Notes\Notes.exe", false));
+    }
+
+    [Fact]
+    public void Browsers_and_streaming_apps_are_not_games()
+    {
+        Assert.False(GameDetection.IsLikelyGame("chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe", true));
+        Assert.False(GameDetection.IsLikelyGame("RemotePlay", @"C:\Program Files (x86)\Sony\PS Remote Play\RemotePlay.exe", true));
+        Assert.False(GameDetection.IsLikelyGame("steamwebhelper", @"C:\Program Files (x86)\Steam\bin\steamwebhelper.exe", true));
+    }
+
+    [Fact]
+    public void Profile_matches_by_process_name_and_text_round_trips()
+    {
+        var p = new GameProfile { Name = "Elden Ring", ProcessesText = "eldenring.exe, EldenRing ;start_protected_game" };
+        Assert.Equal(new[] { "eldenring", "start_protected_game" }, p.Processes);
+        Assert.Same(p, GameDetection.MatchProfile(new[] { new GameProfile(), p }, "ELDENRING"));
+        Assert.Null(GameDetection.MatchProfile(new[] { p }, "chrome"));
+    }
+
+    [Fact]
+    public void Friendly_name_prefers_product_name()
+    {
+        Assert.Equal("Red Dead Redemption 2", GameDetection.FriendlyName("RDR2", "Red Dead Redemption 2", "Red Dead Redemption 2 - Vulkan"));
+        Assert.Equal("Hades II", GameDetection.FriendlyName("Hades2", "Unity", "Hades II"));
+        Assert.Equal("game", GameDetection.FriendlyName("game", null, ""));
     }
 }
 
@@ -129,6 +173,15 @@ public class ScreenGrouperTests
     }
 
     [Fact]
+    public void Lines_without_descenders_get_same_size_as_lines_with_them()
+    {
+        // Aynı yazı boyu: alt uzantısız satırın OCR kutusu daha kısadır.
+        var withDesc = new OcrLine("keep your weapon ready", new TextBox(0, 0.10, 0.4, 0.135));
+        var withoutDesc = new OcrLine("watchtower before dawn.", new TextBox(0, 0.20, 0.4, 0.227));
+        Assert.InRange(ScreenGrouper.NormalizedHeight(withoutDesc) / ScreenGrouper.NormalizedHeight(withDesc), 0.9, 1.1);
+    }
+
+    [Fact]
     public void Wrapped_sentence_becomes_one_paragraph()
     {
         var p = ScreenGrouper.Paragraphs(new[] { "We need to get to the wagon", "before nightfall." });
@@ -169,6 +222,24 @@ public class SubtitleStabilizerTests
         Assert.Equal(StabilizerKind.None, st.Feed("").Kind);
         Assert.Equal(StabilizerKind.None, st.Feed("").Kind);
         Assert.Equal(StabilizerKind.Clear, st.Feed("").Kind);
+    }
+
+    [Fact]
+    public void Offers_new_unstable_subtitle_for_translating_ahead()
+    {
+        var st = new SubtitleStabilizer();
+        // Noktalamasız yeni satır: henüz çevrilmez ama önden çevrilmek üzere bekleyen olarak verilir.
+        Assert.Equal(StabilizerKind.None, st.Feed("Stay close to me").Kind);
+        Assert.Equal("Stay close to me", st.Pending);
+        // İkinci karede onaylanır; bekleyen kalmaz.
+        var confirmed = st.Feed("Stay close to me");
+        Assert.Equal(StabilizerKind.Translate, confirmed.Kind);
+        Assert.Null(st.Pending);
+        // Zaten çevrilmiş satır yeniden önerilmez.
+        st.Feed("Stay close to me");
+        Assert.Null(st.Pending);
+        st.Feed("");
+        Assert.Null(st.Pending);
     }
 }
 
@@ -237,6 +308,188 @@ public class ParserTests
     }
 
     [Fact]
+    public void Gemini_picks_replacement_when_model_is_retired()
+    {
+        var available = new[] { "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.6-flash-preview", "gemini-3.5-flash-image", "gemini-3.5-pro", "gemini-2.5-flash" };
+        var err = """{"error":{"code":404,"message":"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-lite instead."}}""";
+        Assert.True(GeminiTranslator.IsModelGone(404, err));
+        Assert.Equal("gemini-3.5-flash-lite", GeminiTranslator.PickReplacement(available, "gemini-2.5-flash", err));
+        // Mesaj öneri içermiyorsa: kararlı, en yeni, "lite" flash modeli.
+        Assert.Equal("gemini-3.5-flash-lite", GeminiTranslator.PickReplacement(available, "gemini-2.5-flash", "{}"));
+        Assert.False(GeminiTranslator.IsModelGone(429, "quota"));
+    }
+
+    [Fact]
+    public void PackCatalog_matches_games_to_packs()
+    {
+        PackEntry P(string id, string title) => new(id, title, @"C:\p\" + id + ".json.gz", 1000, "test");
+        var packs = new[]
+        {
+            P("red-dead-redemption-2", "Red Dead Redemption 2"), P("pool-rdr-2", "Red Dead Redemption 2 (ek satırlar)"),
+            P("elden-ring", "Elden Ring + Shadow of the Erdtree"), P("death-stranding-2", "Death Stranding 2: On the Beach"),
+            P("death-stranding-directors-cut", "Death Stranding Director's Cut"), P("pool-gta-5", "Grand Theft Auto V (ek satırlar)"),
+            P("marvels-spider-man-2", "Marvel's Spider-Man 2"),
+        };
+        Assert.Equal("red-dead-redemption-2", PackCatalog.Match(packs, "Red Dead Redemption 2", "RDR2")?.Id);
+        Assert.Equal("red-dead-redemption-2", PackCatalog.Match(packs, "Some Launcher Name", "RDR2")?.Id);
+        Assert.Equal("elden-ring", PackCatalog.Match(packs, "ELDEN RING™", "eldenring_x")?.Id);
+        Assert.Equal("death-stranding-2", PackCatalog.Match(packs, "DEATH STRANDING 2", null)?.Id);
+        Assert.Equal("death-stranding-directors-cut", PackCatalog.Match(packs, "Death Stranding", null)?.Id);
+        Assert.Equal("pool-gta-5", PackCatalog.Match(packs, "Grand Theft Auto V", "GTA5")?.Id);
+        Assert.Equal("marvels-spider-man-2", PackCatalog.Match(packs, "Spider-Man 2", null)?.Id);
+        Assert.Null(PackCatalog.Match(packs, "Path of Exile 2", "PathOfExileSteam"));
+        var pools = PackCatalog.PoolsFor(packs, packs[0]);
+        Assert.Equal("pool-rdr-2", Assert.Single(pools).Id);
+    }
+
+    [Fact]
+    public void PackCatalog_reads_header_without_full_parse()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "oc-pack-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var file = Path.Combine(dir, "deneme.json.gz");
+            using (var fs = File.Create(file))
+            using (var gz = new System.IO.Compression.GZipStream(fs, System.IO.Compression.CompressionLevel.Fastest))
+            using (var w = new StreamWriter(gz))
+                w.Write("""{"format":2,"id":"deneme","title":"Deneme Çevirisi","entries":{"abc":"x","title":"y"}}""");
+            var e = Assert.Single(PackCatalog.Scan([(dir, "test")]));
+            Assert.Equal("deneme", e.Id);
+            Assert.Equal("Deneme Çevirisi", e.Title);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    private sealed class StubEngine(EngineKind kind, bool works) : ITranslator
+    {
+        public EngineKind Kind => kind;
+        public string DisplayName => kind.ToString();
+        public bool IsConfigured => true;
+        public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> texts, TranslationContext context, CancellationToken ct) =>
+            works ? Task.FromResult<IReadOnlyList<string>>(texts.Select(t => "TR:" + t).ToList())
+                  : throw new TranslatorException(TranslatorFailure.Quota, kind + " çalışmıyor");
+    }
+
+    [Fact]
+    public async Task Hybrid_mode_falls_back_to_local_when_both_engines_fail()
+    {
+        // Kullanıcının durumu: ana motor Ollama (model yok), hızlı motor MyMemory (kota dolu), yerel model hazır.
+        var settings = new AppSettings { MainEngine = EngineKind.Ollama, FastEngine = EngineKind.MyMemory, HybridEnabled = true, UsePacks = false };
+        var engines = new ITranslator[] { new StubEngine(EngineKind.Ollama, false), new StubEngine(EngineKind.MyMemory, false), new StubEngine(EngineKind.LocalGpu, true) };
+        using var cache = new TranslationCache(Path.Combine(Path.GetTempPath(), "oc-test-" + Guid.NewGuid().ToString("N")), persist: false);
+        var service = new TranslationService(() => settings, engines, cache, new PackLibrary());
+        var results = await service.TranslateAsync(["Follow the river north."], null, CancellationToken.None);
+        Assert.Equal("TR:Follow the river north.", Assert.Single(results).Translation);
+    }
+
+    [Fact]
+    public async Task Default_setup_uses_local_model_first_and_ollama_as_backup()
+    {
+        // Varsayılan (sihirbazın kurduğu) düzen: ana motor yerel model, o hata verirse Ollama; melez mod kapalı.
+        var settings = new AppSettings { UsePacks = false };
+        Assert.Equal(EngineKind.LocalGpu, settings.MainEngine);
+        Assert.Equal(EngineKind.Ollama, settings.FastEngine);
+        Assert.False(settings.HybridEnabled);
+
+        var local = new CountingEngine(EngineKind.LocalGpu, "YEREL:");
+        var ollama = new CountingEngine(EngineKind.Ollama, "OLLAMA:");
+        using var cache = new TranslationCache(Path.Combine(Path.GetTempPath(), "oc-test-" + Guid.NewGuid().ToString("N")), persist: false);
+        var service = new TranslationService(() => settings, new ITranslator[] { local, ollama }, cache, new PackLibrary());
+        var r = await service.TranslateAsync(["Follow the river north."], null, CancellationToken.None);
+        Assert.Equal("YEREL:Follow the river north.", Assert.Single(r).Translation);
+        Assert.Equal(0, ollama.Calls);
+
+        // Yerel model çalışmıyorsa yedek Ollama devreye girer.
+        var broken = new ITranslator[] { new StubEngine(EngineKind.LocalGpu, false), new StubEngine(EngineKind.Ollama, true) };
+        using var cache2 = new TranslationCache(Path.Combine(Path.GetTempPath(), "oc-test-" + Guid.NewGuid().ToString("N")), persist: false);
+        var service2 = new TranslationService(() => settings, broken, cache2, new PackLibrary());
+        var r2 = await service2.TranslateAsync(["Talk to the blacksmith."], null, CancellationToken.None);
+        Assert.Equal("TR:Talk to the blacksmith.", Assert.Single(r2).Translation);
+    }
+
+    /// <summary>Çağrıları sayan motor: hangi yolun hangi motoru kullandığını doğrulamak için.</summary>
+    private sealed class CountingEngine(EngineKind kind, string prefix) : ITranslator
+    {
+        public int Calls;
+        public List<int> BatchSizes { get; } = new();
+        public EngineKind Kind => kind;
+        public string DisplayName => kind.ToString();
+        public bool IsConfigured => true;
+        public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> texts, TranslationContext context, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Calls);
+            lock (BatchSizes) BatchSizes.Add(texts.Count);
+            return Task.FromResult<IReadOnlyList<string>>(texts.Select(t => prefix + t).ToList());
+        }
+    }
+
+    [Fact]
+    public async Task Fast_only_mode_skips_quality_engine_and_quality_only_upgrades()
+    {
+        // Sürekli tam ekran: önce yalnız hızlı motor (ekran beklemez), ekran durunca yalnız kaliteli motor.
+        var settings = new AppSettings { MainEngine = EngineKind.Ollama, FastEngine = EngineKind.LocalGpu, HybridEnabled = true, UsePacks = false };
+        var quality = new CountingEngine(EngineKind.Ollama, "Q:");
+        var fast = new CountingEngine(EngineKind.LocalGpu, "F:");
+        using var cache = new TranslationCache(Path.Combine(Path.GetTempPath(), "oc-test-" + Guid.NewGuid().ToString("N")), persist: false);
+        var service = new TranslationService(() => settings, new ITranslator[] { quality, fast }, cache, new PackLibrary());
+        var texts = Enumerable.Range(1, 14).Select(i => $"Open the inventory number {i} now.").ToList();
+        texts.Add("World map");
+
+        var first = await service.TranslateAsync(texts, null, TranslateMode.FastOnly, CancellationToken.None);
+        Assert.Equal(0, quality.Calls);
+        Assert.All(first, r => Assert.StartsWith("F:", r.Translation));
+        Assert.All(fast.BatchSizes, n => Assert.True(n <= 6)); // küçük parçalar: ilk satırlar hemen gelir
+
+        // İkinci kez: önbellekten, motor çağrılmadan.
+        int fastCalls = fast.Calls;
+        await service.TranslateAsync(texts, null, TranslateMode.FastOnly, CancellationToken.None);
+        Assert.Equal(fastCalls, fast.Calls);
+
+        var better = await service.TranslateAsync(texts, null, TranslateMode.QualityOnly, CancellationToken.None);
+        Assert.True(quality.Calls > 0);
+        Assert.Equal(fastCalls, fast.Calls);
+        Assert.All(better, r => Assert.StartsWith("Q:", r.Translation));
+    }
+
+    [Fact]
+    public async Task Names_that_stay_the_same_are_not_drawn_even_from_cache()
+    {
+        // "Finn" gibi isimler çeviride aynı kalır; önbellekten gelince de üstüne kutu çizilmemeli (kayan çift yazı olur).
+        var settings = new AppSettings { MainEngine = EngineKind.LocalGpu, HybridEnabled = false, UsePacks = false };
+        var echo = new EchoEngine();
+        using var cache = new TranslationCache(Path.Combine(Path.GetTempPath(), "oc-test-" + Guid.NewGuid().ToString("N")), persist: false);
+        var service = new TranslationService(() => settings, new ITranslator[] { echo }, cache, new PackLibrary());
+        for (int round = 0; round < 2; round++)
+        {
+            var drawn = new List<TranslationUpdate>();
+            await service.TranslateAsync(["Finn"], drawn.Add, TranslateMode.FastOnly, CancellationToken.None);
+            Assert.Empty(drawn);
+        }
+    }
+
+    [Fact]
+    public async Task Turkish_text_on_screen_is_left_alone()
+    {
+        var settings = new AppSettings { MainEngine = EngineKind.LocalGpu, HybridEnabled = false, UsePacks = false };
+        var engine = new CountingEngine(EngineKind.LocalGpu, "TR:");
+        using var cache = new TranslationCache(Path.Combine(Path.GetTempPath(), "oc-test-" + Guid.NewGuid().ToString("N")), persist: false);
+        var service = new TranslationService(() => settings, new ITranslator[] { engine }, cache, new PackLibrary());
+        var r = await service.TranslateAsync(["Ayarlar ekranına bir seçim kutusu ekliyorum", "Buy or Sell items"], null, CancellationToken.None);
+        Assert.Equal("Ayarlar ekranına bir seçim kutusu ekliyorum", r[0].Translation);
+        Assert.Equal("TR:Buy or Sell items", r[1].Translation);
+    }
+
+    private sealed class EchoEngine : ITranslator
+    {
+        public EngineKind Kind => EngineKind.LocalGpu;
+        public string DisplayName => "echo";
+        public bool IsConfigured => true;
+        public Task<IReadOnlyList<string>> TranslateAsync(IReadOnlyList<string> texts, TranslationContext context, CancellationToken ct) =>
+            Task.FromResult<IReadOnlyList<string>>(texts.Select(t => t.ToUpperInvariant()).ToList());
+    }
+
+    [Fact]
     public void MyMemory_chunks_long_text_under_limit()
     {
         var text = string.Join(" ", Enumerable.Repeat("This is a fairly long sentence for the chunker to split.", 20));
@@ -244,5 +497,117 @@ public class ParserTests
         Assert.True(chunks.Count > 1);
         Assert.All(chunks, c => Assert.True(System.Text.Encoding.UTF8.GetByteCount(c) <= 480));
         Assert.Equal(TextMatch.Normalize(text), TextMatch.Normalize(string.Join(" ", chunks)));
+    }
+    [Fact]
+    public void Cache_finds_translation_when_ocr_reads_text_slightly_differently()
+    {
+        using var cache = new TranslationCache(Path.Combine(Path.GetTempPath(), "oc-test-" + Guid.NewGuid().ToString("N")), persist: false);
+        cache.Put("p", "Open the inventory to equip your new weapon.", "tr", "Yeni silahını kuşanmak için envanteri aç.", 1);
+        cache.Put("p", "You have 1250 gold coins in your stash.", "tr", "Zulanda 1250 altın var.", 1);
+        cache.Put("p", "Stash", "tr", "Zula", 1);
+
+        // OCR "O" yerine "0", "l" yerine "I" okudu: aynı yazı sayılır, hafızadan gelir.
+        Assert.True(cache.TryGet("p", "0pen the inventory to equip your new weapon", "tr", out var t, out var q));
+        Assert.Equal("Yeni silahını kuşanmak için envanteri aç.", t);
+        Assert.Equal(1, q);
+        Assert.True(cache.TryGet("p", "Open the inventory to equip your new weap0n.", "tr", out _, out _));
+
+        // Sayısı farklı yazı başka bir yazıdır; kısa yazılarda benzerlik kullanılmaz.
+        Assert.False(cache.TryGet("p", "You have 1260 gold coins in your stash.", "tr", out _, out _));
+        Assert.False(cache.TryGet("p", "Stats", "tr", out _, out _));
+        Assert.False(cache.TryGet("p", "Open the map to find your way home.", "tr", out _, out _));
+    }
+    [Theory]
+    [InlineData("Ayarlar")]
+    [InlineData("Kapat")]
+    [InlineData("Oyna")]
+    [InlineData("Devam et")]
+    [InlineData("Yeni oyun")]
+    [InlineData("Ana Sayfa")]
+    [InlineData("Kaydet ve cik")]
+    [InlineData("Ses ayarlari")]
+    [InlineData("Envanteri acmak icin bir tusa basin")]
+    [InlineData("Oyuncular sunucuya baglaniyor")]
+    [InlineData("Çıkış")]
+    [InlineData("Görevler")]
+    [InlineData("Sürekli tam ekran çevirisi açık")]
+    [InlineData("Bu eşyayı satın almak istiyor musunuz?")]
+    public void Turkish_screen_text_is_recognised(string text) => Assert.True(LanguageGuess.LooksTurkish(text), text);
+
+    [Theory]
+    [InlineData("Settings")]
+    [InlineData("Close")]
+    [InlineData("Continue")]
+    [InlineData("New Game")]
+    [InlineData("Stash")]
+    [InlineData("Inventory")]
+    [InlineData("Press any key to start")]
+    [InlineData("Open the inventory to equip your new weapon.")]
+    [InlineData("Dangerous Ground")]
+    [InlineData("The Mayor wants to see you")]
+    [InlineData("Return to the Ziggurat Encampment")]
+    [InlineData("PS Remote Play")]
+    [InlineData("Finn")]
+    [InlineData("Damage: 125")]
+    [InlineData("Style")]
+    [InlineData("Garden of Eden")]
+    public void English_screen_text_is_translated(string text) => Assert.False(LanguageGuess.LooksTurkish(text), text);
+    [Fact]
+    public void Subtitle_preset_changes_look_but_keeps_size_and_position()
+    {
+        var st = new SubtitleStyle { Scale = 1.6, OffsetPercent = 12, MaxWidthPercent = 60, Align = SubtitleAlign.Left };
+        var sinema = SubtitleStyle.Presets.Single(p => p.Name == "Sinema").Style;
+        st.ApplyLook(sinema);
+        Assert.Equal(0, st.BackgroundOpacity);
+        Assert.Equal(3, st.Outline);
+        Assert.Equal(SubtitleWeight.Bold, st.Weight);
+        Assert.Equal(1.6, st.Scale);
+        Assert.Equal(12, st.OffsetPercent);
+        Assert.Equal(60, st.MaxWidthPercent);
+        Assert.Equal(SubtitleAlign.Left, st.Align);
+        // Hazır stilin kendisi değişmemeli.
+        Assert.Equal(1.0, sinema.Scale);
+    }
+
+    [Fact]
+    public void Old_settings_file_without_subtitle_style_loads_defaults()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "oc-ayar-" + Guid.NewGuid().ToString("N") + ".json");
+        File.WriteAllText(path, """{ "TextColor": "#FFFFFF", "Subtitle": null }""");
+        try
+        {
+            var s = SettingsStore.Load(path);
+            Assert.NotNull(s.Subtitle);
+            Assert.Equal(1.0, s.Subtitle.Scale);
+            Assert.Equal("Ctrl+Shift+PageUp", s.HotkeySubtitleBigger);
+        }
+        finally { File.Delete(path); }
+
+        var json = System.Text.Json.JsonSerializer.Serialize(new AppSettings { Subtitle = { Outline = 2.5, Weight = SubtitleWeight.Black } }, SettingsStore.Json);
+        var back = System.Text.Json.JsonSerializer.Deserialize<AppSettings>(json, SettingsStore.Json)!;
+        Assert.Equal(2.5, back.Subtitle.Outline);
+        Assert.Equal(SubtitleWeight.Black, back.Subtitle.Weight);
+        Assert.Contains("\"Black\"", json);
+    }
+
+    [Fact]
+    public void Old_settings_get_new_screen_interval_unless_user_changed_it()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "oc-ayar-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            File.WriteAllText(path, """{ "Version": 1, "LiveScreenIntervalMs": 1200 }""");
+            var s = SettingsStore.Load(path);
+            Assert.Equal(600, s.LiveScreenIntervalMs);
+            Assert.Equal(AppSettings.CurrentVersion, s.Version);
+
+            File.WriteAllText(path, """{ "Version": 1, "LiveScreenIntervalMs": 2000 }""");
+            Assert.Equal(2000, SettingsStore.Load(path).LiveScreenIntervalMs);
+
+            // Yeni sürümde kullanıcı 1200 seçtiyse dokunulmaz.
+            File.WriteAllText(path, $$"""{ "Version": {{AppSettings.CurrentVersion}}, "LiveScreenIntervalMs": 1200 }""");
+            Assert.Equal(1200, SettingsStore.Load(path).LiveScreenIntervalMs);
+        }
+        finally { File.Delete(path); }
     }
 }

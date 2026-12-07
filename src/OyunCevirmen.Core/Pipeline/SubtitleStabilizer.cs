@@ -36,9 +36,16 @@ public sealed class SubtitleStabilizer
 
     public string LastSent => _sent;
 
+    /// <summary>
+    /// Son <see cref="Feed"/> sonrasında: ekranda yeni beliren ama henüz kararlı sayılmayan altyazı (yoksa null).
+    /// Çağıran bunu önden çevirmeye başlayabilir; altyazı bir sonraki karede onaylanırsa çeviri beklemeden gösterilir.
+    /// </summary>
+    public string? Pending { get; private set; }
+
     public StabilizerAction Feed(string rawText)
     {
         var text = TextMatch.Normalize(rawText);
+        Pending = null;
         if (text.Length < 3)
         {
             _candidate = "";
@@ -65,7 +72,14 @@ public sealed class SubtitleStabilizer
         }
 
         bool ready = _candidateCount == _stableFrames || (_candidateCount == 1 && Sentences.EndsSentence(rawText.Trim()));
-        if (!ready) return StabilizerAction.None;
+        Pending = null;
+        if (!ready)
+        {
+            // Henüz kararlı değil ama çevrilecek gibi: önden çevrilebilir (bir sonraki karede onaylanınca hemen gösterilir).
+            if (_candidateCount == 1 && !TextMatch.IsSimilar(text, _sent, _similarity) && !TextMatch.IsSameSubtitle(text, _sent))
+                Pending = rawText.Trim();
+            return StabilizerAction.None;
+        }
         if (TextMatch.IsSimilar(text, _sent, _similarity) || TextMatch.IsSameSubtitle(text, _sent)) return StabilizerAction.None;
 
         _sent = text;

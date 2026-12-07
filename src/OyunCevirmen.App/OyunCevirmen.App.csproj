@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -31,6 +31,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
+    <PackageReference Include="Microsoft.ML.Tokenizers" Version="2.0.1" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="System.Management" Version="11.0.0" />
     <PackageReference Include="Velopack" Version="1.2.161" />
@@ -51,6 +52,7 @@
   <ItemGroup>
     <Resource Include="Assets\app.png" />
     <Resource Include="Assets\app.ico" />
+    <Resource Include="Assets\acilis.wav" />
     <Content Include="..\..\docs\rehber.html" Link="Rehber\rehber.html" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\docs\rehber.html')" />
     <Content Include="..\..\docs\img\*.jpg" Link="Rehber\img\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

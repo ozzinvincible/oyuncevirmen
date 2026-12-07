@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -36,6 +36,10 @@ public sealed class AppController : IDisposable
     public PackLibrary Packs { get; } = new();
     public TranslationService Translation { get; }
     public GeminiTranslator Gemini { get; }
+    public Translation.MarianTranslator Local { get; } = new();
+
+    /// <summary>Ekran görüntüsü/deneme modu: Ollama gibi dış programlar başlatılmaz.</summary>
+    public bool QuietStart { get; set; }
     public OllamaTranslator Ollama { get; }
     public SubtitleHub Hub { get; } = new();
     public SubtitleServer Server { get; }
@@ -55,6 +59,8 @@ public sealed class AppController : IDisposable
     public Func<bool>? AccessCheck { get; set; }
     /// <summary>Hesap ve deneme süresi yöneticisi (App kurar).</summary>
     public AccessManager? Access { get; set; }
+    /// <summary>Öndeki oyunu tanıyıp profilini açar (App kurar; test kiplerinde yok).</summary>
+    public GameDetector? Games { get; set; }
     /// <summary>Şu an bir çeviri modu çalışıyor ya da ekranda çeviri var mı (deneme süresi sayımı için).</summary>
     public bool IsActive => ScreenShown || LiveRunning || LiveScreenRunning || _screenCts is not null;
     private bool Allowed() => AccessCheck?.Invoke() ?? true;
@@ -73,9 +79,15 @@ public sealed class AppController : IDisposable
         Settings = SettingsStore.Load();
         RefreshOptions();
         Cache = new TranslationCache();
-        Gemini = new GeminiTranslator(() => _options);
+        Gemini = new GeminiTranslator(() => _options) { Log = m => Log.Info(m) };
+        Gemini.ModelReplaced += model => _ui.BeginInvoke(() =>
+        {
+            Settings.GeminiModel = model;
+            SaveSettings();
+            Status($"Seçili Gemini modeli artık kullanılamıyor; '{model}' modeline geçildi.", overlaySeconds: 5);
+        });
         Ollama = new OllamaTranslator(() => _options);
-        var engines = new ITranslator[] { Gemini, Ollama, new OpenAiCompatibleTranslator(() => _options), new GoogleFreeTranslator(), new MyMemoryTranslator(() => _options) };
+        var engines = new ITranslator[] { Gemini, Local, Ollama, new OpenAiCompatibleTranslator(() => _options), new GoogleFreeTranslator(), new MyMemoryTranslator(() => _options) };
         Translation = new TranslationService(() => Settings, engines, Cache, Packs);
         Translation.Status += msg => Status(msg, overlaySeconds: 5);
         Server = new SubtitleServer(Hub);
@@ -86,10 +98,28 @@ public sealed class AppController : IDisposable
         Overlay = new OverlayWindow(() => Settings);
         Overlay.Show();
         Overlay.SetTarget(DefaultTarget().Bounds);
+        // Parsec / OBS gibi ekranı yakalayan programlar açılıp kapandıkça katmanın onlarda görünürlüğünü ayarla.
+        ApplyStreamOverlay();
+        _streamTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+        _streamTimer.Tick += (_, _) => ApplyStreamOverlay();
+        _streamTimer.Start();
         Hotkeys = new HotkeyManager();
         RegisterHotkeys();
         ApplyServer();
         LoadPack();
+        // Ollama seçiliyse ve kapalıysa kendiliğinden başlat (kullanıcı her seferinde elle açmasın).
+        if (!QuietStart && (Settings.MainEngine == EngineKind.Ollama || Settings.FastEngine == EngineKind.Ollama) && SystemCheck.OllamaInstalled())
+            _ = Task.Run(async () =>
+            {
+                // Model indirirken yavaş yanıt verebilir: süreç zaten açıksa ikinci kez başlatma.
+                if (System.Diagnostics.Process.GetProcessesByName("ollama").Length > 0) return;
+                if (await Ollama.IsRunningAsync(CancellationToken.None)) return;
+                try { SystemCheck.StartOllama(); Log.Info("Ollama kapalıydı; başlatıldı."); }
+                catch (Exception e) { Log.Error("Ollama başlatma", e); }
+            });
+        // Yerel çeviri seçiliyse modeli şimdiden ekran kartına yükle: ilk çeviri beklemesin.
+        if ((Settings.MainEngine == EngineKind.LocalGpu || Settings.FastEngine == EngineKind.LocalGpu) && OyunCevirmen.App.Translation.MarianTranslator.ModelsPresent())
+            _ = Local.WarmUpAsync().ContinueWith(t => { if (t.Exception is not null) Log.Error("Yerel çeviri ön yükleme", t.Exception); });
         _ = Task.Run(async () =>
         {
             await Task.Delay(TimeSpan.FromSeconds(8));
@@ -106,6 +136,7 @@ public sealed class AppController : IDisposable
     private void RefreshOptions()
     {
         var s = Settings;
+        if (_options is not null && _options.GeminiModel != s.GeminiModel) Gemini?.ResetModelChoice();
         _options = new TranslatorOptions
         {
             GeminiApiKey = Secrets.Unprotect(s.GeminiApiKeyProtected),
@@ -129,6 +160,7 @@ public sealed class AppController : IDisposable
         _windowCache = default;
         if (reapplyHotkeys) RegisterHotkeys();
         ApplyServer();
+        ApplyStreamOverlay();
         Overlay.SetTarget(DefaultTarget().Bounds);
     }
 
@@ -149,8 +181,35 @@ public sealed class AppController : IDisposable
         Reg(s.HotkeySelectRegion, () => _ = SelectRegionAsync());
         Reg(s.HotkeyToggleOverlay, ToggleOverlayVisible);
         Reg(s.HotkeyVision, () => _ = VisionAsync());
+        _subtitleKeys.Clear(); // UnregisterAll hepsini kaldırdı
         HotkeyErrors = errors;
         foreach (var e in errors) Status("Kısayol: " + e);
+        ApplySubtitleHotkeys();
+    }
+
+    private readonly List<int> _subtitleKeys = new();
+
+    /// <summary>
+    /// Altyazı boyut/konum kısayolları yalnız canlı altyazı açıkken kayıtlıdır: Ctrl+Shift+ok gibi tuşlar sistem
+    /// genelinde alınınca başka programlarda (metin düzenleyiciler) çalışmaz olur, gereksiz yere tutulmasın.
+    /// </summary>
+    private void ApplySubtitleHotkeys()
+    {
+        if (Hotkeys is null) return;
+        foreach (var id in _subtitleKeys) Hotkeys.Unregister(id);
+        _subtitleKeys.Clear();
+        if (!LiveRunning) return;
+        var s = Settings;
+        void Reg(string g, Action a)
+        {
+            var err = Hotkeys.Register(g, a, out var id);
+            if (id != 0) _subtitleKeys.Add(id);
+            if (err is not null) Status("Kısayol: " + err);
+        }
+        Reg(s.HotkeySubtitleBigger, () => AdjustSubtitle(+0.1, 0));
+        Reg(s.HotkeySubtitleSmaller, () => AdjustSubtitle(-0.1, 0));
+        Reg(s.HotkeySubtitleUp, () => AdjustSubtitle(0, +2));
+        Reg(s.HotkeySubtitleDown, () => AdjustSubtitle(0, -2));
     }
 
     public void ApplyServer()
@@ -169,25 +228,93 @@ public sealed class AppController : IDisposable
         }
     }
 
+    // ===================== Hazır yamalar =====================
+
+    /// <summary>Kendi yama klasörümüz (kullanıcının eklediği dosyalar buraya kopyalanır).</summary>
+    public static string OwnPackFolder => Path.Combine(SettingsStore.DataDirectory, "yamalar");
+
+    /// <summary>Taranan klasörler: kendi klasörümüz ve bu bilgisayarda kuruluysa GameTranslator'ın yama klasörü.</summary>
+    public static IEnumerable<(string Folder, string Origin)> PackFolders =>
+    [
+        (OwnPackFolder, "Oyun Çevirmen"),
+        (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "packs"), "GameTranslator"),
+    ];
+
+    public IReadOnlyList<PackEntry> AvailablePacks { get; private set; } = Array.Empty<PackEntry>();
+
+    /// <summary>Yüklü yama değişti (yükleme bitti ya da kaldırıldı).</summary>
+    public event Action? PacksChanged;
+
+    public IReadOnlyList<PackEntry> RefreshPacks()
+    {
+        try { AvailablePacks = PackCatalog.Scan(PackFolders); }
+        catch (Exception e) { Log.Error("Yama taraması", e); }
+        return AvailablePacks;
+    }
+
+    private int _packLoadId;
+
+    /// <summary>Etkin profilin yamasını arka planda yükler (büyük yamalar pencereyi dondurmasın).</summary>
     public string LoadPack()
     {
         var path = Settings.ActiveProfile.PackPath;
+        var id = Interlocked.Increment(ref _packLoadId);
         if (string.IsNullOrWhiteSpace(path))
         {
             Packs.Unload();
-            return "Bu profilde hazır çeviri paketi yok.";
+            PacksChanged?.Invoke();
+            return "Bu oyuna bağlı hazır yama yok.";
         }
-        try
-        {
-            Packs.Load(path);
-            return $"Paket yüklendi: {Packs.Title} ({Packs.Count:N0} satır).";
-        }
-        catch (Exception e)
+        if (!File.Exists(path))
         {
             Packs.Unload();
-            Log.Error("Paket", e);
-            return "Paket yüklenemedi: " + e.Message;
+            PacksChanged?.Invoke();
+            return "Bağlı yama dosyası bulunamadı: " + Path.GetFileName(path);
         }
+        if (AvailablePacks.Count == 0) RefreshPacks();
+        var entry = AvailablePacks.FirstOrDefault(p => string.Equals(p.Path, path, StringComparison.OrdinalIgnoreCase));
+        var extras = entry is null ? Array.Empty<string>() : PackCatalog.PoolsFor(AvailablePacks, entry).Select(p => p.Path).ToArray();
+        _ = Task.Run(() =>
+        {
+            string msg;
+            try
+            {
+                Packs.Load(path, extras);
+                msg = $"Hazır yama yüklendi: {Packs.Title} ({Packs.Count:N0} satır{(Packs.ExtraCount > 0 ? $", {Packs.ExtraCount:N0} ek satır dahil" : "")}).";
+            }
+            catch (Exception e)
+            {
+                Packs.Unload();
+                Log.Error("Paket", e);
+                msg = "Yama yüklenemedi: " + e.Message;
+            }
+            if (id != _packLoadId) return;
+            _ui.InvokeAsync(() => PacksChanged?.Invoke());
+            Status(msg);
+        });
+        return "Hazır yama yükleniyor: " + (entry?.GameTitle ?? Path.GetFileName(path)) + "…";
+    }
+
+    /// <summary>Yamayı profile bağlar; profil etkinse hemen yükler.</summary>
+    public string AttachPack(GameProfile profile, string? path)
+    {
+        profile.PackPath = string.IsNullOrWhiteSpace(path) ? null : path;
+        SaveSettings();
+        if (profile.Id == Settings.ActiveProfileId) return LoadPack();
+        return path is null ? "Yama kaldırıldı." : "Yama bağlandı; bu oyun açılınca yüklenecek.";
+    }
+
+    /// <summary>Profilin yaması yoksa ada/programa göre uygun yamayı bulup bağlar.</summary>
+    public PackEntry? AutoAttachPack(GameProfile profile, string? process, string? productName)
+    {
+        if (!Settings.AutoSelectPack || !string.IsNullOrWhiteSpace(profile.PackPath)) return null;
+        RefreshPacks();
+        var match = PackCatalog.Match(AvailablePacks, productName ?? profile.Name, process)
+                    ?? PackCatalog.Match(AvailablePacks, profile.Name, process);
+        if (match is null) return null;
+        profile.PackPath = match.Path;
+        SaveSettings();
+        return match;
     }
 
     public void SwitchProfile(string id)
@@ -247,10 +374,87 @@ public sealed class AppController : IDisposable
         return new CaptureTarget(title, rect, hwnd);
     }
 
+    // ===================== Yayın / uzaktan oynama uyumu =====================
+
+    private DispatcherTimer? _streamTimer;
+    private bool? _streamVisible;
+
+    /// <summary>Ekranı yakalayıp başka cihaza ya da yayına gönderen programlar (çalışıyorlarsa katman onlarda görünsün).</summary>
+    private static readonly string[] StreamingApps =
+        ["parsecd", "sunshine", "obs64", "obs32", "obs", "Streamlabs OBS", "XSplit.Core", "PRISMLiveStudio", "nvstreamer", "RustDesk"];
+
+    public static string? RunningStreamingApp()
+    {
+        foreach (var name in StreamingApps)
+        {
+            var found = System.Diagnostics.Process.GetProcessesByName(name);
+            try { if (found.Length > 0) return name; }
+            finally { foreach (var p in found) p.Dispose(); }
+        }
+        return null;
+    }
+
+    /// <summary>Ayara ve çalışan programlara göre katmanı ekran yakalamada görünür yapar ya da gizler.</summary>
+    public void ApplyStreamOverlay()
+    {
+        if (Overlay is null) return;
+        string? app = null;
+        bool want = Settings.StreamOverlay switch
+        {
+            StreamOverlayMode.Always => true,
+            StreamOverlayMode.Never => false,
+            _ => (app = RunningStreamingApp()) is not null,
+        };
+        if (_streamVisible == want) return;
+        _streamVisible = want;
+        Overlay.SetVisibleToCapture(want);
+        Log.Info(want
+            ? $"Çeviriler ekran yakalayan programlarda da görünecek ({app ?? "ayar: her zaman"}); oyun kendi penceresinden okunacak."
+            : "Çeviriler ekran yakalamadan gizli (yalnızca bu bilgisayarın ekranında).");
+    }
+
+    /// <summary>Son yakalamanın yolu (günlük ve tanılama için): "ekran", "pencere", "gizleyerek".</summary>
+    public string LastCaptureMode { get; private set; } = "";
+
     private async Task<Frame> CaptureAsync(CaptureTarget target, TextBox? region = null)
     {
-        // Katman yakalamadan hariç tutulamıyorsa (eski Windows) yakalarken kısa süre gizle.
-        bool hide = !Overlay.ExcludedFromCapture && !OverlayHidden && region is null;
+        // Katman ekran yakalamada görünüyorsa (Parsec/OBS uyumu ya da eski Windows) kendi yazımızı okumamalıyız.
+        // Katmanı gizlemek ekranı titretir (canlı çeviri saniyede birkaç kez okur), o yüzden sırayla:
+        //  1) okunan alanda katmanda çizili bir şey yoksa ekranı olduğu gibi oku,
+        //  2) alanın üstündeki pencereyi kendi içinden (PrintWindow) oku; katman o görüntüye girmez,
+        //  3) ikisi de olmazsa katmanı yakalama anında çok kısa gizle.
+        bool overlayInCapture = !Overlay.ExcludedFromCapture && !OverlayHidden;
+        if (overlayInCapture)
+        {
+            if (target.IsWindow)
+            {
+                var direct = await Task.Run(() => ScreenCapture.TryPrintWindow(target.Window));
+                if (direct is not null)
+                {
+                    LastCaptureMode = "pencere";
+                    return region is { } rr ? direct.Crop(rr) : direct;
+                }
+            }
+            else
+            {
+                var area = AbsoluteArea(target.Bounds, region);
+                var ours = await _ui.InvokeAsync(() => Overlay.ContentScreenRects());
+                var hits = ours.Where(r => r.Intersects(area)).Select(r => r.Intersect(area)).ToList();
+                if (hits.Count == 0)
+                {
+                    LastCaptureMode = "ekran";
+                    return await Task.Run(() => ScreenCapture.CaptureScreen(area));
+                }
+                var composed = await Task.Run(() => CaptureUnderOverlay(area, hits));
+                if (composed is not null)
+                {
+                    LastCaptureMode = "pencere";
+                    return composed;
+                }
+            }
+        }
+        LastCaptureMode = overlayInCapture ? "gizleyerek" : "ekran";
+        bool hide = overlayInCapture;
         if (hide)
         {
             await _ui.InvokeAsync(() => Overlay.Visibility = Visibility.Hidden);
@@ -276,6 +480,35 @@ public sealed class AppController : IDisposable
         {
             if (hide) await _ui.InvokeAsync(() => Overlay.Visibility = Visibility.Visible);
         }
+    }
+
+    /// <summary>Hedefin (ekran) içindeki oransal alanın ekrandaki mutlak dikdörtgeni.</summary>
+    private static RECT AbsoluteArea(RECT b, TextBox? region) => region is { } r
+        ? new RECT(b.Left + (int)(r.Left * b.Width), b.Top + (int)(r.Top * b.Height),
+                   b.Left + (int)(r.Right * b.Width), b.Top + (int)(r.Bottom * b.Height))
+        : b;
+
+    /// <summary>
+    /// Alanı katmanı gizlemeden okur: alanın üstündeki pencere PrintWindow ile alınır ve katmanın çizili olduğu yerler o
+    /// pencerenin içinde kalıyorsa ekran görüntüsünün üstüne yapıştırılır. Olmuyorsa null.
+    /// </summary>
+    private static Frame? CaptureUnderOverlay(RECT area, IReadOnlyList<RECT> overlayParts)
+    {
+        var hwnd = ScreenCapture.TopWindowAt(area);
+        if (hwnd == IntPtr.Zero) return null;
+        var client = Win32.ClientRectOnScreen(hwnd);
+        if (!overlayParts.All(client.Contains)) return null;
+        var window = ScreenCapture.TryPrintWindow(hwnd);
+        if (window is null || window.Width != client.Width || window.Height != client.Height) return null;
+        var common = client.Intersect(area);
+        if (common.IsEmpty) return null;
+        if (common.Left == area.Left && common.Top == area.Top && common.Width == area.Width && common.Height == area.Height
+            && area.Width == client.Width && area.Height == client.Height)
+            return window;
+        var frame = ScreenCapture.CaptureScreen(area);
+        frame.Paste(window, common.Left - client.Left, common.Top - client.Top, common.Left - area.Left, common.Top - area.Top,
+                    common.Width, common.Height);
+        return frame;
     }
 
     private IOcrEngine GetOcr()
@@ -329,6 +562,12 @@ public sealed class AppController : IDisposable
             return;
         }
         if (!Allowed()) return;
+        if (Settings.ScreenContinuous)
+        {
+            // Sürekli mod: ekran değiştikçe (menüler, diyaloglar, envanter) yeni yazılar da çevrilir.
+            StartLiveScreen();
+            return;
+        }
         var cts = new CancellationTokenSource();
         _screenCts = cts;
         try
@@ -344,9 +583,10 @@ public sealed class AppController : IDisposable
             var frame = await CaptureAsync(target);
             var reading = await ReadAsync(frame, cts.Token);
             var groups = ScreenGrouper.Group(reading);
+            Log.Info($"Ekranı çevir ({target.Name}, {frame.Width}x{frame.Height}): {reading.Lines.Count} satır okundu, {groups.Count} yazı grubu.");
             if (groups.Count == 0)
             {
-                Overlay.ShowStatus("Ekranda çevrilecek yazı bulunamadı.", 3);
+                Overlay.ShowStatus("Ekranda çevrilecek yazı bulunamadı.", 5);
                 return;
             }
             ScreenShown = true;
@@ -445,6 +685,8 @@ public sealed class AppController : IDisposable
         ForEachOverlay(o =>
         {
             foreach (var id in o.ItemIds.Where(i => i.StartsWith('g') || i.StartsWith('v')).ToList()) o.RemoveItem(id);
+            // Örnek gösterimden kalan altyazı bandı da kalksın (canlı altyazı açıksa o kendi bandını yönetir).
+            if (!LiveRunning) o.ClearBar();
         });
         Overlay.HideStatus();
         if (ScreenShown) Hub.Clear();
@@ -539,7 +781,11 @@ public sealed class AppController : IDisposable
         if (LiveRunning || !Allowed()) return;
         var cts = new CancellationTokenSource();
         _liveCts = cts;
-        Overlay.ShowStatus($"Canlı çeviri açık ({Settings.HotkeyLive} ile kapatın).", 2.5);
+        Overlay.ShowStatus($"Canlı altyazı çevirisi açık ({Settings.HotkeyLive} ile kapatın).", 2.5);
+        // Hangi alanın okunduğu görünsün (yanlış yeri okuyorsa kullanıcı hemen fark eder).
+        Overlay.SetTarget((ResolveTarget(out _) ?? new CaptureTarget("", DefaultTarget().Bounds, IntPtr.Zero)).Bounds);
+        Overlay.FlashRegion(Settings.EffectiveRegion, $"Canlı altyazı bu alanı okuyor  ({Settings.HotkeySelectRegion}: alanı değiştir)", 3);
+        ApplySubtitleHotkeys();
         StateChanged?.Invoke();
         _ = Task.Run(() => LiveLoopAsync(cts.Token));
     }
@@ -549,16 +795,43 @@ public sealed class AppController : IDisposable
         if (_liveCts is null) return;
         _liveCts.Cancel();
         _liveCts = null;
+        Overlay.HideRegion();
         ForEachOverlay(o => o.ClearBar());
+        ApplySubtitleHotkeys();
         Hub.Clear();
         Overlay.ShowStatus("Canlı çeviri kapandı.", 1.5);
         StateChanged?.Invoke();
+    }
+
+    /// <summary>Altyazının önden çevrilmesi: kararlı sayılmadan (bir kare önce) başlatılan hızlı çeviri.</summary>
+    private sealed class Speculation(string key, CancellationTokenSource cts)
+    {
+        public string Key { get; } = key;
+        public CancellationTokenSource Cts { get; } = cts;
+        public Task<IReadOnlyList<TranslationUpdate>>? Task;
+        public readonly object Lock = new();
+        /// <summary>Önden gelen son sonuç (henüz onaylanmadıysa gösterilmemiştir).</summary>
+        public TranslationUpdate? Latest;
+        /// <summary>Altyazı onaylanınca atanır: bundan sonra gelen sonuçlar doğrudan gösterilir.</summary>
+        public Action<TranslationUpdate>? Show;
+    }
+
+    /// <summary>
+    /// Önden çeviri yalnız hızlı yol yerel ekran kartı modeliyse yapılır: boşa giden (iptal edilen) çeviriler ücretli ya da
+    /// kotalı bir hizmeti (Gemini, MyMemory) harcamasın.
+    /// </summary>
+    private bool CanTranslateAhead()
+    {
+        var (main, fast, hybrid) = Translation.PickEngines(Settings);
+        return (hybrid ? fast?.Kind : main?.Kind) == EngineKind.LocalGpu;
     }
 
     private async Task LiveLoopAsync(CancellationToken ct)
     {
         var scheduler = new ReadScheduler();
         var stabilizer = new SubtitleStabilizer();
+        Speculation? spec = null;
+        string captureMode = "";
         long seq = 0, shownSeq = 0;
         DateTime shownAt = DateTime.MinValue;
         string shownText = "";
@@ -587,6 +860,11 @@ public sealed class AppController : IDisposable
                 await _ui.InvokeAsync(() => Overlay.SetTarget(target.Bounds));
                 var region = Settings.EffectiveRegion;
                 var frame = await CaptureAsync(target, region);
+                if (LastCaptureMode != captureMode)
+                {
+                    captureMode = LastCaptureMode;
+                    Log.Info($"Canlı altyazı okuma yolu: {captureMode}" + (captureMode == "gizleyerek" ? " (katman okuma anında gizleniyor, titreyebilir)" : ""));
+                }
                 if (scheduler.ShouldRead(frame.Signature()))
                 {
                     var reading = await ReadAsync(frame, ct);
@@ -616,25 +894,46 @@ public sealed class AppController : IDisposable
                         var box = textBox;
                         double myLh = lh;
                         clearPending = false;
+                        void Show(TranslationUpdate u) => _ui.InvokeAsync(() =>
+                        {
+                            if (ct.IsCancellationRequested || mySeq < shownSeq) return;
+                            shownSeq = mySeq;
+                            shownAt = DateTime.UtcNow;
+                            shownText = u.Translation;
+                            ForEachOverlay(o => o.ShowSubtitle(u.Translation, source, box, myLh));
+                            Hub.Publish("altyazi", new[] { new SharedItem(source, u.Translation, box is { } b ? SharedBox.From(b) : null, myLh) });
+                            LastSource = source;
+                            LastTranslation = u.Translation;
+                            TranslationChanged?.Invoke();
+                        });
+                        // Önceki karede önden çevrilmeye başlanan altyazı buysa o iş kullanılır (çeviri belki çoktan hazır).
+                        var reuse = spec is not null && spec.Key == TextMatch.Normalize(source) ? spec : null;
+                        if (reuse is null) spec?.Cts.Cancel();
+                        spec = null;
                         _ = Task.Run(async () =>
                         {
                             try
                             {
-                                var results = await Translation.TranslateAsync(new[] { source }, u =>
+                                IReadOnlyList<TranslationUpdate> results;
+                                if (reuse is not null)
                                 {
-                                    _ui.InvokeAsync(() =>
+                                    lock (reuse.Lock)
                                     {
-                                        if (ct.IsCancellationRequested || mySeq < shownSeq) return;
-                                        shownSeq = mySeq;
-                                        shownAt = DateTime.UtcNow;
-                                        shownText = u.Translation;
-                                        ForEachOverlay(o => o.ShowSubtitle(u.Translation, source, box, myLh));
-                                        Hub.Publish("altyazi", new[] { new SharedItem(source, u.Translation, box is { } b ? SharedBox.From(b) : null, myLh) });
-                                        LastSource = source;
-                                        LastTranslation = u.Translation;
-                                        TranslationChanged?.Invoke();
-                                    });
-                                }, ct);
+                                        reuse.Show = Show;
+                                        if (reuse.Latest is { } ready) Show(ready);
+                                    }
+                                    results = await reuse.Task!;
+                                    // Önden çeviri yalnız hızlı yoldu: melez modda kaliteli motor ardından iyileştirir.
+                                    if (Translation.PickEngines(Settings).Hybrid)
+                                    {
+                                        var better = await Translation.TranslateAsync(new[] { source }, Show, TranslateMode.QualityOnly, ct);
+                                        if (better.Count > 0 && better[0].Origin != TranslationOrigin.Unchanged) results = better;
+                                    }
+                                }
+                                else
+                                {
+                                    results = await Translation.TranslateAsync(new[] { source }, Show, ct);
+                                }
                                 if (results.Count == 0 || results[0].Origin == TranslationOrigin.Unchanged && results[0].Translation == source)
                                 {
                                     // Çevrilemedi (motor hatası) ya da zaten Türkçe: ekranda kaldıkça yeniden denensin.
@@ -652,6 +951,29 @@ public sealed class AppController : IDisposable
                     else if (action.Kind == StabilizerKind.Clear)
                     {
                         clearPending = true;
+                        spec?.Cts.Cancel();
+                        spec = null;
+                    }
+                    else if (stabilizer.Pending is { } pending && CanTranslateAhead())
+                    {
+                        // Yeni altyazı göründü ama kararlı sayılması için bir kare daha gerekiyor: o kareyi beklemeden
+                        // çeviriye başla. Onaylanınca sonuç hemen gösterilir; altyazı değişirse iş iptal edilir.
+                        var key = TextMatch.Normalize(pending);
+                        if (spec?.Key != key)
+                        {
+                            spec?.Cts.Cancel();
+                            var sp = new Speculation(key, CancellationTokenSource.CreateLinkedTokenSource(ct));
+                            sp.Task = Task.Run(() => Translation.TranslateAsync(new[] { pending }, u =>
+                            {
+                                lock (sp.Lock)
+                                {
+                                    sp.Latest = u;
+                                    sp.Show?.Invoke(u);
+                                }
+                            }, TranslateMode.FastOnly, sp.Cts.Token));
+                            _ = sp.Task.ContinueWith(t => { _ = t.Exception; sp.Cts.Dispose(); }, TaskScheduler.Default);
+                            spec = sp;
+                        }
                     }
                 }
 
@@ -702,7 +1024,9 @@ public sealed class AppController : IDisposable
         ClearScreen();
         var cts = new CancellationTokenSource();
         _liveScreenCts = cts;
-        Overlay.ShowStatus($"Canlı tam ekran çeviri açık ({Settings.HotkeyLiveScreen} ile kapatın).", 2.5);
+        Log.Info($"Sürekli tam ekran çevirisi açıldı (katman yayında görünür: {!Overlay.ExcludedFromCapture}).");
+        var off = Settings.ScreenContinuous ? Settings.HotkeyScreen : Settings.HotkeyLiveScreen;
+        Overlay.ShowStatus($"Tüm ekran sürekli çevriliyor: menü ya da diyalog değiştikçe yeni yazılar da çevrilir. Kapatmak için {off}.", 4);
         StateChanged?.Invoke();
         _ = Task.Run(() => LiveScreenLoopAsync(cts.Token));
     }
@@ -712,6 +1036,7 @@ public sealed class AppController : IDisposable
         if (_liveScreenCts is null) return;
         _liveScreenCts.Cancel();
         _liveScreenCts = null;
+        Log.Info("Sürekli tam ekran çevirisi kapandı.");
         ForEachOverlay(o =>
         {
             foreach (var id in o.ItemIds.Where(i => i.StartsWith('s')).ToList()) o.RemoveItem(id);
@@ -720,23 +1045,46 @@ public sealed class AppController : IDisposable
         StateChanged?.Invoke();
     }
 
+    /// <summary>Tanılama: canlı tam ekran döngüsünün adımları (testler dinler).</summary>
+    public event Action<string>? LiveTrace;
+    private bool _liveDrawLogged;
+
+    /// <summary>
+    /// Sürekli tam ekranda bir yazı grubu. Kimliği ekranda kaldıkça aynıdır; kutusu her okumada güncellenir.
+    /// Alanlar yalnızca arayüz iş parçacığında değiştirilir (Alive hariç); döngü <c>shown</c> listesini kilitle değiştirir.
+    /// </summary>
     private sealed class LiveGroup
     {
         public required string Id;
         public required string Key;
-        public required TextGroup Group;
+        public required string Source;
+        public required IReadOnlyList<string> Paragraphs;
+        public required string?[] Parts;
+        public TextBox Box;
+        public double LineHeight;
         public string? Translation;
         public int Missing;
         public bool Requested;
+        /// <summary>Kaliteli motorla iyileştirme istendi (ekran bir süre aynı kalınca).</summary>
+        public bool QualityRequested;
+        public DateTime FirstSeen;
+        /// <summary>Çeviri başarısız olduysa bu zamandan sonra yeniden denenir (motoru boğmadan).</summary>
+        public DateTime RetryAt;
+        public volatile bool Alive = true;
     }
 
     private async Task LiveScreenLoopAsync(CancellationToken ct)
     {
-        var scheduler = new ReadScheduler(maxReuse: 5);
+        // Görüntü değişmese de en geç birkaç turda bir yeniden okunur (küçük yazı değişimleri özette görünmeyebilir).
+        var scheduler = new ReadScheduler(threshold: 8, maxReuse: 3);
         var shown = new List<LiveGroup>();
         int counter = 0;
         string lastError = "";
-        Task? inflight = null;
+        // Hızlı iş: yeni çıkan yazılar (yama, önbellek, hızlı motor) — ekran hiç beklemez.
+        // İyileştirme işi: ekranda birkaç saniyedir duran yazılar kaliteli motorla (melez mod). Hızlı işi bekletmez.
+        Task? fastJob = null, qualityJob = null;
+        int readCount = 0;
+        _liveDrawLogged = false;
 
         while (!ct.IsCancellationRequested)
         {
@@ -755,44 +1103,81 @@ public sealed class AppController : IDisposable
                 var frame = await CaptureAsync(target);
                 if (scheduler.ShouldRead(frame.Signature()))
                 {
+                    var readStart = DateTime.UtcNow;
                     var groups = ScreenGrouper.Group(await ReadAsync(frame, ct));
+                    if (readCount++ < 2)
+                        Log.Info($"Sürekli tam ekran: {target.Name} {frame.Width}x{frame.Height} okundu ({LastCaptureMode}), {groups.Count} yazı grubu.");
+                    LiveTrace?.Invoke($"okuma {(DateTime.UtcNow - readStart).TotalMilliseconds:0} ms, {groups.Count} grup, ekranda {shown.Count}, hızlı iş: {fastJob is { IsCompleted: false }}, iyileştirme: {qualityJob is { IsCompleted: false }}");
                     var seen = new HashSet<LiveGroup>();
-                    var fresh = new List<LiveGroup>();
-                    foreach (var g in groups)
+                    var moved = new List<(LiveGroup G, TextBox Box, double Lh)>();
+                    var removed = new List<LiveGroup>();
+                    lock (shown)
                     {
-                        var key = TextMatch.Normalize(g.Source);
-                        var match = shown.FirstOrDefault(x => !seen.Contains(x) && (x.Key == key || TextMatch.IsSimilar(x.Key, key, 0.85)));
-                        if (match is null)
+                        foreach (var g in groups)
                         {
-                            match = new LiveGroup { Id = $"s{counter++}", Key = key, Group = g };
-                            shown.Add(match);
-                            fresh.Add(match);
-                        }
-                        else
-                        {
-                            match.Group = g;
-                            match.Missing = 0;
-                            if (match.Translation is not null)
+                            var key = TextMatch.Normalize(g.Source);
+                            var match = shown.FirstOrDefault(x => !seen.Contains(x) && (x.Key == key || TextMatch.IsSimilar(x.Key, key, 0.85)));
+                            if (match is null)
                             {
-                                var item = new OverlayItem(match.Id, match.Translation, g.Box, g.LineHeight);
-                                await _ui.InvokeAsync(() => ForEachOverlay(o => o.AddItem(item)));
+                                match = new LiveGroup
+                                {
+                                    Id = $"s{counter++}", Key = key, Source = g.Source, Paragraphs = g.Paragraphs.ToList(),
+                                    Parts = new string?[g.Paragraphs.Count], Box = g.Box, LineHeight = g.LineHeight, FirstSeen = DateTime.UtcNow,
+                                };
+                                shown.Add(match);
                             }
+                            else
+                            {
+                                match.Missing = 0;
+                                moved.Add((match, g.Box, g.LineHeight));
+                            }
+                            seen.Add(match);
                         }
-                        seen.Add(match);
+                        foreach (var gone in shown.Where(x => !seen.Contains(x)).ToList())
+                        {
+                            if (++gone.Missing < 2) continue;
+                            gone.Alive = false;
+                            shown.Remove(gone);
+                            removed.Add(gone);
+                        }
                     }
 
-                    foreach (var gone in shown.Where(x => !seen.Contains(x)).ToList())
+                    await _ui.InvokeAsync(() =>
                     {
-                        if (++gone.Missing < 2) continue;
-                        shown.Remove(gone);
-                        await _ui.InvokeAsync(() => ForEachOverlay(o => o.RemoveItem(gone.Id)));
+                        foreach (var (g, box, lh) in moved)
+                        {
+                            g.Box = box;
+                            g.LineHeight = lh;
+                            if (g.Translation is not null) ForEachOverlay(o => o.AddItem(new OverlayItem(g.Id, g.Translation, box, lh)));
+                        }
+                        foreach (var g in removed) ForEachOverlay(o => o.RemoveItem(g.Id));
+                    });
+
+                    var now = DateTime.UtcNow;
+                    List<LiveGroup> snapshot;
+                    lock (shown) snapshot = shown.ToList();
+
+                    if (fastJob is null || fastJob.IsCompleted)
+                    {
+                        var toTranslate = snapshot.Where(x => !x.Requested && now >= x.RetryAt).ToList();
+                        if (toTranslate.Count > 0)
+                        {
+                            foreach (var x in toTranslate) x.Requested = true;
+                            fastJob = TranslateLiveGroupsAsync(toTranslate, shown, TranslateMode.FastOnly, ct);
+                        }
                     }
 
-                    var toTranslate = shown.Where(x => !x.Requested).ToList();
-                    if (toTranslate.Count > 0 && (inflight is null || inflight.IsCompleted))
+                    bool hybrid = Translation.PickEngines(Settings).Hybrid;
+                    if (hybrid && (fastJob is null || fastJob.IsCompleted) && (qualityJob is null || qualityJob.IsCompleted))
                     {
-                        foreach (var x in toTranslate) x.Requested = true;
-                        inflight = TranslateLiveGroupsAsync(toTranslate, shown, ct);
+                        // Ekran ~3 sn aynı kaldıysa (menüde duruldu, diyalog okunuyor) kaliteli çeviri ile iyileştir.
+                        var toImprove = snapshot.Where(x => x.Translation is not null && !x.QualityRequested
+                                                            && now - x.FirstSeen >= TimeSpan.FromSeconds(3)).Take(30).ToList();
+                        if (toImprove.Count > 0)
+                        {
+                            foreach (var x in toImprove) x.QualityRequested = true;
+                            qualityJob = TranslateLiveGroupsAsync(toImprove, shown, TranslateMode.QualityOnly, ct);
+                        }
                     }
                 }
             }
@@ -813,42 +1198,70 @@ public sealed class AppController : IDisposable
         }
     }
 
-    private async Task TranslateLiveGroupsAsync(List<LiveGroup> groups, List<LiveGroup> shown, CancellationToken ct)
+    private async Task TranslateLiveGroupsAsync(List<LiveGroup> groups, List<LiveGroup> shown, TranslateMode mode, CancellationToken ct)
     {
+        // Ekranın üstünden aşağı: ilk çeviriler göz önündeki yazılara gelsin.
+        groups = groups.OrderBy(g => g.Box.Top).ThenBy(g => g.Box.Left).ToList();
         var flat = new List<string>();
         var owner = new List<(LiveGroup G, int P)>();
         foreach (var g in groups)
-            for (int p = 0; p < g.Group.Paragraphs.Count; p++)
+            for (int p = 0; p < g.Paragraphs.Count; p++)
             {
-                flat.Add(g.Group.Paragraphs[p]);
+                flat.Add(g.Paragraphs[p]);
                 owner.Add((g, p));
             }
-        var parts = groups.ToDictionary(g => g, g => g.Group.Paragraphs.Select(_ => (string?)null).ToArray());
+        bool failed = false;
+        var started = DateTime.UtcNow;
+        int updates = 0;
+        LiveTrace?.Invoke($"{(mode == TranslateMode.QualityOnly ? "iyileştirme" : "çeviri")} isteği: {groups.Count} grup, {flat.Count} paragraf");
         try
         {
-            await Translation.TranslateAsync(flat, u =>
+            await Task.Run(() => Translation.TranslateAsync(flat, u =>
             {
                 var (g, p) = owner[u.Index];
+                if (Interlocked.Increment(ref updates) == 1)
+                    LiveTrace?.Invoke($"ilk sonuç {(DateTime.UtcNow - started).TotalMilliseconds:0} ms sonra ({u.Origin})");
                 _ui.InvokeAsync(() =>
                 {
-                    if (ct.IsCancellationRequested || !shown.Contains(g)) return;
-                    parts[g][p] = u.Translation;
-                    g.Translation = string.Join("\n", g.Group.Paragraphs.Select((src, i) => parts[g][i] ?? src));
-                    ForEachOverlay(o => o.AddItem(new OverlayItem(g.Id, g.Translation, g.Group.Box, g.Group.LineHeight)));
-                    Hub.Publish("ekran", shown.Where(x => x.Translation is not null)
-                        .Select(x => new SharedItem(x.Group.Source, x.Translation!, SharedBox.From(x.Group.Box), x.Group.LineHeight)).ToList());
+                    if (ct.IsCancellationRequested || !g.Alive) return;
+                    g.Parts[p] = u.Translation;
+                    g.Translation = string.Join("\n", g.Paragraphs.Select((src, i) => g.Parts[i] ?? src));
+                    ForEachOverlay(o => o.AddItem(new OverlayItem(g.Id, g.Translation, g.Box, g.LineHeight)));
+                    if (!_liveDrawLogged)
+                    {
+                        _liveDrawLogged = true;
+                        Log.Info($"Sürekli tam ekran: ekrana ilk çeviri yazıldı ({(DateTime.UtcNow - started).TotalMilliseconds:0} ms): {g.Translation}");
+                    }
+                    List<LiveGroup> snapshot;
+                    lock (shown) snapshot = shown.ToList();
+                    Hub.Publish("ekran", snapshot.Where(x => x.Translation is not null)
+                        .Select(x => new SharedItem(x.Source, x.Translation!, SharedBox.From(x.Box), x.LineHeight)).ToList());
                     LastSource = flat[u.Index];
                     LastTranslation = u.Translation;
                     TranslationChanged?.Invoke();
                 });
-            }, ct);
+            }, mode, ct), ct);
         }
-        catch (OperationCanceledException) { }
+        catch (OperationCanceledException) { return; }
         catch (Exception e)
         {
             Log.Error("Canlı tam ekran çevirisi", e);
-            foreach (var g in groups) g.Requested = false;
+            failed = true;
         }
+        LiveTrace?.Invoke($"{(mode == TranslateMode.QualityOnly ? "iyileştirme" : "çeviri")} bitti: {(DateTime.UtcNow - started).TotalMilliseconds:0} ms, {updates} sonuç, hata: {Translation.LastError}");
+        // İyileştirme başarısızsa hızlı çeviri ekranda kalır; kaliteli motor boğulmasın diye tekrar sorulmaz.
+        if (mode == TranslateMode.QualityOnly) return;
+        // Motor hata verdiyse çevrilemeyen yazılar ekranda kaldıkça birkaç saniye sonra yeniden denenir.
+        // Hata yoksa çevrilmeyenler zaten çevrilecek bir şey değildir (sayı, simge, Türkçe yazı): tekrar sorulmaz.
+        if (!failed && string.IsNullOrEmpty(Translation.LastError)) return;
+        await _ui.InvokeAsync(() =>
+        {
+            foreach (var g in groups.Where(g => g.Translation is null))
+            {
+                g.Requested = false;
+                g.RetryAt = DateTime.UtcNow.AddSeconds(4);
+            }
+        });
     }
 
     // ===================== Diğer =====================
@@ -865,7 +1278,8 @@ public sealed class AppController : IDisposable
         try { background = await CaptureAsync(target); }
         catch (Exception e) { Log.Error("Bölge seçimi görüntüsü", e); }
 
-        var win = new RegionSelectWindow(target.Bounds, background, Settings.EffectiveRegion);
+        // Katman Parsec/OBS'de görünürken seçici de görünsün; yoksa uzaktan bakan kişi seçiciyi hiç göremez.
+        var win = new RegionSelectWindow(target.Bounds, background, Settings.EffectiveRegion, hideFromCapture: Overlay.ExcludedFromCapture);
         if (win.ShowDialog() == true && win.Result is { } region)
         {
             if (Settings.ActiveProfile.Region is not null || Settings.ActiveProfile.Id != "genel")
@@ -873,8 +1287,19 @@ public sealed class AppController : IDisposable
             else
                 Settings.Region = region;
             SaveSettings();
-            Status("Okuma bölgesi kaydedildi.", 2);
             StateChanged?.Invoke();
+            Log.Info($"Okuma alanı kaydedildi: {region.Left:0.00},{region.Top:0.00} – {region.Right:0.00},{region.Bottom:0.00}");
+            // Bölge altyazı için çizilir: canlı altyazı kapalıysa hemen başlasın, kullanıcı ayrıca F10'a basmak zorunda kalmasın.
+            if (!LiveRunning)
+            {
+                StartLive();
+                Overlay.ShowStatus($"Alan kaydedildi, canlı altyazı çevirisi başladı ({Settings.HotkeyLive} ile kapatın).", 4);
+            }
+            else
+            {
+                Overlay.ShowStatus("Alan kaydedildi; canlı altyazı yeni alanı okuyor.", 3);
+            }
+            Overlay.FlashRegion(region, "✔ Okuma alanı kaydedildi — altyazılar buradan okunacak", 4);
         }
     }
 
@@ -892,6 +1317,39 @@ public sealed class AppController : IDisposable
         OverlayHidden = !OverlayHidden;
         Overlay.Visibility = OverlayHidden ? Visibility.Hidden : Visibility.Visible;
         StateChanged?.Invoke();
+    }
+
+    /// <summary>Altyazı boyutu/konumu kısayolla değişti (ayarlar ekranı kaydırıcıları yenilesin).</summary>
+    public event Action? SubtitleAdjusted;
+
+    /// <summary>
+    /// Oyundan çıkmadan altyazıyı büyüt/küçült (scaleStep) ya da yukarı/aşağı taşı (offsetStep, ekran yüzdesi).
+    /// Ekranda altyazı varsa hemen yeni haliyle çizilir, yoksa birkaç saniye örnek gösterilir.
+    /// </summary>
+    public void AdjustSubtitle(double scaleStep, double offsetStep)
+    {
+        var st = Settings.Subtitle;
+        st.Scale = Math.Round(Math.Clamp(st.Scale + scaleStep, SubtitleStyle.MinScale, SubtitleStyle.MaxScale), 2);
+        st.OffsetPercent = Math.Round(Math.Clamp(st.OffsetPercent + offsetStep, -40, 80), 1);
+        try { SettingsStore.Save(Settings); }
+        catch (Exception e) { Log.Error("Ayarlar kaydedilemedi", e); }
+        PreviewSubtitleLook();
+        Overlay.ShowStatus($"Altyazı boyutu ×{st.Scale:0.0}   •   konum {(st.OffsetPercent > 0 ? "+" : "")}{st.OffsetPercent:0}%", 1.6);
+        SubtitleAdjusted?.Invoke();
+    }
+
+    /// <summary>Altyazı görünüm ayarı değişti: ekrandaki altyazıyı yeniden çiz, yoksa kısa bir örnek göster.</summary>
+    public void PreviewSubtitleLook(bool sampleIfEmpty = true)
+    {
+        var region = Settings.EffectiveRegion;
+        var box = Settings.Placement == SubtitlePlacement.BottomBar ? (TextBox?)null : region;
+        ForEachOverlay(o =>
+        {
+            if (sampleIfEmpty)
+                o.PreviewSubtitle("ARTHUR: Altyazı bu boyutta ve bu yerde görünecek.", "ARTHUR: The subtitle will look like this.", box, 0.035);
+            else
+                o.RefreshSubtitle();
+        });
     }
 
     /// <summary>Görünümü denemek için örnek yazılar.</summary>
@@ -962,6 +1420,8 @@ public sealed class AppController : IDisposable
         _liveCts?.Cancel();
         _liveScreenCts?.Cancel();
         _screenCts?.Cancel();
+        _streamTimer?.Stop();
+        Games?.Dispose();
         Hotkeys?.Dispose();
         Server.Dispose();
         Cache.Dispose();

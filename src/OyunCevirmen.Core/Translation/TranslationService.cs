@@ -1,9 +1,15 @@
-using OyunCevirmen.Core.Settings;
+﻿using OyunCevirmen.Core.Settings;
 using OyunCevirmen.Core.Text;
 
 namespace OyunCevirmen.Core.Translation;
 
 public enum TranslationOrigin { None, Unchanged, Pack, Cache, Fast, Quality }
+
+/// <summary>
+/// Normal: melez modda hızlı ve kaliteli motor birlikte. FastOnly: yalnızca en hızlı yol (yama, önbellek, hızlı motor),
+/// sürekli tam ekran çevirisinde ekran beklemesin diye. QualityOnly: yalnızca kaliteli motorla iyileştirme (ekran durunca).
+/// </summary>
+public enum TranslateMode { Normal, FastOnly, QualityOnly }
 
 /// <summary>Bir metnin (o ana kadarki) çevirisi. Melez modda önce hızlı, sonra kaliteli çeviri gelir.</summary>
 public readonly record struct TranslationUpdate(int Index, string Source, string Translation, TranslationOrigin Origin);
@@ -16,6 +22,8 @@ public readonly record struct TranslationUpdate(int Index, string Source, string
 public sealed class TranslationService
 {
     private const int MaxBatch = 30;
+    /// <summary>Hızlı yolda küçük parçalar: ilk satırlar bütün ekranın bitmesini beklemeden görünür.</summary>
+    private const int FastBatch = 6;
 
     private readonly Func<AppSettings> _settings;
     private readonly IReadOnlyDictionary<EngineKind, ITranslator> _engines;
@@ -48,8 +56,12 @@ public sealed class TranslationService
     /// Metinleri çevirir. <paramref name="onUpdate"/> her yeni (ara ya da son) çeviride çağrılır. Dönen liste son
     /// çevirilerdir; çevrilmeyen (değişmeyen) metinlerde kaynak döner.
     /// </summary>
+    public Task<IReadOnlyList<TranslationUpdate>> TranslateAsync(
+        IReadOnlyList<string> sources, Action<TranslationUpdate>? onUpdate, CancellationToken ct) =>
+        TranslateAsync(sources, onUpdate, TranslateMode.Normal, ct);
+
     public async Task<IReadOnlyList<TranslationUpdate>> TranslateAsync(
-        IReadOnlyList<string> sources, Action<TranslationUpdate>? onUpdate, CancellationToken ct)
+        IReadOnlyList<string> sources, Action<TranslationUpdate>? onUpdate, TranslateMode mode, CancellationToken ct)
     {
         var s = _settings();
         var ctx = ContextFor(s);
@@ -63,12 +75,16 @@ public sealed class TranslationService
 
         LastError = "";
         var (main, fast, hybrid) = PickEngines(s);
+        // Melez değilse ayrı bir iyileştirme aşaması yoktur.
+        if (mode == TranslateMode.QualityOnly && !hybrid) return results;
 
         for (int i = 0; i < sources.Count; i++)
         {
             var src = sources[i].Trim();
             results[i] = new TranslationUpdate(i, src, src, TranslationOrigin.Unchanged);
             if (!OcrCleaner.IsWords(src)) continue;
+            // Zaten Türkçe olan yazı (ör. kendi arayüzümüz, Türkçe sohbet) çevrilmez; çevirmeye kalkmak bozar.
+            if (s.TargetLanguage.StartsWith("tr", StringComparison.OrdinalIgnoreCase) && LooksTurkish(src)) continue;
 
             if (s.UsePacks && Packs.Lookup(src) is { } packed)
             {
@@ -79,17 +95,32 @@ public sealed class TranslationService
             var (speaker, body) = Speaker.Split(src);
             speakers[i] = speaker;
             bool haveCache = _cache.TryGet(profile, body, ctx.TargetLanguage, out var cached, out var quality);
-            if (haveCache)
+            if (haveCache && (mode != TranslateMode.QualityOnly || quality >= 1))
             {
-                Publish(results, new TranslationUpdate(i, src, Speaker.Join(speaker, cached), TranslationOrigin.Cache), onUpdate);
-                // Hızlı çeviri önbellekteyse ve kaliteli motor varsa iyileştirme yine istenir.
-                if (!hybrid || quality >= 1) continue;
+                // Önbellekteki "çeviri" kaynağın aynısıysa (isim, yer adı) değişmemiş sayılır: üstüne kutu çizilmez.
+                bool sameAsSource = TextMatch.Similarity(TextMatch.Normalize(body), TextMatch.Normalize(cached)) >= 0.9;
+                Publish(results, new TranslationUpdate(i, src, Speaker.Join(speaker, cached),
+                    sameAsSource ? TranslationOrigin.Unchanged : TranslationOrigin.Cache), onUpdate);
+                // Hızlı çeviri önbellekteyse ve kaliteli motor varsa iyileştirme yine istenir (hızlı yolda istenmez).
+                if (!hybrid || quality >= 1 || mode == TranslateMode.FastOnly) continue;
                 Add(needQuality, body, i);
                 continue;
             }
 
-            if (hybrid) Add(needFast, body, i);
-            Add(needQuality, body, i);
+            switch (mode)
+            {
+                case TranslateMode.FastOnly:
+                    // Melezde hızlı motor; değilse tek motor (yedekli) zaten ana motordur.
+                    if (hybrid) Add(needFast, body, i); else Add(needQuality, body, i);
+                    break;
+                case TranslateMode.QualityOnly:
+                    Add(needQuality, body, i);
+                    break;
+                default:
+                    if (hybrid) Add(needFast, body, i);
+                    Add(needQuality, body, i);
+                    break;
+            }
         }
 
         if (needQuality.Count == 0 && needFast.Count == 0) return results;
@@ -99,10 +130,27 @@ public sealed class TranslationService
             return results;
         }
 
+        if (mode != TranslateMode.Normal)
+        {
+            try
+            {
+                if (mode == TranslateMode.FastOnly && hybrid && fast is not null)
+                    await RunAsync(fast, needFast, 0, ctx, profile, speakers, results, onUpdate, ct, PickFallback(s, fast, main.Kind), FastBatch);
+                else if (mode == TranslateMode.FastOnly)
+                    await RunAsync(main, needQuality, QualityOf(main), ctx, profile, speakers, results, onUpdate, ct, PickFallback(s, main), FastBatch);
+                else
+                    await RunAsync(main, needQuality, 1, ctx, profile, speakers, results, onUpdate, ct, fallback: null);
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception) { /* RunAsync bildirdi; elde ne varsa döner. */ }
+            return results;
+        }
+
         Task fastTask = Task.CompletedTask;
         if (hybrid && fast is not null && needFast.Count > 0)
         {
-            fastTask = RunAsync(fast, needFast, 0, ctx, profile, speakers, results, onUpdate, ct, fallback: null);
+            // Hızlı motor da düşerse (ör. MyMemory kotası) ekran boş kalmasın: yerel model ya da başka bir ücretsiz motor.
+            fastTask = RunAsync(fast, needFast, 0, ctx, profile, speakers, results, onUpdate, ct, fallback: PickFallback(s, fast, main.Kind));
         }
 
         // Melez modda kaliteli motor başarısız olursa hızlı çeviri zaten ekrandadır; yedeğe gerek yok.
@@ -118,22 +166,28 @@ public sealed class TranslationService
         return results;
     }
 
+    /// <summary>Yalnızca Türkçede bulunan harflerden (ğ, ş, ı, İ) biri varsa yazı Türkçedir.</summary>
+    public static bool LooksTurkish(string text) => Text.LanguageGuess.LooksTurkish(text);
+
     private static void Add(Dictionary<string, List<int>> map, string key, int index)
     {
         if (!map.TryGetValue(key, out var list)) map[key] = list = new List<int>();
         list.Add(index);
     }
 
-    private static int QualityOf(ITranslator t) => t.Kind is EngineKind.GoogleFree or EngineKind.MyMemory ? 0 : 1;
+    private static int QualityOf(ITranslator t) => t.Kind is EngineKind.GoogleFree or EngineKind.MyMemory or EngineKind.LocalGpu ? 0 : 1;
 
     private async Task RunAsync(ITranslator engine, Dictionary<string, List<int>> work, int quality, TranslationContext ctx,
         string profile, string?[] speakers, TranslationUpdate[] results, Action<TranslationUpdate>? onUpdate,
-        CancellationToken ct, ITranslator? fallback)
+        CancellationToken ct, ITranslator? fallback, int batchSize = MaxBatch)
     {
         var bodies = work.Keys.ToList();
-        for (int start = 0; start < bodies.Count; start += MaxBatch)
+        // Küçük parçalı (hızlı) yolda kısa yazılar önce ve bir arada: yerel modelde bir parçanın süresi içindeki en uzun
+        // cümleyle belirlenir. Menü, isim, düğme gibi kısa yazılar böylece uzun diyaloğu beklemeden hemen görünür.
+        if (batchSize < MaxBatch) bodies = bodies.OrderBy(b => b.Length).ToList();
+        for (int start = 0; start < bodies.Count; start += batchSize)
         {
-            var batch = bodies.Skip(start).Take(MaxBatch).ToList();
+            var batch = bodies.Skip(start).Take(batchSize).ToList();
             IReadOnlyList<string> translated;
             var used = engine;
             try
@@ -197,7 +251,10 @@ public sealed class TranslationService
         if (main is null || !main.IsConfigured)
         {
             var reason = main is null ? "" : $"{main.DisplayName} ayarlanmamış; ";
-            main = fast is { IsConfigured: true } ? fast : Engine(EngineKind.MyMemory) ?? Engine(EngineKind.GoogleFree);
+            var local = Engine(EngineKind.LocalGpu);
+            main = fast is { IsConfigured: true } ? fast
+                 : local is { IsConfigured: true } ? local
+                 : Engine(EngineKind.MyMemory) ?? Engine(EngineKind.GoogleFree);
             if (reason.Length > 0) Notice(reason + $"{main?.DisplayName} kullanılıyor.");
             return (main, null, false);
         }
@@ -205,12 +262,17 @@ public sealed class TranslationService
         return (main, hybrid ? fast : null, hybrid);
     }
 
-    private ITranslator? PickFallback(AppSettings s, ITranslator main)
+    /// <summary>Asıl motor düşünce denenecek motor: hızlı motor, yerel model (kotasız, internetsiz), sonra ücretsiz motorlar.</summary>
+    private ITranslator? PickFallback(AppSettings s, ITranslator main, EngineKind? alsoSkip = null)
     {
-        var fast = Engine(s.FastEngine);
-        if (fast is { IsConfigured: true } && fast.Kind != main.Kind) return fast;
-        var free = Engine(EngineKind.MyMemory);
-        return free is not null && free.Kind != main.Kind ? free : null;
+        var order = new[] { s.FastEngine, EngineKind.LocalGpu, EngineKind.MyMemory, EngineKind.GoogleFree };
+        foreach (var kind in order)
+        {
+            if (kind == main.Kind || kind == alsoSkip) continue;
+            var e = Engine(kind);
+            if (e is { IsConfigured: true }) return e;
+        }
+        return null;
     }
 
     private string _lastNotice = "";
@@ -223,9 +285,19 @@ public sealed class TranslationService
         Status?.Invoke(message);
     }
 
+    private readonly Dictionary<string, DateTime> _reported = new();
+
+    /// <summary>Hata bildirimi. Canlı çeviride aynı hata saniyede birkaç kez oluşur: aynı mesaj 30 saniyede bir gösterilir.</summary>
     private void Report(string message)
     {
         LastError = message;
+        lock (_reported)
+        {
+            var now = DateTime.UtcNow;
+            if (_reported.TryGetValue(message, out var last) && now - last < TimeSpan.FromSeconds(30)) return;
+            _reported[message] = now;
+            if (_reported.Count > 50) _reported.Clear();
+        }
         Status?.Invoke(message);
     }
 

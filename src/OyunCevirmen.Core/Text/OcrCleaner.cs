@@ -14,6 +14,7 @@ public static partial class OcrCleaner
 
     public static string CleanLine(string line)
     {
+        line = FixDotlessI(line);
         var kept = new List<string>();
         foreach (var token in line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
         {
@@ -43,6 +44,16 @@ public static partial class OcrCleaner
 
         // Kesme işareti "l" / "1" okunmuşsa düzelt ("Welve" → "We've", "donlt" → "don't"); yalnız bilinen kökler.
         return Contraction().Replace(string.Join(' ', kept).Trim(), m => m.Groups["a"].Value + "'" + m.Groups["b"].Value);
+    }
+
+    /// <summary>
+    /// Türkçe OCR dil paketi İngilizce "i"yi "ı", "I"yı "İ" okuyabilir ("fınd", "MİRA"). Satırda başka Türkçe harf
+    /// (ğ, ş, ç, ö, ü) yoksa metin İngilizcedir; noktalı/noktasız harfleri düzelt.
+    /// </summary>
+    public static string FixDotlessI(string line)
+    {
+        if (line.IndexOfAny(['ı', 'İ']) < 0 || line.IndexOfAny(['ğ', 'ş', 'ç', 'ö', 'ü', 'Ğ', 'Ş', 'Ç', 'Ö', 'Ü']) >= 0) return line;
+        return line.Replace('ı', 'i').Replace('İ', 'I');
     }
 
     /// <summary>En az iki harfli bir sözcüğü olan satır yazıdır; geri kalanı sayı, simge, gösterge.</summary>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- Tanıtım görselleri için özgün, uydurma bir oyun sahnesi (1920x1080). Uygulama bu sahneyi okuyup çevirir.
+     Yeniden üretmek: msedge --headless=new --screenshot=sahne.png --window-size=1920,1080 --hide-scrollbars oyun-sahnesi.html -->
+<style>
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: #0b1020; }
+  body { position: relative; font-family: "Segoe UI", sans-serif; }
+  svg.bg { position: absolute; inset: 0; }
+  .menu { position: absolute; left: 64px; top: 70px; }
+  .menu div { color: #efe6d2; font-size: 38px; font-weight: 600; margin-bottom: 14px; text-shadow: 0 2px 6px #000a; }
+  .menu div.sel { color: #ffd27a; }
+  .menu div.sel::before { content: ""; position: absolute; left: -26px; margin-top: 21px; width: 12px; height: 12px; background: #ffd27a; transform: rotate(45deg); }
+  .quest { position: absolute; right: 70px; top: 76px; width: 520px; padding: 22px 28px; background: rgba(8, 12, 24, .62);
+           border-left: 4px solid #ffc65c; }
+  .quest .t { color: #ffc65c; font-size: 30px; font-weight: 700; margin-bottom: 6px; }
+  .quest .d { color: #e8ecf4; font-size: 27px; line-height: 1.35; }
+  .toast { position: absolute; left: 50%; top: 120px; transform: translateX(-50%); color: #f4ead2; font-size: 30px;
+           letter-spacing: 1px; padding: 10px 40px; background: linear-gradient(90deg, transparent, rgba(0,0,0,.55), transparent); }
+  .dialog { position: absolute; left: 260px; right: 260px; bottom: 120px; padding: 30px 44px; background: rgba(6, 8, 14, .9);
+            border: 2px solid rgba(255, 210, 122, .35); border-radius: 6px; }
+  .dialog .who { color: #ffd27a; font-size: 34px; font-weight: 700; margin-bottom: 8px; }
+  .dialog .say { color: #ffffff; font-size: 38px; line-height: 1.45; }
+  .prompt { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); color: #e6e6e6; font-size: 30px;
+            display: flex; align-items: center; gap: 14px; }
+  .prompt b { display: inline-grid; place-items: center; width: 44px; height: 44px; border: 2px solid #e6e6e6; border-radius: 8px; font-size: 26px; }
+</style>
+</head>
+<body>
+<svg class="bg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#141a3a"/>
+      <stop offset=".45" stop-color="#3b2f5c"/>
+      <stop offset=".72" stop-color="#b8566a"/>
+      <stop offset="1" stop-color="#f29b5c"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe3a3"/>
+      <stop offset=".35" stop-color="#ffb867" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#ff8a5c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="fire" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffcf6b" stop-opacity=".9"/>
+      <stop offset=".4" stop-color="#ff7b2e" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#ff5a1f" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="fog" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e9a07a" stop-opacity="0"/>
+      <stop offset="1" stop-color="#e9a07a" stop-opacity=".35"/>
+    </linearGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <g fill="#fff" opacity=".7">
+    <circle cx="210" cy="420" r="1.6"/><circle cx="520" cy="80" r="1.4"/><circle cx="760" cy="200" r="1.8"/>
+    <circle cx="1010" cy="60" r="1.2"/><circle cx="1180" cy="250" r="1.5"/><circle cx="1500" cy="330" r="1.3"/>
+    <circle cx="1720" cy="420" r="1.6"/><circle cx="880" cy="340" r="1.1"/><circle cx="380" cy="270" r="1.2"/>
+  </g>
+  <circle cx="1240" cy="640" r="230" fill="url(#sun)"/>
+  <circle cx="1240" cy="640" r="70" fill="#ffe7b0"/>
+  <path d="M0 640 L180 520 L330 600 L520 450 L700 580 L880 470 L1060 600 L1260 500 L1450 610 L1640 480 L1920 600 L1920 1080 L0 1080Z" fill="#5a3a5e"/>
+  <rect y="560" width="1920" height="160" fill="url(#fog)"/>
+  <path d="M0 720 L220 610 L420 700 L640 590 L860 700 L1080 620 L1320 720 L1560 630 L1760 700 L1920 650 L1920 1080 L0 1080Z" fill="#3a2747"/>
+  <path d="M0 820 L260 760 L520 800 L800 740 L1100 800 L1400 750 L1700 810 L1920 770 L1920 1080 L0 1080Z" fill="#221a2e"/>
+  <g fill="#140f1d">
+    <path d="M80 1080 L80 860 L40 860 L100 760 L60 760 L120 650 L180 760 L140 760 L200 860 L160 860 L160 1080Z"/>
+    <path d="M1700 1080 L1700 880 L1650 880 L1730 770 L1680 770 L1760 640 L1840 770 L1790 770 L1870 880 L1820 880 L1820 1080Z"/>
+    <path d="M1560 1080 L1560 930 L1530 930 L1580 850 L1550 850 L1600 770 L1650 850 L1620 850 L1670 930 L1640 930 L1640 1080Z"/>
+    <rect y="900" width="1920" height="180"/>
+  </g>
+  <circle cx="1470" cy="1010" r="170" fill="url(#fire)"/>
+  <path d="M1440 1035 L1470 965 L1500 1035Z M1455 1035 L1478 990 L1492 1035Z" fill="#ffb347"/>
+  <rect x="1425" y="1033" width="90" height="10" rx="4" fill="#3a2418"/>
+</svg>
+
+<div class="menu">
+  <div class="sel">Inventory</div>
+  <div>Map</div>
+  <div>Quests</div>
+  <div>Journal</div>
+</div>
+
+<div class="quest">
+  <div class="t">Current Objective</div>
+  <div class="d">Follow the river north and find the ruined watchtower before dawn.</div>
+</div>
+
+<div class="toast">New area discovered: Ashen Valley</div>
+
+<div class="dialog">
+  <div class="who">MIRA</div>
+  <div class="say">The bridge collapsed last winter. If we want to cross,<br>we'll have to wade through the river at the shallow bend.</div>
+</div>
+
+<div class="prompt"><b>E</b> Rest at the campfire</div>
+</body>
+</html>

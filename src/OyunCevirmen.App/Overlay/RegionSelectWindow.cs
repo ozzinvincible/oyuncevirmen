@@ -22,19 +22,28 @@ namespace OyunCevirmen.App.Overlay;
 public sealed class RegionSelectWindow : Window
 {
     private readonly RECT _target;
+    private readonly bool _hideFromCapture;
     private readonly Canvas _canvas = new();
     private readonly Rectangle _rect;
+    private readonly Rectangle _fill;
     private readonly Path _shade;
     private readonly TextBlock _hint;
+    private readonly Border _label;
+    private readonly TextBlock _labelText;
     private Point _start;
     private bool _dragging;
     private Rect _selection;
 
     public TextBox? Result { get; private set; }
 
-    public RegionSelectWindow(RECT target, Frame? background, TextBox current)
+    /// <param name="hideFromCapture">
+    /// true: ekran yakalamadan gizli (yalnız bu bilgisayarın ekranında). Parsec/OBS ile bakılıyorsa false olmalı, yoksa
+    /// seçici uzaktaki görüntüde hiç görünmez.
+    /// </param>
+    public RegionSelectWindow(RECT target, Frame? background, TextBox current, bool hideFromCapture = true)
     {
         _target = target;
+        _hideFromCapture = hideFromCapture;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         ShowInTaskbar = false;
@@ -52,18 +61,33 @@ public sealed class RegionSelectWindow : Window
             _canvas.Children.Add(img);
         }
 
-        _shade = new Path { Fill = new SolidColorBrush(Color.FromArgb(150, 0, 0, 0)) };
+        _shade = new Path { Fill = new SolidColorBrush(Color.FromArgb(160, 0, 0, 0)) };
         _canvas.Children.Add(_shade);
+        // Seçilen alan: hafif sarı dolgu + kalın kesikli sarı kenar, oyunun renklerinden ayrışsın.
+        _fill = new Rectangle { Fill = new SolidColorBrush(Color.FromArgb(40, 255, 214, 10)), IsHitTestVisible = false };
+        _canvas.Children.Add(_fill);
         _rect = new Rectangle
         {
-            Stroke = new SolidColorBrush(Color.FromRgb(76, 195, 138)),
-            StrokeThickness = 3,
+            Stroke = new SolidColorBrush(Color.FromRgb(255, 214, 10)),
+            StrokeThickness = 4,
+            StrokeDashArray = new DoubleCollection { 3, 1.5 },
             Fill = Brushes.Transparent,
+            IsHitTestVisible = false,
         };
         _canvas.Children.Add(_rect);
+        _labelText = new TextBlock { Foreground = Brushes.Black, FontSize = 15, FontWeight = FontWeights.SemiBold };
+        _label = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(255, 214, 10)),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(8, 3, 8, 4),
+            Child = _labelText,
+            IsHitTestVisible = false,
+        };
+        _canvas.Children.Add(_label);
         _hint = new TextBlock
         {
-            Text = "Çevrilecek alanı (altyazı, diyalog kutusu) fareyle çizin.  Enter / çift tık: kaydet   •   Esc: vazgeç",
+            Text = "Altyazının çıktığı alanı fareyle sürükleyip çizin; bırakınca kaydedilir.   •   Esc / sağ tık: vazgeç",
             Foreground = Brushes.White,
             FontSize = 20,
             FontWeight = FontWeights.SemiBold,
@@ -84,7 +108,15 @@ public sealed class RegionSelectWindow : Window
         };
         MouseLeftButtonDown += OnDown;
         MouseMove += OnMove;
-        MouseLeftButtonUp += (_, _) => { _dragging = false; ReleaseMouseCapture(); };
+        // Fare bırakılınca seçim hemen kaydedilir (Enter'a basmak gerekmez). Çok küçük çizimde (yanlışlıkla tık) bekler.
+        MouseLeftButtonUp += (_, _) =>
+        {
+            if (!_dragging) return;
+            _dragging = false;
+            ReleaseMouseCapture();
+            Confirm();
+        };
+        MouseRightButtonUp += (_, _) => { DialogResult = false; Close(); };
         KeyDown += OnKey;
     }
 
@@ -92,7 +124,7 @@ public sealed class RegionSelectWindow : Window
     {
         base.OnSourceInitialized(e);
         var hwnd = new WindowInteropHelper(this).Handle;
-        Win32.SetWindowDisplayAffinity(hwnd, Win32.WDA_EXCLUDEFROMCAPTURE);
+        if (_hideFromCapture) Win32.SetWindowDisplayAffinity(hwnd, Win32.WDA_EXCLUDEFROMCAPTURE);
         Win32.SetWindowPos(hwnd, Win32.HWND_TOPMOST, _target.Left, _target.Top, _target.Width, _target.Height, Win32.SWP_SHOWWINDOW);
     }
 
@@ -125,7 +157,7 @@ public sealed class RegionSelectWindow : Window
 
     private void Confirm()
     {
-        if (_selection.Width < 12 || _selection.Height < 8) return;
+        if (_selection.Width < 24 || _selection.Height < 12) return;
         double w = Math.Max(1, ActualWidth), h = Math.Max(1, ActualHeight);
         Result = new TextBox(_selection.Left / w, _selection.Top / h, _selection.Right / w, _selection.Bottom / h).Clamp();
         DialogResult = true;
@@ -138,6 +170,22 @@ public sealed class RegionSelectWindow : Window
         Canvas.SetTop(_rect, _selection.Top);
         _rect.Width = _selection.Width;
         _rect.Height = _selection.Height;
+        Canvas.SetLeft(_fill, _selection.Left);
+        Canvas.SetTop(_fill, _selection.Top);
+        _fill.Width = _selection.Width;
+        _fill.Height = _selection.Height;
+
+        // Etiket: seçimin hemen üstünde (yer yoksa içinde), boyut ve ne olacağı.
+        bool big = _selection.Width >= 24 && _selection.Height >= 12;
+        _label.Visibility = _selection.Width > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _labelText.Text = _dragging
+            ? $"Okunacak alan  {_selection.Width:0} × {_selection.Height:0}" + (big ? "  —  bırakınca kaydedilir" : "")
+            : "Şu anki okuma alanı  —  yeni alan çizin ya da Enter ile aynen kaydedin";
+        _label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        double ly = _selection.Top - _label.DesiredSize.Height - 6;
+        if (ly < 4) ly = _selection.Top + 6;
+        Canvas.SetLeft(_label, Math.Clamp(_selection.Left, 4, Math.Max(4, ActualWidth - _label.DesiredSize.Width - 4)));
+        Canvas.SetTop(_label, ly);
         var outer = new RectangleGeometry(new Rect(0, 0, ActualWidth, ActualHeight));
         var inner = new RectangleGeometry(_selection);
         _shade.Data = new CombinedGeometry(GeometryCombineMode.Exclude, outer, inner);

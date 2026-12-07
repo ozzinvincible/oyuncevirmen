@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -40,11 +40,39 @@ public sealed class PackLibrary
             _segments = new();
             Title = "";
             LoadedPath = null;
+            ExtraCount = 0;
         }
     }
 
-    /// <summary>Dosyayı yükler; başarısızsa açıklayıcı hata fırlatır.</summary>
-    public void Load(string path)
+    /// <summary>Dosyayı (ve varsa ek satır havuzlarını) yükler; ana dosya okunamazsa açıklayıcı hata fırlatır.</summary>
+    public void Load(string path, IEnumerable<string>? extras = null)
+    {
+        var (entries, segments, title) = Parse(path);
+        int extra = 0;
+        foreach (var x in extras ?? Array.Empty<string>())
+        {
+            try
+            {
+                var (e2, s2, _) = Parse(x);
+                foreach (var (k, v) in e2) if (entries.TryAdd(k, v)) extra++;
+                foreach (var (k, v) in s2) segments.TryAdd(k, v);
+            }
+            catch { /* ek havuz bozuksa ana yama yine kullanılır */ }
+        }
+        lock (_lock)
+        {
+            _entries = entries;
+            _segments = segments;
+            Title = title;
+            LoadedPath = path;
+            ExtraCount = extra;
+        }
+    }
+
+    /// <summary>Ek havuzlardan gelen satır sayısı.</summary>
+    public int ExtraCount { get; private set; }
+
+    private static (Dictionary<string, string> Entries, Dictionary<string, string> Segments, string Title) Parse(string path)
     {
         JsonNode? root;
         using (var stream = OpenMaybeGzip(path))
@@ -81,13 +109,7 @@ public sealed class PackLibrary
         }
 
         if (entries.Count == 0) throw new InvalidDataException("Pakette çeviri bulunamadı.");
-        lock (_lock)
-        {
-            _entries = entries;
-            _segments = segments;
-            Title = title;
-            LoadedPath = path;
-        }
+        return (entries, segments, title);
     }
 
     private static void Fill(Dictionary<string, string> target, JsonObject source, bool hashed)

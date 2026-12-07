@@ -1,7 +1,8 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using OyunCevirmen.App.Native;
 using OyunCevirmen.Core.Settings;
@@ -82,6 +83,12 @@ public sealed class OverlayWindow : Window
         _topmostTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
         _topmostTimer.Tick += (_, _) => KeepOnTop();
         SizeChanged += (_, _) => Relayout();
+        // Küçültülürse hemen geri gel (zamanlayıcıyı beklemeden).
+        StateChanged += (_, _) =>
+        {
+            if (!_keyer && WindowState != WindowState.Normal)
+                Dispatcher.BeginInvoke(DispatcherPriority.Background, () => { WindowState = WindowState.Normal; ApplyTarget(); });
+        };
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -105,6 +112,32 @@ public sealed class OverlayWindow : Window
         ApplyTarget();
     }
 
+    /// <summary>
+    /// Katmanı ekran yakalayan programlarda (Parsec, OBS, Discord yayını) görünür yapar (true) ya da onlardan gizler (false).
+    /// Görünürken <see cref="ExcludedFromCapture"/> false olur: okuma oyun penceresinden ya da katman kısa süre gizlenerek yapılır.
+    /// </summary>
+    public void SetVisibleToCapture(bool visible)
+    {
+        if (_hwnd == IntPtr.Zero || _keyer) return;
+        if (visible)
+        {
+            Win32.SetWindowDisplayAffinity(_hwnd, 0);
+            ExcludedFromCapture = false;
+        }
+        else
+        {
+            ExcludedFromCapture = Win32.SetWindowDisplayAffinity(_hwnd, Win32.WDA_EXCLUDEFROMCAPTURE);
+        }
+    }
+
+    /// <summary>Tanılama: pencere tutamacı ve WPF'nin gördüğü boyut.</summary>
+    public string Describe()
+    {
+        Win32.GetWindowRect(_hwnd, out var r);
+        var dpi = VisualTreeHelper.GetDpi(this);
+        return $"hwnd={r.Left},{r.Top},{r.Width}x{r.Height} wpf={ActualWidth:0}x{ActualHeight:0} dpi={dpi.DpiScaleX:0.##} görünür={IsVisible} durum={WindowState} öğe={_items.Count} bant={(_bar is not null)}";
+    }
+
     /// <summary>Katmanın kaplayacağı alan (fiziksel piksel, ekran koordinatı).</summary>
     public void SetTarget(RECT rect)
     {
@@ -124,6 +157,21 @@ public sealed class OverlayWindow : Window
     private void KeepOnTop()
     {
         if (_hwnd == IntPtr.Zero || !IsVisible) return;
+        // Win+D, "masaüstünü göster", ekran modu değişimi ya da başka programlar katmanı küçültebilir ya da yerinden oynatabilir:
+        // küçültülmüş katman görünmez, çeviriler boşa çizilir. Kendini geri aç ve hedef alanı yeniden kapla.
+        if (Win32.IsIconic(_hwnd) || WindowState != WindowState.Normal)
+        {
+            Win32.ShowWindow(_hwnd, Win32.SW_SHOWNOACTIVATE);
+            WindowState = WindowState.Normal;
+            ApplyTarget();
+            return;
+        }
+        if (!_target.IsEmpty && Win32.GetWindowRect(_hwnd, out var r)
+            && (r.Left != _target.Left || r.Top != _target.Top || r.Width != _target.Width || r.Height != _target.Height))
+        {
+            ApplyTarget();
+            return;
+        }
         Win32.SetWindowPos(_hwnd, Win32.HWND_TOPMOST, 0, 0, 0, 0, Win32.SWP_NOMOVE | Win32.SWP_NOSIZE | Win32.SWP_NOACTIVATE);
     }
 
@@ -168,6 +216,36 @@ public sealed class OverlayWindow : Window
 
     public IReadOnlyCollection<string> ItemIds => _items.Keys.ToList();
 
+    /// <summary>
+    /// Katmanda şu an çizili olan her şeyin (çeviri kutuları, altyazı bandı, alan çerçevesi, durum yazısı) ekrandaki
+    /// dikdörtgenleri, fiziksel piksel. Okunacak alanda bunlardan biri yoksa katmanı gizlemeden okunabilir.
+    /// </summary>
+    public IReadOnlyList<RECT> ContentScreenRects()
+    {
+        var list = new List<RECT>();
+        if (_hwnd == IntPtr.Zero || !IsVisible || Visibility != Visibility.Visible) return list;
+        if (!Win32.GetWindowRect(_hwnd, out var win)) return list;
+        UpdateLayout();
+        var dpi = VisualTreeHelper.GetDpi(this);
+        void Add(FrameworkElement? e)
+        {
+            if (e is null || !e.IsVisible || e.ActualWidth <= 0 || e.ActualHeight <= 0) return;
+            Point p;
+            try { p = e.TransformToAncestor(this).Transform(new Point(0, 0)); }
+            catch (InvalidOperationException) { return; }
+            list.Add(new RECT(
+                win.Left + (int)Math.Floor(p.X * dpi.DpiScaleX) - 4,
+                win.Top + (int)Math.Floor(p.Y * dpi.DpiScaleY) - 4,
+                win.Left + (int)Math.Ceiling((p.X + e.ActualWidth) * dpi.DpiScaleX) + 4,
+                win.Top + (int)Math.Ceiling((p.Y + e.ActualHeight) * dpi.DpiScaleY) + 4));
+        }
+        foreach (var (border, _) in _items.Values) Add(border);
+        Add(_bar);
+        Add(_regionFrame);
+        Add(_status);
+        return list;
+    }
+
     public void ClearItems()
     {
         foreach (var (border, _) in _items.Values) _canvas.Children.Remove(border);
@@ -177,38 +255,46 @@ public sealed class OverlayWindow : Window
 
     // ---------------- Altyazı (bölge takibi) ----------------
 
-    /// <summary>Altyazı çevirisi: ayara göre bölgenin üstüne örter, üstüne ya da ekranın altına bant olarak koyar.</summary>
-    public void ShowSubtitle(string text, string? source, TextBox? textBox, double lineHeight)
+    private (string Text, string? Source, TextBox? Box, double LineHeight)? _lastSubtitle;
+    private DispatcherTimer? _sampleTimer;
+
+    /// <summary>
+    /// Altyazı çevirisi: ayara göre bölgenin üstüne örter, üstüne ya da ekranın altına bant olarak koyar. Görünüm
+    /// (renk, kenarlık, gölge, boyut, kaydırma, hizalama) ayarlardaki altyazı stilinden gelir.
+    /// </summary>
+    public void ShowSubtitle(string text, string? source, TextBox? textBox, double lineHeight) =>
+        ShowSubtitle(text, source, textBox, lineHeight, animate: true);
+
+    private void ShowSubtitle(string text, string? source, TextBox? textBox, double lineHeight, bool animate)
     {
-        ClearBar();
+        _sampleTimer?.Stop();
+        RemoveBar(fade: animate);
+        _lastSubtitle = (text, source, textBox, lineHeight);
         var s = _settings();
-        var content = s.ShowSourceInBar && !string.IsNullOrWhiteSpace(source) ? text + "\n" + source : text;
+        var st = s.Subtitle ?? new SubtitleStyle();
         double w = Math.Max(1, ActualWidth), h = Math.Max(1, ActualHeight);
         var placement = textBox is null ? SubtitlePlacement.BottomBar : s.Placement;
+        double scale = Math.Clamp(st.Scale, SubtitleStyle.MinScale, SubtitleStyle.MaxScale);
 
         double fontSize = placement == SubtitlePlacement.BottomBar
-            ? s.BarFontSize * s.FontScale * (h / 1080.0) * 1.0
-            : Math.Clamp(lineHeight * h * 0.80 * s.FontScale, 14, 80);
-        fontSize = Math.Clamp(fontSize, 12, 96);
+            ? s.BarFontSize * scale * (h / 1080.0)
+            : Math.Clamp(lineHeight * h * 0.80, 14, 80) * scale;
+        fontSize = Math.Clamp(fontSize, 10, 200);
 
-        var tb = MakeText(content, fontSize);
-        tb.TextAlignment = TextAlignment.Center;
-        _bar = new Border
-        {
-            Background = new SolidColorBrush(BackgroundColor(s)),
-            CornerRadius = new CornerRadius(fontSize * 0.25),
-            Padding = new Thickness(fontSize * 0.5, fontSize * 0.18, fontSize * 0.5, fontSize * 0.22),
-            Child = tb,
-        };
+        double widthLimit = w * Math.Clamp(st.MaxWidthPercent, 20, 100) / 100.0;
+        double maxWidth = placement == SubtitlePlacement.BottomBar
+            ? widthLimit
+            : Math.Max(textBox!.Value.Width * w * 1.15, Math.Min(widthLimit, 520 * scale));
+        maxWidth = Math.Min(maxWidth, w - 16);
+
+        _bar = SubtitleVisual.Build(st, text, s.ShowSourceInBar ? source : null, fontSize, maxWidth);
         _canvas.Children.Add(_bar);
-
-        double maxWidth = placement == SubtitlePlacement.BottomBar ? w * 0.8 : Math.Max(textBox!.Value.Width * w * 1.15, Math.Min(w * 0.8, 520));
-        tb.MaxWidth = Math.Min(maxWidth, w - 16) - fontSize;
+        _bar.Measure(new Size(w, h));
+        // Üstünü örterken İngilizce yazının tamamı kapansın (arka plan varsa).
+        if (placement != SubtitlePlacement.BottomBar && st.BackgroundOpacity > 0)
+            _bar.MinWidth = Math.Min(textBox!.Value.Width * w, w - 16);
         _bar.Measure(new Size(w, h));
         var size = _bar.DesiredSize;
-        if (placement != SubtitlePlacement.BottomBar) _bar.MinWidth = Math.Min(textBox!.Value.Width * w, w - 16);
-        _bar.Measure(new Size(w, h));
-        size = _bar.DesiredSize;
 
         double left, top;
         switch (placement)
@@ -222,18 +308,136 @@ public sealed class OverlayWindow : Window
                 top = textBox.Value.Top * h - size.Height - 6;
                 break;
             default:
-                left = (w - size.Width) / 2;
+                left = st.Align switch
+                {
+                    SubtitleAlign.Left => (w - maxWidth) / 2,
+                    SubtitleAlign.Right => (w + maxWidth) / 2 - size.Width,
+                    _ => (w - size.Width) / 2,
+                };
                 top = h - h * s.BarBottomPercent / 100 - size.Height;
                 break;
         }
+        top -= h * st.OffsetPercent / 100.0;
         Canvas.SetLeft(_bar, Math.Clamp(left, 4, Math.Max(4, w - size.Width - 4)));
         Canvas.SetTop(_bar, Math.Clamp(top, 4, Math.Max(4, h - size.Height - 4)));
+        if (animate && st.FadeMs > 0)
+        {
+            _bar.Opacity = 0;
+            _bar.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(st.FadeMs)));
+        }
+    }
+
+    /// <summary>Ekrandaki altyazıyı yeni ayarlarla yeniden çizer (boyut/konum kısayolu, ayar değişimi).</summary>
+    public void RefreshSubtitle()
+    {
+        if (_bar is null || _lastSubtitle is not { } l) return;
+        ShowSubtitle(l.Text, l.Source, l.Box, l.LineHeight, animate: false);
+    }
+
+    /// <summary>
+    /// Altyazı ekrandaysa yeni ayarla yeniden çizer; yoksa birkaç saniyeliğine örnek bir altyazı gösterir (kısayolla
+    /// boyut/konum değiştirirken sonucu görmek için).
+    /// </summary>
+    public void PreviewSubtitle(string sample, string? source, TextBox? textBox, double lineHeight, double seconds = 2.5)
+    {
+        if (_bar is not null && _lastSubtitle is not null && _sampleTimer?.IsEnabled != true)
+        {
+            RefreshSubtitle();
+            return;
+        }
+        ShowSubtitle(sample, source, textBox, lineHeight, animate: false);
+        _sampleTimer ??= new DispatcherTimer();
+        _sampleTimer.Stop();
+        _sampleTimer.Interval = TimeSpan.FromSeconds(seconds);
+        _sampleTimer.Tick -= SampleExpired;
+        _sampleTimer.Tick += SampleExpired;
+        _sampleTimer.Start();
+    }
+
+    private void SampleExpired(object? sender, EventArgs e)
+    {
+        _sampleTimer?.Stop();
+        ClearBar();
     }
 
     public void ClearBar()
     {
-        if (_bar is not null) _canvas.Children.Remove(_bar);
+        _lastSubtitle = null;
+        RemoveBar(fade: true);
+    }
+
+    private void RemoveBar(bool fade)
+    {
+        var old = _bar;
         _bar = null;
+        if (old is null) return;
+        int ms = _settings().Subtitle?.FadeMs ?? 0;
+        if (!fade || ms <= 0)
+        {
+            _canvas.Children.Remove(old);
+            return;
+        }
+        var anim = new DoubleAnimation(0, TimeSpan.FromMilliseconds(ms));
+        anim.Completed += (_, _) => _canvas.Children.Remove(old);
+        old.BeginAnimation(OpacityProperty, anim);
+    }
+
+    // ---------------- Okuma alanı çerçevesi ----------------
+
+    private Grid? _regionFrame;
+    private DispatcherTimer? _regionTimer;
+
+    /// <summary>
+    /// Okunan alanı (canlı altyazı bölgesi) sarı kesikli çerçeve ve etiketle birkaç saniye gösterir; kullanıcı hangi
+    /// alanın okunduğunu görsün. Tıklamaları engellemez, sonra kendiliğinden kalkar.
+    /// </summary>
+    public void FlashRegion(TextBox region, string label, double seconds = 3.5)
+    {
+        HideRegion();
+        double w = Math.Max(1, ActualWidth), h = Math.Max(1, ActualHeight);
+        var rect = new System.Windows.Shapes.Rectangle
+        {
+            Stroke = new SolidColorBrush(Color.FromRgb(255, 214, 10)),
+            StrokeThickness = 4,
+            StrokeDashArray = new DoubleCollection { 3, 1.5 },
+            Fill = new SolidColorBrush(Color.FromArgb(28, 255, 214, 10)),
+            Width = Math.Max(8, region.Width * w),
+            Height = Math.Max(8, region.Height * h),
+        };
+        var tag = new Border
+        {
+            Background = new SolidColorBrush(Color.FromRgb(255, 214, 10)),
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(8, 3, 8, 4),
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = new TextBlock { Text = label, Foreground = Brushes.Black, FontSize = 15, FontWeight = FontWeights.SemiBold },
+        };
+        _regionFrame = new Grid { IsHitTestVisible = false };
+        var stack = new StackPanel();
+        stack.Children.Add(tag);
+        stack.Children.Add(rect);
+        _regionFrame.Children.Add(stack);
+        _canvas.Children.Add(_regionFrame);
+        tag.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        // Etiket çerçevenin üstüne; yer yoksa çerçeve ekranın en üstünden başlar, etiket onun içine biner.
+        double top = region.Top * h - tag.DesiredSize.Height;
+        if (top < 0) { stack.Children.Remove(tag); _regionFrame.Children.Add(tag); top = region.Top * h; tag.Margin = new Thickness(6); }
+        Canvas.SetLeft(_regionFrame, region.Left * w);
+        Canvas.SetTop(_regionFrame, top);
+        Panel.SetZIndex(_regionFrame, 1000);
+
+        _regionTimer?.Stop();
+        _regionTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
+        _regionTimer.Tick += (_, _) => HideRegion();
+        _regionTimer.Start();
+    }
+
+    public void HideRegion()
+    {
+        _regionTimer?.Stop();
+        if (_regionFrame is not null) _canvas.Children.Remove(_regionFrame);
+        _regionFrame = null;
     }
 
     // ---------------- Durum yazısı ----------------
@@ -298,7 +502,7 @@ public sealed class OverlayWindow : Window
         double w = Math.Max(1, ActualWidth), h = Math.Max(1, ActualHeight);
         var s = _settings();
         var tb = (TextBlock)border.Child;
-        double fontSize = Math.Clamp(item.LineHeight * h * 0.78 * s.FontScale, 11, 72);
+        double fontSize = Math.Clamp(item.LineHeight * h * 0.88 * s.FontScale, 11, 72);
         tb.FontSize = fontSize;
         // Kutu, orijinal yazıyı tamamen örtsün: OCR kutusu harflere sıkı oturur, biraz pay bırak.
         double padX = 6, padY = Math.Max(3, item.LineHeight * h * 0.22);
@@ -307,7 +511,11 @@ public sealed class OverlayWindow : Window
         double left = Math.Max(0, item.Box.Left * w - padX), top = Math.Max(0, item.Box.Top * h - padY);
         border.MinWidth = Math.Min(boxW, w - 8);
         border.MinHeight = Math.Min(boxH, h - 8);
-        border.MaxWidth = Math.Min(Math.Max(boxW * 1.6, 280), w - 8);
+        // Çeviri orijinal yazının genişliğinde kalır, sığmazsa alt satıra geçer (kutu yana değil aşağı büyür;
+        // yana büyüyen kutu komşu yazıların üstüne biniyordu). Çok dar kutularda biraz pay bırakılır.
+        // Tek satırlık kısa yazılar (menü, tuş ipucu) ikiye bölünmesin diye yana daha çok genişleyebilir.
+        bool singleLine = item.Box.Height < item.LineHeight * 1.6;
+        border.MaxWidth = Math.Min(singleLine ? Math.Max(boxW * 1.7, 280) : Math.Max(boxW * 1.12, 220), w - 8);
         border.Measure(new Size(w, h));
         var size = border.DesiredSize;
         if (left + size.Width > w - 4) left = Math.Max(4, w - 4 - size.Width);

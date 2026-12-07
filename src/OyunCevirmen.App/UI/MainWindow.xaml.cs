@@ -1,14 +1,16 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using OyunCevirmen.App.Capture;
 using OyunCevirmen.App.Ocr;
+using OyunCevirmen.App.Overlay;
 using OyunCevirmen.App.Services;
 using OyunCevirmen.Core.Server;
 using OyunCevirmen.Core.Settings;
@@ -46,6 +48,8 @@ public partial class MainWindow : Window
         AddHandler(RangeBase.ValueChangedEvent, new RoutedEventHandler(AnyChanged));
 
         _c.StateChanged += () => Dispatcher.InvokeAsync(RefreshState);
+        // Altyazı oyundan kısayolla büyütüldü/taşındı: kaydırıcılar ve önizleme yeni değeri göstersin.
+        _c.SubtitleAdjusted += () => Dispatcher.InvokeAsync(() => { RebindSubtitle(); RefreshSubtitlePreview(); });
         _c.StatusChanged += msg => Dispatcher.InvokeAsync(() => AddLog(msg));
         _c.TranslationChanged += () => Dispatcher.InvokeAsync(() =>
         {
@@ -54,9 +58,20 @@ public partial class MainWindow : Window
         });
 
         if (_c.Access is { } access) access.Changed += () => Dispatcher.InvokeAsync(RefreshAccount);
+        // Oyun algılanınca profil açılmış ya da yenisi oluşturulmuş olabilir: listeler ve özet yenilensin.
+        _c.PacksChanged += () => Dispatcher.InvokeAsync(() => { ShowPackFor(SelectedProfile); RefreshSummary(); });
+        if (_c.Games is { } games) games.Changed += () => Dispatcher.InvokeAsync(() =>
+        {
+            RefreshProfileLists();
+            ProfileList.SelectedItem = _c.Settings.ActiveProfile;
+            RefreshSummary();
+            RefreshState();
+        });
 
         Loaded += (_, _) =>
         {
+            // Menü vurgusunu ilk sayfaya animasyonsuz yerleştir (düzen tamamlanınca).
+            Dispatcher.InvokeAsync(() => MoveNavIndicator(animate: false), DispatcherPriority.Loaded);
             LoadControls();
             RefreshAccount();
             _loading = false;
@@ -66,9 +81,34 @@ public partial class MainWindow : Window
                 _c.SaveSettings();
                 SelectTab("rehber");
             }
+            if (!_c.Settings.SetupWizardDone)
+                Dispatcher.InvokeAsync(ShowSetupWizard, DispatcherPriority.ApplicationIdle);
             _ = RunChecksAsync();
         };
     }
+
+    /// <summary>Kurulum sihirbazını açar; kapanınca ayarlara bağlı denetimleri yeniler.</summary>
+    public void ShowSetupWizard()
+    {
+        try
+        {
+            new SetupWizard(_c) { Owner = this }.ShowDialog();
+        }
+        catch (Exception ex) { Log.Error("Kurulum sihirbazı", ex); }
+        bool was = _loading;
+        _loading = true;
+        try
+        {
+            DataContext = null;
+            DataContext = _c.Settings;
+        }
+        finally { _loading = was; }
+        RefreshSummary();
+        RefreshLocalInfo();
+        _ = RefreshOllamaStatus();
+    }
+
+    private void OpenWizard_Click(object sender, RoutedEventArgs e) => ShowSetupWizard();
 
     // ===================== Genel =====================
 
@@ -77,6 +117,21 @@ public partial class MainWindow : Window
         foreach (TabItem t in Tabs.Items)
             if ((string)t.Tag == tag) { Tabs.SelectedItem = t; break; }
         if (tag == "rehber") _ = RunChecksAsync();
+    }
+
+    private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Sayfaların içindeki açılır listelerin seçim olayları da buraya kabarır; yalnız menü değişimi.
+        if (!ReferenceEquals(e.OriginalSource, Tabs) || !IsLoaded) return;
+        MoveNavIndicator(animate: true);
+        if (Tabs.Template.FindName("PART_SelectedContentPresenter", Tabs) is FrameworkElement page) Motion.PageIn(page);
+    }
+
+    private void MoveNavIndicator(bool animate)
+    {
+        if (Tabs.Template.FindName("Indicator", Tabs) is FrameworkElement indicator
+            && Tabs.Template.FindName("NavHost", Tabs) is FrameworkElement host)
+            Motion.MoveIndicator(indicator, host, Tabs.SelectedItem as FrameworkElement, animate);
     }
 
     public void AllowClose() => _allowClose = true;
@@ -99,6 +154,119 @@ public partial class MainWindow : Window
         if (_loading) return;
         _saveTimer.Stop();
         _saveTimer.Start();
+        // Görünüm ayarı değiştiyse önizleme ve ekrandaki altyazı hemen yenilensin (bağlama değeri yazdıktan sonra).
+        Dispatcher.InvokeAsync(() =>
+        {
+            RefreshSubtitlePreview();
+            _c.PreviewSubtitleLook(sampleIfEmpty: false);
+        }, DispatcherPriority.Background);
+    }
+
+    // ===================== Altyazı görünümü =====================
+
+    private const string PreviewText = "ARTHUR: Acele et, şerif adamları her an burada olabilir!";
+    private const string PreviewSource = "ARTHUR: Hurry up, the sheriff's men could be here any minute!";
+
+    private void LoadSubtitleControls()
+    {
+        var s = _c.Settings;
+        SizeKeysHint.Text = $"   canlı altyazıda {s.HotkeySubtitleBigger} / {s.HotkeySubtitleSmaller}";
+        var fonts = Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().OrderBy(n => n, StringComparer.CurrentCulture).ToList();
+        foreach (var box in new[] { SubtitleFontBox, BoxFontBox })
+        {
+            var text = box.Text;
+            box.Items.Clear();
+            foreach (var name in fonts)
+                box.Items.Add(new ComboBoxItem { Content = name, FontFamily = new FontFamily(name), FontSize = 14 });
+            box.Text = text;
+        }
+
+        PresetPanel.Children.Clear();
+        foreach (var (name, style) in SubtitleStyle.Presets)
+        {
+            var sample = SubtitleVisual.Build(style, "Altyazı örneği", null, 17, 170);
+            sample.HorizontalAlignment = HorizontalAlignment.Center;
+            sample.VerticalAlignment = VerticalAlignment.Center;
+            var scene = new Border
+            {
+                Width = 184, Height = 70, CornerRadius = new CornerRadius(10), ClipToBounds = true,
+                Background = new LinearGradientBrush(Color.FromRgb(0xC9, 0xB8, 0x8F), Color.FromRgb(0x1E, 0x2A, 0x33), 0),
+                Child = sample,
+            };
+            var content = new StackPanel();
+            content.Children.Add(scene);
+            content.Children.Add(new TextBlock { Text = name, Margin = new Thickness(2, 6, 0, 0), FontWeight = FontWeights.SemiBold });
+            var button = new Button { Content = content, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(8), ToolTip = "Renkleri ve yazıyı bu stile çevir (boyut ve yer değişmez)" };
+            var preset = style;
+            button.Click += (_, _) => ApplySubtitlePreset(preset);
+            PresetPanel.Children.Add(button);
+        }
+        RefreshSubtitlePreview();
+    }
+
+    private void ApplySubtitlePreset(SubtitleStyle preset)
+    {
+        _c.Settings.Subtitle.ApplyLook(preset);
+        AfterSubtitleCodeChange();
+    }
+
+    private void SubtitleResetLayout_Click(object sender, RoutedEventArgs e)
+    {
+        var st = _c.Settings.Subtitle;
+        var d = new SubtitleStyle();
+        st.Scale = d.Scale;
+        st.OffsetPercent = d.OffsetPercent;
+        st.MaxWidthPercent = d.MaxWidthPercent;
+        st.Align = d.Align;
+        st.LineSpacing = d.LineSpacing;
+        AfterSubtitleCodeChange();
+    }
+
+    /// <summary>Ayar koddan değişti: denetimler yeni değeri göstersin, kaydet, önizlemeyi ve oyundaki altyazıyı yenile.</summary>
+    private void AfterSubtitleCodeChange()
+    {
+        RebindSubtitle();
+        _c.SaveSettings();
+        RefreshSubtitlePreview();
+        _c.PreviewSubtitleLook(sampleIfEmpty: false);
+    }
+
+    /// <summary>Ayar nesnesi değişiklik bildirmediği için altyazı denetimlerini yeniden bağlar.</summary>
+    private void RebindSubtitle()
+    {
+        bool was = _loading;
+        _loading = true;
+        try
+        {
+            SubtitleSection.DataContext = null;
+            SubtitleSection.DataContext = _c.Settings;
+        }
+        finally { _loading = was; }
+    }
+
+    private void SubPreview_SizeChanged(object sender, SizeChangedEventArgs e) => RefreshSubtitlePreview();
+
+    private void RefreshSubtitlePreview()
+    {
+        if (SubPreviewArea is null || SubPreviewArea.ActualWidth <= 0) return;
+        var s = _c.Settings;
+        var st = s.Subtitle;
+        double width = SubPreviewArea.ActualWidth;
+        double fontSize = Math.Clamp(s.BarFontSize * 0.8 * st.Scale, 10, 90);
+        double maxWidth = Math.Max(120, width * Math.Clamp(st.MaxWidthPercent, 20, 100) / 100.0);
+        var bubble = SubtitleVisual.Build(st, PreviewText, s.ShowSourceInBar ? PreviewSource : null, fontSize, maxWidth);
+        bubble.VerticalAlignment = VerticalAlignment.Bottom;
+        bubble.HorizontalAlignment = st.Align switch
+        {
+            SubtitleAlign.Left => HorizontalAlignment.Left,
+            SubtitleAlign.Right => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Center,
+        };
+        double side = (width - maxWidth) / 2;
+        bubble.Margin = new Thickness(st.Align == SubtitleAlign.Left ? side : 0, 0, st.Align == SubtitleAlign.Right ? side : 0,
+                                      Math.Max(0, st.OffsetPercent) * 1.2);
+        SubPreviewArea.Children.Clear();
+        SubPreviewArea.Children.Add(bubble);
     }
 
     private void AddLog(string msg)
@@ -111,6 +279,8 @@ public partial class MainWindow : Window
     private void LoadControls()
     {
         var s = _c.Settings;
+        RefreshLocalInfo();
+        _ = RefreshOllamaStatus();
         // Ana sayfa
         HomeProfile.ItemsSource = s.Profiles;
         HomeProfile.SelectedValue = s.ActiveProfileId;
@@ -119,6 +289,9 @@ public partial class MainWindow : Window
         KeyLiveScreen.Text = s.HotkeyLiveScreen;
         KeyVision.Text = s.HotkeyVision;
         KeyRegion.Text = s.HotkeySelectRegion;
+
+        StreamOverlayBox.SelectedIndex = (int)s.StreamOverlay;
+        LoadSubtitleControls();
 
         // Kaynak
         SrcScreen.IsChecked = s.Source == CaptureSourceKind.Screen;
@@ -140,6 +313,7 @@ public partial class MainWindow : Window
 
         // Profiller
         ProfileList.ItemsSource = s.Profiles;
+        RefreshPackList();
         ProfileList.SelectedItem = s.ActiveProfile;
 
         // Kısayollar
@@ -158,8 +332,8 @@ public partial class MainWindow : Window
         var s = _c.Settings;
         var (main, fast, hybrid) = _c.Translation.PickEngines(s);
         var src = s.Source == CaptureSourceKind.Screen ? "ekran" : $"pencere ({s.WindowTitle})";
-        EngineSummary.Text = $"Çeviri: {main?.DisplayName ?? "yok"}{(hybrid ? $" + hızlı ön çeviri: {fast?.DisplayName}" : "")}   •   Kaynak: {src}   •   OCR: {(s.Ocr == OcrEngineKind.Paddle ? "PaddleOCR" : "Windows")}"
-                             + (_c.Packs.Count > 0 ? $"   •   Paket: {_c.Packs.Title}" : "");
+        EngineSummary.Text = $"Çeviri: {main?.DisplayName ?? "yok"}{(hybrid ? $"\nHızlı ön çeviri: {fast?.DisplayName}" : "")}\nKaynak: {src}\nOCR: {(s.Ocr == OcrEngineKind.Paddle ? "PaddleOCR" : "Windows")}"
+                             + (_c.Packs.Count > 0 ? $"\nPaket: {_c.Packs.Title}" : "");
         CacheInfo.Text = $"Bu profilin önbelleğinde {_c.Cache.Count(s.ActiveProfileId):N0} çeviri var.";
         KeyScreen.Text = s.HotkeyScreen;
         KeyLive.Text = s.HotkeyLive;
@@ -171,15 +345,22 @@ public partial class MainWindow : Window
 
     private void RefreshState()
     {
-        LiveTitle.Text = _c.LiveRunning ? "■  Canlı altyazıyı durdur" : "▶  Canlı altyazı";
-        LiveScreenTitle.Text = _c.LiveScreenRunning ? "■  Canlı tam ekranı durdur" : "▶  Canlı tam ekran";
+        LiveTitle.Text = _c.LiveRunning ? "Canlı altyazıyı durdur" : "Canlı altyazı";
+        LiveGlyph.Text = _c.LiveRunning ? "" : "";
+        LiveScreenTitle.Text = _c.LiveScreenRunning ? "Canlı tam ekranı durdur" : "Canlı tam ekran";
+        ScreenTitle.Text = _c.LiveScreenRunning || _c.ScreenShown ? "Çeviriyi durdur" : "Ekranı çevir";
+        LiveScreenGlyph.Text = _c.LiveScreenRunning ? "" : "";
         var parts = new List<string>();
         if (_c.ScreenShown) parts.Add("Ekran çevirisi gösteriliyor");
         if (_c.LiveRunning) parts.Add("Canlı altyazı açık");
-        if (_c.LiveScreenRunning) parts.Add("Canlı tam ekran açık");
+        if (_c.LiveScreenRunning) parts.Add("Tüm ekran sürekli çevriliyor");
         if (_c.OverlayHidden) parts.Add("Katman gizli");
         if (_c.Keyer is not null) parts.Add("Keyer açık");
-        ModeText.Text = parts.Count == 0 ? "Beklemede" : string.Join("  •  ", parts);
+        bool active = parts.Count > 0;
+        ModeText.Text = active ? string.Join("  •  ", parts) : "Beklemede";
+        ModeDot.Fill = new SolidColorBrush(active ? Color.FromRgb(0x2F, 0xD3, 0xA8) : Color.FromRgb(0x6B, 0x72, 0x80));
+        var game = _c.Games?.CurrentGame;
+        HeroState.Text = (active ? string.Join("  •  ", parts) : "Hazır") + (game is null ? "" : $"  •  Oyun: {game}");
         KeyerButton.Content = _c.Keyer is null ? "Keyer çıkışını aç" : "Keyer çıkışını kapat";
         RefreshRegionText();
     }
@@ -237,16 +418,29 @@ public partial class MainWindow : Window
     }
 
     private void GoProfiles_Click(object sender, RoutedEventArgs e) => SelectTab("profil");
-    private void BtnScreen_Click(object sender, RoutedEventArgs e) { Hide(); _ = DelayThen(() => _c.ToggleScreenAsync()); }
+    // Pencere gizlenmez, görev çubuğuna küçülür: kapandı sanılmasın, oradan geri açılabilsin.
+    private void BtnScreen_Click(object sender, RoutedEventArgs e)
+    {
+        // Açıkken basılırsa yalnızca kapatır; pencereyi küçültmeye gerek yok.
+        if (_c.LiveScreenRunning || _c.ScreenShown) { _ = _c.ToggleScreenAsync(); return; }
+        StepAside();
+        _ = DelayThen(() => _c.ToggleScreenAsync());
+    }
     private void BtnLive_Click(object sender, RoutedEventArgs e) => _c.ToggleLive();
     private void BtnLiveScreen_Click(object sender, RoutedEventArgs e) => _c.ToggleLiveScreen();
-    private void BtnVision_Click(object sender, RoutedEventArgs e) { Hide(); _ = DelayThen(() => _c.VisionAsync()); }
+    private void BtnVision_Click(object sender, RoutedEventArgs e) { StepAside(); _ = DelayThen(() => _c.VisionAsync()); }
+
+    private void StepAside()
+    {
+        WindowState = WindowState.Minimized;
+        _c.Status($"Pencere görev çubuğuna küçültüldü. Oyunda {_c.Settings.HotkeyScreen} ile çevirebilirsiniz.");
+    }
     private void BtnRegion_Click(object sender, RoutedEventArgs e) { Hide(); _ = DelayThen(async () => { await _c.SelectRegionAsync(); Show(); RefreshRegionText(); }); }
     private void BtnSample_Click(object sender, RoutedEventArgs e) => _c.ShowSample();
 
     private static async Task DelayThen(Func<Task> action)
     {
-        await Task.Delay(250); // pencere kapanırken yakalamaya girmesin
+        await Task.Delay(450); // pencere küçülürken yakalamaya girmesin
         await action();
     }
 
@@ -261,6 +455,13 @@ public partial class MainWindow : Window
     {
         if (_loading) return;
         _c.Settings.Source = SrcWindow.IsChecked == true ? CaptureSourceKind.Window : CaptureSourceKind.Screen;
+    }
+
+    private void StreamOverlay_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading || StreamOverlayBox.SelectedIndex < 0) return;
+        _c.Settings.StreamOverlay = (StreamOverlayMode)StreamOverlayBox.SelectedIndex;
+        _c.SaveSettings(); // kaydeder ve katmanın yayında görünürlüğünü hemen uygular
     }
 
     private void Monitor_Changed(object sender, SelectionChangedEventArgs e)
@@ -348,6 +549,75 @@ public partial class MainWindow : Window
 
     // ===================== Çeviri =====================
 
+    private void RefreshLocalInfo()
+    {
+        bool present = Translation.MarianTranslator.ModelsPresent();
+        LocalDownloadButton.Visibility = present ? Visibility.Collapsed : Visibility.Visible;
+        var gpu = Native.GpuAdapters.Best();
+        var card = gpu is null ? "Uygun ekran kartı bulunamadı." : $"Kullanılacak kart: {gpu.Name} ({gpu.DedicatedMemory / 1073741824.0:0} GB).";
+        LocalInfo.Text = present
+            ? (_c.Local.IsLoaded ? $"Hazır ve yüklü. {card}" : $"Model indirilmiş. İlk çeviride ekran kartına yüklenir (2-3 sn). {card}")
+            : $"Model indirilmemiş. {card}";
+    }
+
+    private bool _localDownloading;
+
+    private async void DownloadLocal_Click(object sender, RoutedEventArgs e)
+    {
+        if (_localDownloading) return;
+        _localDownloading = true;
+        LocalDownloadButton.IsEnabled = false;
+        LocalProgress.Visibility = Visibility.Visible;
+        try
+        {
+            await Translation.MarianTranslator.DownloadAsync(new Progress<(string Text, double Fraction)>(p =>
+            {
+                LocalInfo.Text = p.Text;
+                LocalProgress.Value = p.Fraction;
+            }), CancellationToken.None);
+            AddLog("Yerel çeviri modeli indirildi.");
+            _ = _c.Local.WarmUpAsync().ContinueWith(_ => Dispatcher.InvokeAsync(RefreshLocalInfo));
+        }
+        catch (Exception ex)
+        {
+            LocalInfo.Text = "İndirilemedi: " + ex.Message + " (Tekrar basınca kaldığı dosyadan sürer.)";
+        }
+        finally
+        {
+            _localDownloading = false;
+            LocalDownloadButton.IsEnabled = true;
+            LocalProgress.Visibility = Visibility.Collapsed;
+            if (Translation.MarianTranslator.ModelsPresent()) RefreshLocalInfo();
+        }
+    }
+
+    private async void TestLocal_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Translation.MarianTranslator.ModelsPresent()) { LocalInfo.Text = "Önce modeli indirin."; return; }
+        LocalInfo.Text = _c.Local.IsLoaded ? "Çevriliyor…" : "Model ekran kartına yükleniyor…";
+        try
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            await _c.Local.WarmUpAsync();
+            var load = sw.ElapsedMilliseconds;
+            sw.Restart();
+            var r = await _c.Local.TranslateAsync(["The bridge collapsed last winter. We'll have to wade across the river."], Core.Translation.TranslationContext.Default, CancellationToken.None);
+            LocalInfo.Text = $"“{r[0]}”  ({sw.ElapsedMilliseconds} ms{(load > 200 ? $", yükleme {load} ms" : "")}, {_c.Local.DisplayName})";
+        }
+        catch (Exception ex) { LocalInfo.Text = "Hata: " + ex.Message; }
+    }
+
+    private void UseLocal_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Translation.MarianTranslator.ModelsPresent()) { LocalInfo.Text = "Önce modeli indirin."; return; }
+        MainEngineBox.SelectedValue = nameof(EngineKind.LocalGpu);
+        _c.Settings.MainEngine = EngineKind.LocalGpu;
+        _c.SaveSettings();
+        RefreshSummary();
+        _ = _c.Local.WarmUpAsync().ContinueWith(_ => Dispatcher.InvokeAsync(RefreshLocalInfo));
+        AddLog("Ana çeviri motoru: yerel çeviri (ekran kartı).");
+    }
+
     private void GeminiKey_Changed(object sender, RoutedEventArgs e)
     {
         if (_loading) return;
@@ -408,10 +678,74 @@ public partial class MainWindow : Window
         catch (Exception ex) { OllamaInfo.Text = "Ollama'ya ulaşılamadı: " + ex.Message; }
     }
 
-    private void InstallOllama_Click(object sender, RoutedEventArgs e)
+    private bool _ollamaBusy;
+
+    /// <summary>Ollama kartındaki adım listesini (kurulu / çalışıyor / model) günceller.</summary>
+    private async Task RefreshOllamaStatus()
     {
-        SystemCheck.InstallOllama();
-        OllamaInfo.Text = "Kurulum penceresi açıldı. Bitince 'Ollama'yı başlat' ve 'Modeli indir'e basın.";
+        var model = OllamaSetup.TargetModel(_c.Settings.OllamaModel);
+        bool installed = SystemCheck.OllamaInstalled();
+        bool running = await _c.Ollama.IsRunningAsync(CancellationToken.None);
+        bool hasModel = false;
+        if (running)
+        {
+            try { hasModel = OllamaSetup.HasModel(await _c.Ollama.ListModelsAsync(CancellationToken.None), model); } catch { }
+        }
+        string Mark(bool ok) => ok ? "✓" : "○";
+        OllamaSteps.Text = $"{Mark(installed || running)} Kurulu    {Mark(running)} Çalışıyor    {Mark(hasModel)} Model: {model} ({OllamaSetup.ModelSizeText(model)})";
+        if (!_ollamaBusy)
+            OllamaSetupText.Text = hasModel ? "Hazır ✓  (tekrar denetle)" : installed || running ? "Kurulumu tamamla" : "Tek tıkla kur ve hazırla";
+    }
+
+    private async void SetupOllama_Click(object sender, RoutedEventArgs e)
+    {
+        if (_ollamaBusy) return;
+        _ollamaBusy = true;
+        OllamaSetupButton.IsEnabled = false;
+        OllamaSetupText.Text = "Hazırlanıyor…";
+        OllamaProgress.Visibility = Visibility.Visible;
+        OllamaProgress.IsIndeterminate = true;
+        try
+        {
+            _c.SaveSettings();
+            var progress = new Progress<(string Text, double Fraction)>(p =>
+            {
+                OllamaInfo.Text = p.Text;
+                OllamaProgress.IsIndeterminate = p.Fraction < 0;
+                if (p.Fraction >= 0) OllamaProgress.Value = p.Fraction;
+                _ = RefreshOllamaStatus();
+            });
+            var model = await OllamaSetup.RunAsync(_c.Ollama, _c.Settings.OllamaModel, progress, CancellationToken.None);
+            if (_c.Settings.OllamaModel != model)
+            {
+                _c.Settings.OllamaModel = model;
+                OllamaModelBox.Text = model;
+                _c.SaveSettings();
+            }
+            OllamaInfo.Text = "Deneme çevirisi yapılıyor (model ilk kez ekran kartına yükleniyor)…";
+            OllamaInfo.Text = await TestEngine(_c.Ollama) + "   Kullanmak için 'Ana motor yap'a basın.";
+            AddLog($"Ollama hazır: {model}.");
+        }
+        catch (Exception ex)
+        {
+            OllamaInfo.Text = "Tamamlanamadı: " + ex.Message + " Tekrar basınca kaldığı yerden sürer.";
+        }
+        finally
+        {
+            _ollamaBusy = false;
+            OllamaSetupButton.IsEnabled = true;
+            OllamaProgress.Visibility = Visibility.Collapsed;
+            await RefreshOllamaStatus();
+        }
+    }
+
+    private void UseOllama_Click(object sender, RoutedEventArgs e)
+    {
+        MainEngineBox.SelectedValue = nameof(EngineKind.Ollama);
+        _c.Settings.MainEngine = EngineKind.Ollama;
+        _c.SaveSettings();
+        RefreshSummary();
+        AddLog("Ana çeviri motoru: Ollama.");
     }
 
     private void StartOllama_Click(object sender, RoutedEventArgs e)
@@ -438,7 +772,7 @@ public partial class MainWindow : Window
             OllamaInfo.Text = $"{model} indirildi ve hazır.";
         }
         catch (Exception ex) { OllamaInfo.Text = "İndirilemedi: " + ex.Message + " (Ollama çalışıyor mu?)"; }
-        finally { OllamaProgress.Visibility = Visibility.Collapsed; }
+        finally { OllamaProgress.Visibility = Visibility.Collapsed; _ = RefreshOllamaStatus(); }
     }
 
     private void ClearCache_Click(object sender, RoutedEventArgs e)
@@ -455,8 +789,99 @@ public partial class MainWindow : Window
     {
         ProfileEditor.DataContext = SelectedProfile;
         ProfileEditor.IsEnabled = SelectedProfile is not null;
-        PackInfo.Text = SelectedProfile?.Id == _c.Settings.ActiveProfileId && _c.Packs.Count > 0 ? $"Yüklü: {_c.Packs.Title} ({_c.Packs.Count:N0} satır)" : "";
+        ShowPackFor(SelectedProfile);
     }
+
+    // ===================== Hazır yamalar =====================
+
+    /// <summary>Sağdaki "Bu oyunun yaması" kartını doldurur, soldaki listede o yamayı işaretler.</summary>
+    private void ShowPackFor(GameProfile? p)
+    {
+        if (p is null) { PackTitle.Text = "Oyun seçilmedi"; PackInfo.Text = ""; return; }
+        var path = p.PackPath;
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            PackTitle.Text = "Yama yok";
+            PackInfo.Text = "Soldaki listeden bir yama seçip 'Soldaki yamayı uygula'ya basın ya da yamaya çift tıklayın. Yama yoksa çeviri motoru kullanılır.";
+            PackList.SelectedItem = null;
+            return;
+        }
+        var entry = _c.AvailablePacks.FirstOrDefault(x => string.Equals(x.Path, path, StringComparison.OrdinalIgnoreCase));
+        PackTitle.Text = entry?.GameTitle ?? Path.GetFileName(path);
+        bool active = p.Id == _c.Settings.ActiveProfileId;
+        if (!File.Exists(path)) PackInfo.Text = "Yama dosyası bulunamadı: " + path;
+        else if (active && string.Equals(_c.Packs.LoadedPath, path, StringComparison.OrdinalIgnoreCase) && _c.Packs.Count > 0)
+            PackInfo.Text = $"Yüklü ve kullanımda · {_c.Packs.Count:N0} satır" + (_c.Packs.ExtraCount > 0 ? $" ({_c.Packs.ExtraCount:N0} ek satır dahil)" : "") + (entry is null ? "" : $" · {entry.Origin}");
+        else if (active) PackInfo.Text = "Yükleniyor…";
+        else PackInfo.Text = "Bu oyun açılınca (ya da 'Bu oyunu şimdi kullan'a basınca) yüklenecek.";
+        if (entry is not null && PackList.Items.Contains(entry)) { PackList.SelectedItem = entry; PackList.ScrollIntoView(entry); }
+    }
+
+    private void RefreshPackList()
+    {
+        var all = _c.RefreshPacks();
+        // Ana yaması olan "ek satırlar" havuzları ayrıca listelenmez: ana yamayla birlikte yüklenir.
+        var merged = all.Where(m => !m.IsPool).SelectMany(m => PackCatalog.PoolsFor(all, m)).ToHashSet();
+        var shown = all.Where(p => !merged.Contains(p)).ToList();
+        PackList.ItemsSource = shown;
+        PackEmpty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowPackFor(SelectedProfile);
+    }
+
+    private void UsePack_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedProfile is null) return;
+        if (PackList.SelectedItem is not PackEntry pack) { PackInfo.Text = "Önce soldaki listeden bir yama seçin."; return; }
+        var msg = _c.AttachPack(SelectedProfile, pack.Path);
+        AddLog($"'{SelectedProfile.Name}' için yama: {pack.GameTitle}. {msg}");
+        ShowPackFor(SelectedProfile);
+        RefreshSummary();
+    }
+
+    private void RemovePack_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedProfile is null) return;
+        _c.AttachPack(SelectedProfile, null);
+        ShowPackFor(SelectedProfile);
+        RefreshSummary();
+    }
+
+    private async void AddPack_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = "Hazır yama ekle",
+            Filter = "Çeviri yaması (*.json;*.json.gz;*.gz)|*.json;*.json.gz;*.gz|Tüm dosyalar|*.*",
+        };
+        if (dlg.ShowDialog(this) != true) return;
+        var file = dlg.FileName;
+        PackInfo.Text = "Yama denetleniyor…";
+        try
+        {
+            var test = new PackLibrary();
+            await Task.Run(() => test.Load(file));
+            Directory.CreateDirectory(AppController.OwnPackFolder);
+            var target = Path.Combine(AppController.OwnPackFolder, Path.GetFileName(file));
+            if (!string.Equals(Path.GetFullPath(file), Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
+                File.Copy(file, target, overwrite: true);
+            RefreshPackList();
+            var added = _c.AvailablePacks.FirstOrDefault(x => string.Equals(x.Path, target, StringComparison.OrdinalIgnoreCase));
+            if (added is not null) { PackList.SelectedItem = added; PackList.ScrollIntoView(added); }
+            PackInfo.Text = $"Eklendi: {test.Title} ({test.Count:N0} satır). Bu oyuna bağlamak için 'Soldaki yamayı uygula'ya basın.";
+        }
+        catch (Exception ex)
+        {
+            PackInfo.Text = "Yama okunamadı: " + ex.Message;
+        }
+    }
+
+    private void OpenPackFolder_Click(object sender, RoutedEventArgs e)
+    {
+        Directory.CreateDirectory(AppController.OwnPackFolder);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{AppController.OwnPackFolder}\"") { UseShellExecute = true });
+    }
+
+    private void RefreshPacks_Click(object sender, RoutedEventArgs e) => RefreshPackList();
 
     private void NewProfile_Click(object sender, RoutedEventArgs e)
     {
@@ -473,6 +898,9 @@ public partial class MainWindow : Window
         if (p is null || _c.Settings.Profiles.Count <= 1) return;
         if (MessageBox.Show($"'{p.Name}' profili silinsin mi?", "Oyun Çevirmen", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         _c.Settings.Profiles.Remove(p);
+        // Algılanmış bir oyunun profili silindiyse o oyun için yeniden profil açılmasın.
+        foreach (var proc in p.Processes)
+            if (!_c.Settings.IgnoredGameProcesses.Contains(proc, StringComparer.OrdinalIgnoreCase)) _c.Settings.IgnoredGameProcesses.Add(proc);
         if (_c.Settings.ActiveProfileId == p.Id) _c.SwitchProfile(_c.Settings.Profiles[0].Id);
         RefreshProfileLists();
         _c.SaveSettings();
@@ -480,12 +908,14 @@ public partial class MainWindow : Window
 
     private void RefreshProfileLists()
     {
+        var keep = SelectedProfile;
         _loading = true;
         ProfileList.ItemsSource = null;
         ProfileList.ItemsSource = _c.Settings.Profiles;
         HomeProfile.ItemsSource = null;
         HomeProfile.ItemsSource = _c.Settings.Profiles;
         HomeProfile.SelectedValue = _c.Settings.ActiveProfileId;
+        ProfileList.SelectedItem = keep is not null && _c.Settings.Profiles.Contains(keep) ? keep : _c.Settings.ActiveProfile;
         _loading = false;
     }
 
@@ -507,51 +937,6 @@ public partial class MainWindow : Window
         _c.SaveSettings();
         RefreshRegionText();
         AddLog($"'{SelectedProfile.Name}' profiline özel bölge açıldı; Bölge seç ile değiştirin.");
-    }
-
-    private void PickPack_Click(object sender, RoutedEventArgs e) => PickPack(null);
-
-    private void PickGameTranslatorPack_Click(object sender, RoutedEventArgs e)
-    {
-        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "packs");
-        if (!Directory.Exists(dir)) { PackInfo.Text = "Bu bilgisayarda GameTranslator yama klasörü bulunamadı."; return; }
-        PickPack(dir);
-    }
-
-    private void PickPack(string? folder)
-    {
-        if (SelectedProfile is null) return;
-        var dlg = new OpenFileDialog
-        {
-            Title = "Hazır çeviri paketi seç",
-            Filter = "Çeviri paketi (*.json;*.json.gz;*.gz)|*.json;*.json.gz;*.gz|Tüm dosyalar|*.*",
-        };
-        if (folder is not null) dlg.InitialDirectory = folder;
-        if (dlg.ShowDialog(this) != true) return;
-        SelectedProfile.PackPath = dlg.FileName;
-        _c.SaveSettings();
-        if (SelectedProfile.Id == _c.Settings.ActiveProfileId) PackInfo.Text = _c.LoadPack();
-        else
-        {
-            var test = new PackLibrary();
-            try { test.Load(dlg.FileName); PackInfo.Text = $"Geçerli paket: {test.Title} ({test.Count:N0} satır). Profili kullanınca yüklenir."; }
-            catch (Exception ex) { PackInfo.Text = "Paket okunamadı: " + ex.Message; }
-        }
-        ProfileEditor.DataContext = null;
-        ProfileEditor.DataContext = SelectedProfile;
-        RefreshSummary();
-    }
-
-    private void RemovePack_Click(object sender, RoutedEventArgs e)
-    {
-        if (SelectedProfile is null) return;
-        SelectedProfile.PackPath = null;
-        _c.SaveSettings();
-        if (SelectedProfile.Id == _c.Settings.ActiveProfileId) _c.LoadPack();
-        ProfileEditor.DataContext = null;
-        ProfileEditor.DataContext = SelectedProfile;
-        PackInfo.Text = "";
-        RefreshSummary();
     }
 
     private void ExportPack_Click(object sender, RoutedEventArgs e)
@@ -698,4 +1083,41 @@ public partial class MainWindow : Window
     private void ApplyUpdate_Click(object sender, RoutedEventArgs e) => _c.Updater.ApplyAndRestart();
     private void OpenLog_Click(object sender, RoutedEventArgs e) { if (File.Exists(Log.PathName)) SystemCheck.Open(Log.PathName); }
     private void OpenData_Click(object sender, RoutedEventArgs e) => SystemCheck.Open(SettingsStore.DataDirectory);
+
+    // ===================== Geliştirici ve öneri kutusu =====================
+
+    private void Instagram_Click(object sender, System.Windows.Input.MouseButtonEventArgs e) => Feedback.OpenInstagram();
+
+    private bool _feedbackSending;
+
+    private void FeedbackText_TextChanged(object sender, TextChangedEventArgs e) =>
+        FeedbackSend.IsEnabled = !_feedbackSending && FeedbackText.Text.Trim().Length >= 3;
+
+    private async void FeedbackSend_Click(object sender, RoutedEventArgs e)
+    {
+        var message = FeedbackText.Text;
+        var contact = FeedbackContact.Text;
+        var version = $"Oyun Çevirmen {_c.Updater.CurrentVersion}";
+        _feedbackSending = true;
+        FeedbackSend.IsEnabled = false;
+        FeedbackStatus.Text = "Gönderiliyor…";
+        try
+        {
+            await Feedback.SendAsync(message, contact, version, CancellationToken.None);
+            FeedbackText.Text = "";
+            FeedbackStatus.Text = "Teşekkürler! Mesajın bana ulaştı. 💚";
+            Log.Info("Öneri gönderildi.");
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Öneri gönderme", ex);
+            FeedbackStatus.Text = "Şu an gönderilemedi. E-posta uygulamanda hazır bir ileti açıyorum; oradan gönderebilirsin.";
+            Feedback.OpenMailDraft(message, contact, version);
+        }
+        finally
+        {
+            _feedbackSending = false;
+            FeedbackSend.IsEnabled = FeedbackText.Text.Trim().Length >= 3;
+        }
+    }
 }
