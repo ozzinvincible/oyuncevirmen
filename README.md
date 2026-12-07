@@ -15,6 +15,10 @@ Bilgisayar oyunlarında ve (PS Remote Play / yakalama kartı üzerinden) PlaySta
 
 ![Oyun Çevirmen ana ekranı](docs/img/uygulama-canli.webp)
 
+> ### 🎙️ Türkçe altyazı yetmedi mi? O zaman sizin için **bedava Türkçe dublaj!**
+> Kapışma kızıştı, diyalog akıp gidiyor, altyazıya bakacak vaktin yok mu? Tek tuşla dublajı aç; karakterler
+> Türkçe konuşsun, sen gözünü oyundan ayırma. Altyazıyla birlikte ya da tek başına, okumaya üşenenlere özel. 😄
+
 ### Oyunda nasıl görünür?
 
 | Oyunun kendi hâli | Oyun Çevirmen ile |
@@ -64,6 +68,8 @@ Yeni sürümler çıktıkça uygulama kendini otomatik günceller.
     yaklaşık 0,2 saniyede çevirir. NVIDIA, AMD ve Intel kartlarda çalışır.
   - Yedek motor: Ollama (yerel yapay zekâ). Ana motor çeviremezse kendiliğinden devreye girer.
   - İstersen Google Gemini, MyMemory ya da OpenAI uyumlu yerel sunucular (LM Studio vb.) da seçilebilir.
+- **Türkçe dublaj:** Ana sayfadaki düğmeyle Türkçe seslendirme açılır; karakterler Türkçe konuşur. Kurulumu uygulama
+  adım adım gösterir.
 - **Altyazı görünümü:** boyut, renk, yazı tipi, kontur, gölge, konum ve hazır stiller; oyundan çıkmadan
   kısayollarla büyütüp küçültme.
 - **Akıllı okuma:**

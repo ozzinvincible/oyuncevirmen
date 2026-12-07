@@ -4,7 +4,34 @@
 
   // Menü: kaydırınca alt çizgi
   const nav = document.getElementById('nav');
-  const onScroll = () => nav.classList.toggle('scrolled', scrollY > 10);
+  let revealTick = false;
+  const onScroll = () => {
+    nav.classList.toggle('scrolled', scrollY > 10);
+    // Hızlı kaydırmada (telefonda savurma) atlanan öğeler gizli kalmasın
+    if (revealTick) return;
+    revealTick = true;
+    requestAnimationFrame(() => {
+      revealTick = false;
+      document.querySelectorAll('.reveal:not(.in)').forEach(el => { if (el.getBoundingClientRect().top < innerHeight) el.classList.add('in'); });
+    });
+  };
+
+  // Telefonda menü
+  const toggle = nav.querySelector('.nav-toggle');
+  const setMenu = open => { nav.classList.toggle('open', open); toggle?.setAttribute('aria-expanded', open); toggle?.setAttribute('aria-label', open ? 'Menüyü kapat' : 'Menüyü aç'); };
+  toggle?.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+  nav.querySelectorAll('.nav-links a').forEach(a => a.addEventListener('click', () => setMenu(false)));
+  addEventListener('keydown', e => { if (e.key === 'Escape') setMenu(false); });
+
+  // Telefondan gelen: bağlantıyı bilgisayara gönder (paylaş ya da kopyala)
+  document.querySelectorAll('[data-share]').forEach(b => b.addEventListener('click', async () => {
+    const url = 'https://oyuncevirmen.com';
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Oyun Çevirmen', text: 'Oyunları Türkçe oyna, bilgisayarda aç:', url }); return; }
+      await navigator.clipboard.writeText(url);
+      b.textContent = 'Bağlantı kopyalandı ✓';
+    } catch { /* paylaşım iptal edildi */ }
+  }));
   addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 
@@ -87,15 +114,23 @@
   const openBox = src => {
     const box = document.createElement('div');
     box.className = 'lightbox';
-    box.innerHTML = `<img src="${src}" alt=""><span class="x">Kapat ✕</span>`;
+    box.innerHTML = `<img src="${src}" alt=""><span class="x">Kapat ✕</span><span class="pan">Parmağınla kaydırarak gez</span>`;
     const close = () => { box.classList.remove('on'); setTimeout(() => box.remove(), 300); removeEventListener('keydown', esc); };
     const esc = e => { if (e.key === 'Escape') close(); };
     box.addEventListener('click', close);
     addEventListener('keydown', esc);
     document.body.appendChild(box);
+    // Dar ekranda görsel okunur boyutta açılır; parmakla kaydırılarak gezilir (ortadan başlar)
+    const im = box.querySelector('img');
+    const center = () => { box.scrollLeft = (box.scrollWidth - box.clientWidth) / 2; };
+    if (im.complete) center(); else im.addEventListener('load', center);
     requestAnimationFrame(() => box.classList.add('on'));
   };
   document.getElementById('gallery')?.addEventListener('click', () => openBox(imgs[current].src));
+  document.querySelectorAll('#heroWindow img, .theme-row img').forEach(img => {
+    img.style.cursor = 'zoom-in';
+    img.addEventListener('click', () => openBox(img.currentSrc || img.src));
+  });
 
   // İngilizce / Türkçe karşılaştırma
   const cmp = document.getElementById('compare');

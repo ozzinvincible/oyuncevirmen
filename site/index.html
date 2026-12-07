@@ -48,13 +48,14 @@
 <header class="nav" id="nav">
   <div class="wrap">
     <a class="brand" href="/"><img src="/img/logo.png" alt="" width="34" height="34">Oyun Çevirmen</a>
-    <nav class="nav-links">
+    <nav class="nav-links" id="navLinks">
       <a href="#ozellikler">Özellikler</a>
       <a href="#nasil">Nasıl çalışır</a>
       <a href="#ekranlar">Ekranlar</a>
       <a href="#sss">SSS</a>
     </nav>
-    <a class="btn btn-primary btn-sm" href="#indir"><svg><use href="#i-down"/></svg>Ücretsiz indir</a>
+    <a class="btn btn-primary btn-sm" href="#indir" aria-label="Ücretsiz indir"><svg><use href="#i-down"/></svg><span>Ücretsiz indir</span></a>
+    <button class="nav-toggle" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="navLinks"><span></span><span></span><span></span></button>
   </div>
 </header>
 
@@ -69,6 +70,7 @@
         <a class="btn btn-primary" href="https://github.com/ozzinvincible/oyuncevirmen/releases/latest" target="_blank" rel="noopener" data-download><svg><use href="#i-win"/></svg>Windows için ücretsiz indir</a>
         <a class="btn btn-ghost" href="#nasil">Nasıl çalışır?</a>
       </div>
+      <p class="phone-note reveal">Telefondan bakıyorsun: Oyun Çevirmen <b>Windows bilgisayarda</b> çalışır. <button type="button" data-share>Bağlantıyı bilgisayarına gönder</button></p>
       <p class="meta reveal"><span>GitHub'dan resmi sürüm</span><span>Windows 10 / 11</span><span>64 bit</span><span>Sürüm 1.0.0</span><span>Kendini günceller</span></p>
 
       <div class="stage reveal">
@@ -183,6 +185,30 @@
           <p>İlk açılışta kurulum sihirbazı her şeyi hazırlar. Yeni sürümler çıktıkça uygulama kendini sessizce günceller.</p>
           <div class="chips"><span>Kurulum sihirbazı</span><span>Otomatik güncelleme</span><span>Hazır oyun yamaları</span></div>
         </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Dublaj ===== -->
+  <section class="dub-sec">
+    <div class="wrap">
+      <div class="dub reveal">
+        <div class="dub-text">
+          <span class="eyebrow">Bonus</span>
+          <p class="dub-q">Türkçe altyazı yetmedi mi?</p>
+          <h2>O zaman sizin için <span class="grad">bedava Türkçe dublaj!</span></h2>
+          <p class="lead">Kapışma kızıştı, diyalog akıp gidiyor, altyazıya bakacak vaktin yok mu? Tek tuşla dublajı aç; karakterler Türkçe konuşsun, sen gözünü oyundan ayırma.</p>
+          <div class="checks">
+            <span><svg><use href="#i-check"/></svg>Tek tuşla aç / kapat</span>
+            <span><svg><use href="#i-check"/></svg>Altyazıyla birlikte ya da tek başına</span>
+            <span><svg><use href="#i-check"/></svg>Okumaya üşenenlere özel</span>
+          </div>
+        </div>
+        <div class="dub-art" aria-hidden="true">
+          <div class="dub-bubble"><b>MIRA</b><span>"Köprü geçen kış çöktü. Nehri yürüyerek geçmemiz gerekecek."</span></div>
+          <div class="wave"><i style="--d:0"></i><i style="--d:1"></i><i style="--d:2"></i><i style="--d:3"></i><i style="--d:4"></i><i style="--d:5"></i><i style="--d:6"></i><i style="--d:7"></i><i style="--d:8"></i><i style="--d:9"></i><i style="--d:10"></i><i style="--d:11"></i><i style="--d:12"></i><i style="--d:13"></i><i style="--d:14"></i><i style="--d:15"></i><i style="--d:16"></i><i style="--d:17"></i><i style="--d:18"></i><i style="--d:19"></i><i style="--d:20"></i><i style="--d:21"></i><i style="--d:22"></i><i style="--d:23"></i><i style="--d:24"></i><i style="--d:25"></i><i style="--d:26"></i><i style="--d:27"></i></div>
+          <div class="dub-tag"><svg><use href="#i-mic"/></svg>Türkçe seslendiriliyor</div>
+        </div>
       </div>
     </div>
   </section>

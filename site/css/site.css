@@ -329,3 +329,84 @@ footer .legal { flex-basis: 100%; font-size: 12.5px; opacity: .75; }
 .lightbox img { max-width: min(100%, 2000px); height: auto; border-radius: 14px; border: 1px solid var(--line2); box-shadow: 0 40px 120px -20px #000; }
 .lightbox .x { position: fixed; top: 18px; right: 22px; font: 600 15px var(--body); color: var(--text); background: rgba(20, 25, 32, .9); border: 1px solid var(--line2); border-radius: 12px; padding: 8px 14px; }
 .compare { cursor: ew-resize; }
+
+/* ===== Telefon ===== */
+.nav-toggle { display: none; width: 42px; height: 42px; flex: none; border-radius: 12px; border: 1px solid var(--line2); background: rgba(255, 255, 255, .04); cursor: pointer; padding: 0; position: relative; }
+.nav-toggle span { position: absolute; left: 12px; right: 12px; height: 2px; border-radius: 2px; background: var(--text); transition: transform .3s var(--ease), opacity .2s; }
+.nav-toggle span:nth-child(1) { top: 14px; } .nav-toggle span:nth-child(2) { top: 20px; } .nav-toggle span:nth-child(3) { top: 26px; }
+.nav.open .nav-toggle span:nth-child(1) { transform: translateY(6px) rotate(45deg); }
+.nav.open .nav-toggle span:nth-child(2) { opacity: 0; }
+.nav.open .nav-toggle span:nth-child(3) { transform: translateY(-6px) rotate(-45deg); }
+.phone-note { display: none; }
+.lightbox .pan { display: none; }
+@media (max-width: 960px) {
+  .nav-toggle { display: block; }
+  .nav .btn { margin-left: auto; }
+  .nav .nav-links {
+    display: flex; flex-direction: column; gap: 0; position: absolute; left: 0; right: 0; top: 100%; margin: 0;
+    background: rgba(7, 9, 12, .96); border-bottom: 1px solid var(--line); padding: 8px 20px 16px;
+    opacity: 0; visibility: hidden; transform: translateY(-8px); transition: opacity .25s, transform .3s var(--ease), visibility 0s .3s;
+  }
+  .nav.open .nav-links { opacity: 1; visibility: visible; transform: none; transition: opacity .25s, transform .3s var(--ease); }
+  .nav .nav-links a { padding: 14px 4px; font-size: 17px; color: var(--text); border-bottom: 1px solid var(--line); }
+  .nav .nav-links a:last-child { border-bottom: 0; }
+  .nav.open { background: rgba(7, 9, 12, .96); }
+}
+@media (max-width: 620px) {
+  .nav .btn-sm { padding: 8px 11px; font-size: 13.5px; }
+  .tabs { display: flex; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; max-width: 100%; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; scroll-snap-align: center; white-space: nowrap; }
+  .lightbox { place-items: start; padding: 64px 12px 24px; cursor: default; backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(4, 6, 9, .97); }
+  .lightbox img { max-width: none; width: 920px; }
+  .lightbox .pan { display: block; position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); font: 500 13px var(--body); color: var(--text); background: rgba(20, 25, 32, .9); border: 1px solid var(--line2); border-radius: 999px; padding: 8px 14px; white-space: nowrap; pointer-events: none; }
+  .lightbox .x { top: 12px; right: 12px; }
+}
+@media (pointer: coarse) and (max-width: 960px) {
+  .phone-note { display: block; margin: 18px auto 0; max-width: 460px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line2); background: rgba(255, 255, 255, .04); color: var(--muted); font-size: 15px; line-height: 1.5; }
+  .phone-note b { color: var(--text); }
+  .phone-note button { display: block; margin: 10px auto 0; font: 600 15px var(--body); color: var(--teal); background: none; border: 1px solid currentColor; border-radius: 10px; padding: 9px 14px; cursor: pointer; }
+}
+@media (max-width: 420px) {
+  .nav .btn-sm span { display: none; }
+  .nav .btn-sm { padding: 0; width: 42px; height: 42px; justify-content: center; }
+  .nav .btn-sm svg { margin: 0; }
+}
+.meta { display: flex; flex-wrap: wrap; justify-content: center; row-gap: 4px; }
+.meta span { white-space: nowrap; }
+
+/* ===== Dublaj sloganı ===== */
+.dub-sec { padding-top: 40px; }
+.dub {
+  position: relative; overflow: hidden; display: grid; grid-template-columns: 1.15fr 1fr; gap: 48px; align-items: center;
+  padding: 64px; border-radius: 32px; border: 1px solid var(--line2);
+  background: radial-gradient(120% 140% at 100% 0%, rgba(150, 110, 255, .22), transparent 55%), radial-gradient(90% 120% at 0% 100%, rgba(47, 211, 168, .14), transparent 60%), var(--card);
+}
+.dub .eyebrow { color: var(--violet); }
+.dub-q { font: 700 clamp(20px, 2.2vw, 26px) var(--display); color: var(--muted); margin: 14px 0 6px; }
+.dub h2 { font-size: clamp(34px, 4.6vw, 60px); line-height: 1.05; margin: 0 0 18px; }
+.dub .lead { margin: 0 0 22px; }
+.dub .checks { justify-content: flex-start; }
+.dub-art { position: relative; display: grid; gap: 18px; justify-items: center; }
+.dub-bubble {
+  max-width: 420px; padding: 18px 20px; border-radius: 20px 20px 20px 6px; background: rgba(10, 13, 18, .85);
+  border: 1px solid rgba(150, 110, 255, .45); box-shadow: 0 24px 60px -20px rgba(150, 110, 255, .5); font-size: 17px; line-height: 1.45;
+}
+.dub-bubble b { display: block; color: #f5b83d; font: 700 14px var(--display); letter-spacing: .08em; margin-bottom: 4px; }
+.wave { display: flex; align-items: center; gap: 5px; height: 84px; }
+.wave i {
+  width: 6px; height: 100%; border-radius: 6px; background: linear-gradient(180deg, var(--violet), var(--teal));
+  transform: scaleY(.18); animation: talk 1.1s ease-in-out infinite; animation-delay: calc(var(--d) * -73ms);
+}
+@keyframes talk { 0%, 100% { transform: scaleY(.18); } 30% { transform: scaleY(.9); } 55% { transform: scaleY(.4); } 75% { transform: scaleY(.7); } }
+.dub-tag { display: inline-flex; align-items: center; gap: 8px; font: 600 14px var(--body); color: var(--text); padding: 8px 14px; border-radius: 999px; background: rgba(150, 110, 255, .16); border: 1px solid rgba(150, 110, 255, .4); }
+.dub-tag svg { width: 16px; height: 16px; }
+@media (prefers-reduced-motion: reduce) { .wave i { animation: none; transform: scaleY(.5); } }
+@media (max-width: 960px) { .dub { grid-template-columns: 1fr; padding: 44px 32px; gap: 36px; } }
+@media (max-width: 620px) {
+  .dub { padding: 36px 22px; border-radius: 24px; text-align: center; }
+  .dub .checks { justify-content: center; }
+  .wave { height: 60px; gap: 4px; } .wave i { width: 5px; }
+  .wave i:nth-child(n+23) { display: none; }
+}
+.dub .checks { margin: 0; }
