@@ -12,10 +12,10 @@ namespace OyunCevirmen.App;
 public static class AuthConfig
 {
     /// <summary>Örnek: https://abcdefghijklmnop.supabase.co</summary>
-    public const string SupabaseUrl = "";
+    public const string SupabaseUrl = "https://atlvhfsofxybxsrqgulj.supabase.co";
 
     /// <summary>Supabase "anon public" anahtarı (eyJ... ile başlar) ya da yeni "publishable" anahtar (sb_publishable_...).</summary>
-    public const string SupabaseAnonKey = "";
+    public const string SupabaseAnonKey = "sb_publishable_qt_F8WPLpAeekWT96ekbEw_NORHYBLM";
 
     /// <summary>Kayıt olmadan kullanılabilecek süre (dakika). Yalnızca çeviri gerçekten çalışırken sayılır.</summary>
     public const int TrialMinutes = 30;

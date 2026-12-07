@@ -18,6 +18,7 @@ param(
     [string] $Repository = "",
     [string] $SupabaseUrl = "",
     [string] $SupabaseAnonKey = "",
+    [string] $CounterUrl = "",
     [switch] $SkipTests
 )
 
@@ -53,6 +54,7 @@ $props = @("-p:Version=$Version")
 if ($Repository) { $props += "-p:UpdateRepository=$Repository" }
 if ($SupabaseUrl) { $props += "-p:SupabaseUrl=$SupabaseUrl" }
 if ($SupabaseAnonKey) { $props += "-p:SupabaseAnonKey=$SupabaseAnonKey" }
+if ($CounterUrl) { $props += "-p:CounterUrl=$CounterUrl" }
 & $dotnet publish src/OyunCevirmen.App -c Release -r win-x64 --self-contained true -o $publish --nologo -v q @props
 if ($LASTEXITCODE -ne 0) { throw "Yayımlama başarısız." }
 

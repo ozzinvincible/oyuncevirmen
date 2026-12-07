@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:OyunCevirmen.App.UI"
         Title="Oyun Çevirmen" Width="1120" Height="780" MinWidth="900" MinHeight="680"
-        WindowStartupLocation="CenterScreen" ThemeMode="Dark" Icon="/Assets/app.ico" Background="#0D0F13">
+        WindowStartupLocation="CenterScreen" ThemeMode="Dark" Icon="/Assets/app.ico" Background="{DynamicResource ThemeBg}">
     <Window.Resources>
         <ui:EnumStringConverter x:Key="EnumStr" />
         <BooleanToVisibilityConverter x:Key="BoolVis" />
@@ -45,20 +45,14 @@
         </DrawingImage>
         <!-- Birincil düğme: uygulamanın turkuaz rengi (sistemin vurgu rengi değil). -->
         <Style x:Key="PrimaryButton" TargetType="Button">
-            <Setter Property="Foreground" Value="#06140F" />
+            <Setter Property="Foreground" Value="{DynamicResource ThemeOnAccent}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Padding" Value="18,8" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" CornerRadius="8" Padding="{TemplateBinding Padding}">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#63F5D2" Offset="0" />
-                                    <GradientStop Color="#2FD3A8" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.Background>
+                        <Border x:Name="Bd" CornerRadius="8" Padding="{TemplateBinding Padding}" Background="{DynamicResource ThemeAccentGradient}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
@@ -77,21 +71,20 @@
             </Setter>
         </Style>
         <Style x:Key="LinkCard" TargetType="Border">
-            <Setter Property="Background" Value="#0DFFFFFF" />
-            <Setter Property="BorderBrush" Value="#14FFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource ThemeTint0D}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeTint14}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="12" />
             <Setter Property="Cursor" Value="Hand" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#1AFFFFFF" />
+                    <Setter Property="Background" Value="{DynamicResource ThemeTint1A}" />
                     <Setter Property="BorderBrush" Value="#66D62976" />
                 </Trigger>
             </Style.Triggers>
         </Style>
         <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
         <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
-        <SolidColorBrush x:Key="AccentBrush" Color="#2FD3A8" />
         <ui:SpringEase x:Key="Spring" />
 
         <!-- Fluent denetimlerinin vurgu rengi: Windows'un vurgu rengi yerine uygulama simgesinin yeşil-mavi tonu -->
@@ -148,8 +141,8 @@
             <Setter Property="Margin" Value="0,2,0,6" />
         </Style>
         <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="#0DFFFFFF" />
-            <Setter Property="BorderBrush" Value="#16FFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource ThemeTint0D}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeTint16}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="16" />
             <Setter Property="Padding" Value="18" />
@@ -167,8 +160,8 @@
             <Setter Property="Padding" Value="14,6" />
         </Style>
         <Style x:Key="Keycap" TargetType="Border">
-            <Setter Property="Background" Value="#14FFFFFF" />
-            <Setter Property="BorderBrush" Value="#2EFFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource ThemeTint14}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeTint2E}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="Padding" Value="7,1,7,2" />
@@ -195,9 +188,9 @@
 
         <!-- Basınca hafifçe içe göçen, üstüne gelince aydınlanan düğme (iOS tarzı) -->
         <Style x:Key="PressButton" TargetType="Button">
-            <Setter Property="Background" Value="#10FFFFFF" />
-            <Setter Property="Foreground" Value="White" />
-            <Setter Property="BorderBrush" Value="#1AFFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource ThemeTint10}" />
+            <Setter Property="Foreground" Value="{DynamicResource ThemeText}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeTint1A}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Padding" Value="14,8" />
             <Setter Property="Cursor" Value="Hand" />
@@ -266,15 +259,15 @@
             <Setter Property="ui:Nav.Radius" Value="18" />
             <Setter Property="Padding" Value="18,16" />
             <Setter Property="Margin" Value="0,0,12,12" />
-            <Setter Property="Background" Value="#0DFFFFFF" />
-            <Setter Property="BorderBrush" Value="#16FFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource ThemeTint0D}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeTint16}" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Top" />
         </Style>
         <Style x:Key="HeroPrimary" TargetType="Button" BasedOn="{StaticResource PressButton}">
             <Setter Property="ui:Nav.Radius" Value="14" />
             <Setter Property="Background" Value="White" />
-            <Setter Property="Foreground" Value="#0B1F1B" />
+            <Setter Property="Foreground" Value="{DynamicResource ThemeOnAccent}" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Height" Value="48" />
             <Setter Property="Padding" Value="18,0" />
@@ -282,8 +275,8 @@
         </Style>
         <Style x:Key="HeroGhost" TargetType="Button" BasedOn="{StaticResource PressButton}">
             <Setter Property="ui:Nav.Radius" Value="14" />
-            <Setter Property="Background" Value="#24FFFFFF" />
-            <Setter Property="BorderBrush" Value="#38FFFFFF" />
+            <Setter Property="Background" Value="{DynamicResource ThemeTint24}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ThemeTint38}" />
             <Setter Property="Height" Value="48" />
             <Setter Property="Padding" Value="18,0" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -306,9 +299,9 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="Icon" Text="{Binding (ui:Nav.Icon), RelativeSource={RelativeSource TemplatedParent}}"
                                            FontFamily="{StaticResource IconFont}" FontSize="16" Width="20" TextAlignment="Center"
-                                           VerticalAlignment="Center" Foreground="#99FFFFFF" />
+                                           VerticalAlignment="Center" Foreground="{DynamicResource ThemeTint99}" />
                                 <ContentPresenter x:Name="Hdr" ContentSource="Header" Margin="12,0,0,0" VerticalAlignment="Center"
-                                                  TextElement.FontSize="13.5" TextElement.Foreground="#B8FFFFFF" />
+                                                  TextElement.FontSize="13.5" TextElement.Foreground="{DynamicResource ThemeTintB8}" />
                             </StackPanel>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -329,8 +322,8 @@
                                 </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Icon" Property="Foreground" Value="{StaticResource AccentBrush}" />
-                                <Setter TargetName="Hdr" Property="TextElement.Foreground" Value="White" />
+                                <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                                <Setter TargetName="Hdr" Property="TextElement.Foreground" Value="{DynamicResource ThemeText}" />
                                 <Setter TargetName="Hdr" Property="TextElement.FontWeight" Value="SemiBold" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -350,46 +343,28 @@
                                 <ColumnDefinition Width="236" />
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
-                            <Border BorderBrush="#12FFFFFF" BorderThickness="0,0,1,0">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                        <GradientStop Color="#141920" Offset="0" />
-                                        <GradientStop Color="#0B0D11" Offset="1" />
-                                    </LinearGradientBrush>
-                                </Border.Background>
+                            <Border BorderBrush="{DynamicResource ThemeTint12}" BorderThickness="0,0,1,0" Background="{DynamicResource ThemeSidebarBrush}">
                                 <DockPanel Margin="14,20,14,14">
                                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="6,0,0,26">
                                         <Image Source="/Assets/app.png" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality" />
                                         <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock Text="Oyun Çevirmen" FontFamily="{StaticResource DisplayFont}" FontSize="16.5" FontWeight="SemiBold" Foreground="White" />
-                                            <TextBlock Text="İngilizce → Türkçe, anında" FontSize="11.5" Foreground="#99FFFFFF" Margin="0,1,0,0" />
+                                            <TextBlock Text="Oyun Çevirmen" FontFamily="{StaticResource DisplayFont}" FontSize="16.5" FontWeight="SemiBold" Foreground="{DynamicResource ThemeText}" />
+                                            <TextBlock Text="İngilizce → Türkçe, anında" FontSize="11.5" Foreground="{DynamicResource ThemeTint99}" Margin="0,1,0,0" />
                                         </StackPanel>
                                     </StackPanel>
                                     <Grid VerticalAlignment="Top">
                                         <Canvas>
                                             <Border x:Name="Indicator" Visibility="Collapsed" Width="{Binding ActualWidth, ElementName=NavHost}"
-                                                    CornerRadius="10" BorderThickness="1" BorderBrush="#262FD3A8">
-                                                <Border.Background>
-                                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                                                        <GradientStop Color="#302FD3A8" Offset="0" />
-                                                        <GradientStop Color="#0C3B82F6" Offset="1" />
-                                                    </LinearGradientBrush>
-                                                </Border.Background>
+                                                    CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource ThemeAccent26}" Background="{DynamicResource ThemeIndicatorBrush}">
                                                 <Border HorizontalAlignment="Left" VerticalAlignment="Center" Width="3" Height="18"
-                                                        CornerRadius="2" Margin="-1,0,0,0" Background="{StaticResource AccentBrush}" />
+                                                        CornerRadius="2" Margin="-1,0,0,0" Background="{DynamicResource AccentBrush}" />
                                             </Border>
                                         </Canvas>
                                         <StackPanel x:Name="NavHost" IsItemsHost="True" />
                                     </Grid>
                                 </DockPanel>
                             </Border>
-                            <Border Grid.Column="1" ClipToBounds="True">
-                                <Border.Background>
-                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0.4,1">
-                                        <GradientStop Color="#12161C" Offset="0" />
-                                        <GradientStop Color="#0D0F13" Offset="1" />
-                                    </LinearGradientBrush>
-                                </Border.Background>
+                            <Border Grid.Column="1" ClipToBounds="True" Background="{DynamicResource ThemeContentBrush}">
                                 <ContentPresenter x:Name="PART_SelectedContentPresenter" ContentSource="SelectedContent" />
                             </Border>
                         </Grid>
@@ -405,88 +380,47 @@
             <!-- ================= ANA SAYFA ================= -->
             <TabItem Header="Ana Sayfa" Tag="ana" ui:Nav.Icon="&#xE80F;">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="32,26,32,28">
-                        <!-- Karşılama kartı -->
-                        <Border CornerRadius="22" ClipToBounds="True">
-                            <Border.Background>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-                                    <GradientStop Color="#0E8C73" Offset="0" />
-                                    <GradientStop Color="#136B8E" Offset="0.55" />
-                                    <GradientStop Color="#1C3E91" Offset="1" />
-                                </LinearGradientBrush>
-                            </Border.Background>
-                            <Grid>
-                                <Ellipse Width="420" Height="420" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-210,-140,0" IsHitTestVisible="False">
-                                    <Ellipse.Fill>
-                                        <RadialGradientBrush>
-                                            <GradientStop Color="#34FFFFFF" Offset="0" />
-                                            <GradientStop Color="#00FFFFFF" Offset="1" />
-                                        </RadialGradientBrush>
-                                    </Ellipse.Fill>
-                                </Ellipse>
-                                <Grid Margin="28,26">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="250" />
-                                    </Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,24,0">
-                                        <Border Background="#2A000000" CornerRadius="20" Padding="10,4,12,5" HorizontalAlignment="Left">
-                                            <StackPanel Orientation="Horizontal">
-                                                <Ellipse x:Name="HeroDot" Width="7" Height="7" Fill="#7CF5D3" VerticalAlignment="Center" />
-                                                <TextBlock x:Name="HeroState" Text="Hazır" Margin="7,0,0,0" FontSize="12" FontWeight="SemiBold" Foreground="White" />
-                                            </StackPanel>
-                                        </Border>
-                                        <TextBlock Text="Oyununu Türkçe oyna." FontFamily="{StaticResource DisplayFont}" FontSize="32" FontWeight="Bold"
-                                                   Foreground="White" Margin="0,14,0,6" TextWrapping="Wrap" />
-                                        <TextBlock Foreground="#E6FFFFFF" FontSize="14" TextWrapping="Wrap" MaxWidth="470" HorizontalAlignment="Left"
-                                                   Text="Kısayola bas; ekrandaki bütün İngilizce yazılar Türkçesiyle tam üstüne yazılsın. Menüye ya da başka ekrana geçince yeni yazılar da kendiliğinden çevrilir; kapatmak için kısayola yeniden bas." />
-                                        <WrapPanel Margin="0,22,0,0">
-                                            <Button x:Name="BtnScreen" Style="{StaticResource HeroPrimary}" Click="BtnScreen_Click" Margin="0,0,10,8">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE7F4;" />
-                                                    <TextBlock x:Name="ScreenTitle" Text="Ekranı çevir" FontSize="14.5" Margin="10,0,12,0" VerticalAlignment="Center" />
-                                                    <Border Style="{StaticResource Keycap}" Background="#100B1F1B" BorderBrush="#300B1F1B">
-                                                        <TextBlock x:Name="KeyScreen" Style="{StaticResource KeycapText}" />
-                                                    </Border>
-                                                </StackPanel>
-                                            </Button>
-                                            <Button x:Name="BtnLive" Style="{StaticResource HeroGhost}" Click="BtnLive_Click" Margin="0,0,10,8">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock x:Name="LiveGlyph" Style="{StaticResource Glyph}" Text="&#xE768;" />
-                                                    <TextBlock x:Name="LiveTitle" Text="Canlı altyazı" FontSize="14.5" Margin="10,0,12,0" VerticalAlignment="Center" />
-                                                    <Border Style="{StaticResource Keycap}">
-                                                        <TextBlock x:Name="KeyLive" Style="{StaticResource KeycapText}" />
-                                                    </Border>
-                                                </StackPanel>
-                                            </Button>
-                                        </WrapPanel>
+                    <Grid Margin="28,22,28,26">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- Başlık: durum ve Nasıl çalışır? -->
+                        <DockPanel Margin="0,0,0,18">
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                <Border Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="1" CornerRadius="17" Padding="12,7,14,8" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Ellipse x:Name="HeroDot" Width="8" Height="8" Fill="#6B7280" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="HeroState" Text="Hazır" Margin="8,0,0,0" FontSize="12.5" FontWeight="SemiBold" MaxWidth="300" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
-                                    <Border Grid.Column="1" VerticalAlignment="Top" Background="#2E000000" CornerRadius="16" Padding="16"
-                                            BorderBrush="#26FFFFFF" BorderThickness="1">
-                                        <StackPanel>
-                                            <TextBlock Style="{StaticResource Caps}" Opacity="0.75" Foreground="White" Text="OYUN" />
-                                            <ComboBox x:Name="HomeProfile" Margin="0,8,0,10" HorizontalAlignment="Stretch"
-                                                      DisplayMemberPath="Name" SelectedValuePath="Id" SelectionChanged="HomeProfile_Changed" />
-                                            <Button Style="{StaticResource PressButton}" ui:Nav.Radius="10" Padding="12,7" Background="#1AFFFFFF"
-                                                    BorderBrush="#2EFFFFFF" HorizontalAlignment="Left" Click="GoProfiles_Click">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock Style="{StaticResource Glyph}" FontSize="13" Text="&#xE70F;" />
-                                                    <TextBlock Text="Hazır yamalar" Margin="8,0,0,0" FontSize="13" />
-                                                </StackPanel>
-                                            </Button>
-                                            <TextBlock x:Name="EngineSummary" Foreground="White" FontSize="12" Opacity="0.78" TextWrapping="Wrap"
-                                                       LineHeight="19" Margin="0,14,0,0" />
-                                        </StackPanel>
-                                    </Border>
-                                </Grid>
-                            </Grid>
-                        </Border>
+                                </Border>
+                                <Button Style="{StaticResource PressButton}" ui:Nav.Radius="11" Margin="10,0,0,0" Padding="15,9" Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}"
+                                        Click="HowItWorks_Click" ToolTip="Adım adım anlatım">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Glyph}" FontSize="14" Foreground="{DynamicResource ThemeAccentText}" Text="&#xE897;" />
+                                        <TextBlock Text="Nasıl çalışır?" Margin="9,0,0,0" FontSize="13" FontWeight="SemiBold" />
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <StackPanel>
+                                <TextBlock Text="Oyununu Türkçe oyna." FontFamily="{StaticResource DisplayFont}" FontSize="27" FontWeight="Bold" />
+                                <TextBlock Margin="0,3,0,0" FontSize="13.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap"
+                                           Text="PS5'teki ya da bilgisayardaki İngilizce yazıları okur, anında Türkçe altyazıya çevirir." />
+                                <StackPanel x:Name="OnlinePanel" Orientation="Horizontal" Margin="1,8,0,0" Visibility="Collapsed"
+                                            ToolTip="Uygulama açıkken her birkaç dakikada bir yalnız rastgele bir numara gönderilir; kişisel bilgi gitmez. Hakkında sayfasından kapatabilirsiniz.">
+                                    <Ellipse x:Name="OnlineDot" Width="7" Height="7" Fill="{DynamicResource ThemeAccent}" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="OnlineText" Margin="8,0,0,0" FontSize="12.5" Foreground="{DynamicResource ThemeMuted}" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </StackPanel>
+                        </DockPanel>
 
                         <!-- Hesap -->
-                        <Border x:Name="AccountCard" Style="{StaticResource Card}" Margin="0,14,0,0" Visibility="Collapsed">
+                        <Border x:Name="AccountCard" Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,14" Visibility="Collapsed">
                             <DockPanel>
-                                <Border Width="40" Height="40" CornerRadius="20" Background="#1F2FD3A8" Margin="0,0,14,0" DockPanel.Dock="Left">
-                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" Foreground="#5FE6C2" />
+                                <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource ThemeAccent1F}" Margin="0,0,14,0" DockPanel.Dock="Left">
+                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" Foreground="{DynamicResource ThemeAccentText}" />
                                 </Border>
                                 <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                                     <Button x:Name="AccountButton" Content="Giriş yap / Kayıt ol" Style="{DynamicResource AccentButtonStyle}" Click="Account_Click" />
@@ -499,86 +433,198 @@
                             </DockPanel>
                         </Border>
 
-                        <!-- Hızlı işlemler -->
-                        <TextBlock Style="{StaticResource H2}" Text="Hızlı işlemler" />
-                        <UniformGrid Columns="4" Margin="0,0,-12,0">
-                            <Button x:Name="BtnLiveScreen" Style="{StaticResource Tile}" Click="BtnLiveScreen_Click">
-                                <StackPanel>
-                                    <Border Style="{StaticResource IconChip}" Background="#262FD3A8">
-                                        <TextBlock x:Name="LiveScreenGlyph" Style="{StaticResource Glyph}" FontSize="18" Foreground="#5FE6C2" Text="&#xE740;" />
-                                    </Border>
-                                    <TextBlock x:Name="LiveScreenTitle" Text="Canlı tam ekran" FontSize="14.5" FontWeight="SemiBold" Margin="0,14,0,3" TextWrapping="Wrap" />
-                                    <TextBlock Text="Tüm ekranı sürekli okur ve çevirir." FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
-                                    <Border Style="{StaticResource Keycap}" Margin="0,14,0,0">
-                                        <TextBlock x:Name="KeyLiveScreen" Style="{StaticResource KeycapText}" />
-                                    </Border>
-                                </StackPanel>
-                            </Button>
-                            <Button Style="{StaticResource Tile}" Click="BtnVision_Click">
-                                <StackPanel>
-                                    <Border Style="{StaticResource IconChip}" Background="#26A78BFA">
-                                        <TextBlock Style="{StaticResource Glyph}" FontSize="18" Foreground="#C4B5FD" Text="&#xE945;" />
-                                    </Border>
-                                    <TextBlock Text="Gemini görsel çeviri" FontSize="14.5" FontWeight="SemiBold" Margin="0,14,0,3" TextWrapping="Wrap" />
-                                    <TextBlock Text="Görüntüyü doğrudan yapay zekâ okur." FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
-                                    <Border Style="{StaticResource Keycap}" Margin="0,14,0,0">
-                                        <TextBlock x:Name="KeyVision" Style="{StaticResource KeycapText}" />
-                                    </Border>
-                                </StackPanel>
-                            </Button>
-                            <Button Style="{StaticResource Tile}" Click="BtnRegion_Click">
-                                <StackPanel>
-                                    <Border Style="{StaticResource IconChip}" Background="#26FBBF24">
-                                        <TextBlock Style="{StaticResource Glyph}" FontSize="18" Foreground="#FCD34D" Text="&#xE7A8;" />
-                                    </Border>
-                                    <TextBlock Text="Okuma bölgesi" FontSize="14.5" FontWeight="SemiBold" Margin="0,14,0,3" TextWrapping="Wrap" />
-                                    <TextBlock Text="Altyazının çıktığı alanı çiz." FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
-                                    <Border Style="{StaticResource Keycap}" Margin="0,14,0,0">
-                                        <TextBlock x:Name="KeyRegion" Style="{StaticResource KeycapText}" />
-                                    </Border>
-                                </StackPanel>
-                            </Button>
-                            <Button Style="{StaticResource Tile}" Click="BtnSample_Click">
-                                <StackPanel>
-                                    <Border Style="{StaticResource IconChip}" Background="#2660A5FA">
-                                        <TextBlock Style="{StaticResource Glyph}" FontSize="18" Foreground="#93C5FD" Text="&#xE890;" />
-                                    </Border>
-                                    <TextBlock Text="Örnek göster" FontSize="14.5" FontWeight="SemiBold" Margin="0,14,0,3" TextWrapping="Wrap" />
-                                    <TextBlock Text="Çevirinin oyunda nasıl duracağını gör." FontSize="12" Opacity="0.6" TextWrapping="Wrap" />
-                                    <Border Style="{StaticResource Keycap}" Margin="0,14,0,0">
-                                        <TextBlock Style="{StaticResource KeycapText}" Text="Dene" />
-                                    </Border>
-                                </StackPanel>
-                            </Button>
-                        </UniformGrid>
-
-                        <!-- Son çeviri ve olaylar -->
-                        <Grid Margin="0,12,0,0">
+                        <Grid x:Name="HomeGrid" Grid.Row="2" SizeChanged="HomeGrid_SizeChanged">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1.2*" />
-                                <ColumnDefinition Width="12" />
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition x:Name="HomeGapCol" Width="18" />
+                                <ColumnDefinition x:Name="HomeSideCol" Width="364" />
                             </Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource Card}" Margin="0">
-                                <DockPanel>
-                                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                                        <Button DockPanel.Dock="Right" Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="10,5" Click="CopyLast_Click" ToolTip="Kopyala">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Style="{StaticResource Glyph}" FontSize="12.5" Text="&#xE8C8;" />
-                                                <TextBlock Text="Kopyala" Margin="7,0,0,0" FontSize="12.5" />
-                                            </StackPanel>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <!-- ===== Sol: önizleme, başlat, kısayollar ===== -->
+                            <StackPanel>
+                                <Grid>
+                                    <ui:RegionEditor x:Name="HomePreview" ReadOnly="True" CornerRadius="18" MaxHeight="430" />
+                                    <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" BorderThickness="1"
+                                            CornerRadius="9" Padding="10,5,11,6" IsHitTestVisible="False">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse x:Name="HomeLiveDot" Width="8" Height="8" Fill="#6B7280" VerticalAlignment="Center" />
+                                            <TextBlock x:Name="HomeSourceText" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" Text="ÖNİZLEME" />
+                                        </StackPanel>
+                                    </Border>
+                                    <Border x:Name="HomeResBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="12" Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}"
+                                            BorderThickness="1" CornerRadius="9" Padding="10,5,11,6" IsHitTestVisible="False" Visibility="Collapsed">
+                                        <TextBlock x:Name="HomeResText" FontSize="12" FontWeight="SemiBold" />
+                                    </Border>
+                                    <Border x:Name="HomeBubble" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="40,0,40,0" MaxWidth="640"
+                                            Background="{DynamicResource ThemeChipStrong}" BorderBrush="{DynamicResource ThemeAccent55}" BorderThickness="1" CornerRadius="12" Padding="16,10" IsHitTestVisible="False" Visibility="Collapsed">
+                                        <TextBlock x:Name="HomeBubbleText" FontSize="15.5" TextWrapping="Wrap" TextAlignment="Center" LineHeight="22" />
+                                    </Border>
+                                    <!-- Görüntü yokken: nerede oynadığını sor, ona göre yönlendir -->
+                                    <Border x:Name="HomeWhere" CornerRadius="18" Visibility="Collapsed" Background="{DynamicResource ThemeWhereBg}">
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24">
+                                            <TextBlock Text="Nerede oynuyorsun?" FontFamily="{StaticResource DisplayFont}" FontSize="26" FontWeight="Bold" HorizontalAlignment="Center" />
+                                            <TextBlock x:Name="HomeWhereText" Margin="0,6,0,18" FontSize="13" Foreground="{DynamicResource ThemeMuted}" HorizontalAlignment="Center"
+                                                       TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
+                                                       Text="Seç, gerisini adım adım gösterelim." />
+                                            <WrapPanel HorizontalAlignment="Center">
+                                                <Button x:Name="WherePs5" Style="{StaticResource PressButton}" ui:Nav.Radius="14" Margin="5" Padding="16,12" MinWidth="150"
+                                                        Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}" Click="WherePs5_Click">
+                                                    <StackPanel>
+                                                        <TextBlock Style="{StaticResource Glyph}" FontSize="22" Foreground="{DynamicResource ThemeAccent}" Text="&#xE7FC;" HorizontalAlignment="Center" />
+                                                        <TextBlock Text="PS5 · TV'de" Margin="0,8,0,0" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                                        <TextBlock Text="Remote Play ile" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" HorizontalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button x:Name="WherePc" Style="{StaticResource PressButton}" ui:Nav.Radius="14" Margin="5" Padding="16,12" MinWidth="150"
+                                                        Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}" Click="WherePc_Click">
+                                                    <StackPanel>
+                                                        <TextBlock Style="{StaticResource Glyph}" FontSize="22" Foreground="{DynamicResource ThemeAccent}" Text="&#xE7F4;" HorizontalAlignment="Center" />
+                                                        <TextBlock Text="PC" Margin="0,8,0,0" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                                        <TextBlock Text="Pencerede ya da bir alanda" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" HorizontalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Button>
+                                                <Button x:Name="WhereFull" Style="{StaticResource PressButton}" ui:Nav.Radius="14" Margin="5" Padding="16,12" MinWidth="150"
+                                                        Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}" Click="WhereFull_Click">
+                                                    <StackPanel>
+                                                        <TextBlock Style="{StaticResource Glyph}" FontSize="22" Foreground="{DynamicResource ThemeAccent}" Text="&#xE740;" HorizontalAlignment="Center" />
+                                                        <TextBlock Text="PC tam ekran" Margin="0,8,0,0" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                                        <TextBlock Text="Bütün ekran okunur" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" HorizontalAlignment="Center" />
+                                                    </StackPanel>
+                                                </Button>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                    <Button HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12" Style="{StaticResource PressButton}" ui:Nav.Radius="9"
+                                            Padding="11,6" Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" Click="GoRegion_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Glyph}" FontSize="13" Text="&#xE7A8;" />
+                                            <TextBlock Text="Alanı değiştir" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Button>
+                                </Grid>
+
+                                <!-- Başlatma -->
+                                <Grid Margin="0,14,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="1.25*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel VerticalAlignment="Bottom">
+                                        <!-- Türkçe dublaj -->
+                                        <Border Background="{DynamicResource ThemeDubBrush}" BorderBrush="#558B5CF6" BorderThickness="1" CornerRadius="12" Padding="10,8" Margin="0,0,0,8">
+                                            <DockPanel>
+                                                <Border Width="30" Height="30" CornerRadius="9" Background="#2E8B5CF6" DockPanel.Dock="Left">
+                                                    <TextBlock Style="{StaticResource Glyph}" FontSize="15" Foreground="#C4B5FD" Text="&#xE720;" />
+                                                </Border>
+                                                <CheckBox x:Name="HomeDubbing" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,0,0" MinWidth="0" Padding="0" Cursor="Hand"
+                                                          Checked="HomeDubbing_Changed" Unchecked="HomeDubbing_Changed" ToolTip="Türkçe dublajı aç / kapat">
+                                                    <CheckBox.Template>
+                                                        <ControlTemplate TargetType="CheckBox">
+                                                            <Border x:Name="Track" Width="40" Height="22" CornerRadius="11" Background="{DynamicResource ThemeTrack}" BorderBrush="{DynamicResource ThemeBorderStrong}" BorderThickness="1">
+                                                                <Ellipse x:Name="Knob" Width="14" Height="14" Fill="#9AA3B2" HorizontalAlignment="Left" Margin="4,0" />
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsChecked" Value="True">
+                                                                    <Setter TargetName="Track" Property="Background" Value="#8B5CF6" />
+                                                                    <Setter TargetName="Track" Property="BorderBrush" Value="#A78BFA" />
+                                                                    <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                                                                    <Setter TargetName="Knob" Property="Fill" Value="White" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </CheckBox.Template>
+                                                </CheckBox>
+                                                <Button x:Name="HomePcAudio" DockPanel.Dock="Right" Style="{StaticResource PressButton}" ui:Nav.Radius="8" Width="30" Height="28" Padding="0"
+                                                        Background="{DynamicResource ThemeTint12}" BorderThickness="0" Click="HomePcAudio_Click">
+                                                    <TextBlock x:Name="HomePcAudioGlyph" Style="{StaticResource Glyph}" FontSize="14" Text="&#xE74F;" />
+                                                </Button>
+                                                <StackPanel Margin="10,0,6,0" VerticalAlignment="Center" MinWidth="0">
+                                                    <TextBlock Text="Türkçe dublaj" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="Ücretsiz · capiche.gg" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </Border>
+                                        <Button x:Name="StartPs5" Style="{StaticResource PressButton}" ui:Nav.Radius="15" Padding="14,13" BorderBrush="{DynamicResource ThemeAccent55}" Background="{DynamicResource ThemeHeroBrush}" Foreground="White"
+                                                HorizontalContentAlignment="Stretch" Click="StartPs5_Click">
+                                            <DockPanel>
+                                                <Border Style="{StaticResource IconChip}" Background="{DynamicResource ThemeTint26}" DockPanel.Dock="Left">
+                                                    <TextBlock Style="{StaticResource Glyph}" FontSize="19" Text="&#xE7FC;" />
+                                                </Border>
+                                                <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <TextBlock x:Name="StartPs5Title" Text="PS5'te başlat" FontSize="15" FontWeight="Bold" />
+                                                        <Border x:Name="StartPs5Badge" Style="{StaticResource Keycap}" Margin="8,0,0,0" Background="#33000000" BorderBrush="{DynamicResource ThemeTint33}" Visibility="Collapsed">
+                                                            <TextBlock Style="{StaticResource KeycapText}" Text="Durdur" />
+                                                        </Border>
+                                                    </StackPanel>
+                                                    <TextBlock x:Name="StartPs5Sub" Text="Remote Play ile bağlanır" FontSize="12" Foreground="#D8F5EE" TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                            </DockPanel>
                                         </Button>
-                                        <TextBlock Style="{StaticResource Caps}" Text="SON ÇEVİRİ" VerticalAlignment="Center" />
-                                    </DockPanel>
-                                    <StackPanel>
-                                        <TextBlock x:Name="LastTr" FontFamily="{StaticResource DisplayFont}" FontSize="20" TextWrapping="Wrap" Text="Henüz çeviri yok." />
-                                        <TextBlock x:Name="LastEn" Style="{StaticResource Note}" Margin="0,8,0,0" />
                                     </StackPanel>
-                                </DockPanel>
-                            </Border>
-                            <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0" Padding="18,16,8,10">
-                                <DockPanel>
-                                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource Caps}" Text="OLAYLAR" Margin="0,0,0,8" />
+                                    <Button x:Name="StartPc" Grid.Column="2" VerticalAlignment="Bottom" Style="{StaticResource PressButton}" ui:Nav.Radius="15" Padding="14,13"
+                                            Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}" HorizontalContentAlignment="Stretch" Click="StartPc_Click">
+                                        <DockPanel>
+                                            <Border Style="{StaticResource IconChip}" Background="#2260A5FA" DockPanel.Dock="Left">
+                                                <TextBlock Style="{StaticResource Glyph}" FontSize="19" Foreground="#93C5FD" Text="&#xE7F4;" />
+                                            </Border>
+                                            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="LiveTitle" Text="PC'de başlat" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="StartPcSub" Text="Seçtiğin alanı okur" FontSize="12" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                    <Button x:Name="StartFull" Grid.Column="4" VerticalAlignment="Bottom" Style="{StaticResource PressButton}" ui:Nav.Radius="15" Padding="14,13"
+                                            Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}" HorizontalContentAlignment="Stretch" Click="StartFull_Click">
+                                        <DockPanel>
+                                            <Border Style="{StaticResource IconChip}" Background="#22A78BFA" DockPanel.Dock="Left">
+                                                <TextBlock Style="{StaticResource Glyph}" FontSize="19" Foreground="#C4B5FD" Text="&#xE740;" />
+                                            </Border>
+                                            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="LiveScreenTitle" Text="PC tam ekran" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="StartFullSub" Text="Bütün ekranı okur" FontSize="12" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                </Grid>
+
+                                <!-- Küçük işler -->
+                                <UniformGrid Rows="1" Margin="-4,12,-4,0">
+                                    <Button Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="10,8" Margin="4,0,4,8" Background="{DynamicResource ThemeSurfaceAlt}" BorderBrush="{DynamicResource ThemeBorder}" Click="BtnRegion_Click" x:Name="HomeBtnRegion">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" FontSize="13" Foreground="{DynamicResource ThemeMuted}" Text="&#xE7A8;" />
+                                            <TextBlock Text="Okuma alanını seç" Margin="8,0,0,0" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="10,8" Margin="4,0,4,8" Background="{DynamicResource ThemeSurfaceAlt}" BorderBrush="{DynamicResource ThemeBorder}" Click="HomePlaceSubtitle_Click"
+                                            ToolTip="Türkçe altyazının çıkacağı pencereyi ekranda sürükleyip istediğin yere bırak; bitince çift tıkla.">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" FontSize="13" Foreground="{DynamicResource ThemeMuted}" Text="&#xE8B3;" />
+                                            <TextBlock x:Name="HomePlaceText" Text="Altyazı yerini ayarla" Margin="8,0,0,0" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="10,8" Margin="4,0,4,8" Background="{DynamicResource ThemeSurfaceAlt}" BorderBrush="{DynamicResource ThemeBorder}" Click="BtnScreen_Click" x:Name="HomeBtnScreen">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" FontSize="13" Foreground="{DynamicResource ThemeMuted}" Text="&#xE8B9;" />
+                                            <TextBlock x:Name="ScreenTitle" Text="Tek seferlik çevir" Margin="8,0,0,0" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="10,8" Margin="4,0,4,8" Background="{DynamicResource ThemeSurfaceAlt}" BorderBrush="{DynamicResource ThemeBorder}" Click="BtnSample_Click">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" FontSize="13" Foreground="{DynamicResource ThemeMuted}" Text="&#xE890;" />
+                                            <TextBlock Text="Örnek göster" Margin="8,0,0,0" FontSize="12.5" TextTrimming="CharacterEllipsis" />
+                                        </DockPanel>
+                                    </Button>
+                                </UniformGrid>
+
+                                <Expander x:Name="HomeEvents" Margin="0,4,0,0" Header="Olaylar">
                                     <ListBox x:Name="LogList" Height="150" FontSize="12.5" Background="Transparent" BorderThickness="0" Padding="0"
                                              ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                                         <ListBox.ItemTemplate>
@@ -593,10 +639,144 @@
                                             </Style>
                                         </ListBox.ItemContainerStyle>
                                     </ListBox>
-                                </DockPanel>
-                            </Border>
+                                </Expander>
+                            </StackPanel>
+
+                            <!-- ===== Sağ: durum, güncelleme, sayaçlar, son çeviri ===== -->
+                            <StackPanel x:Name="HomeSide" Grid.Column="2">
+                                <UniformGrid x:Name="HomeCards" Columns="2" Margin="-5,-5,-5,7">
+                                    <Button x:Name="CardPs5" Style="{StaticResource PressButton}" ui:Nav.Radius="16" Margin="5" Padding="13,12" Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" Click="CardPs5_Click">
+                                        <DockPanel>
+                                            <Border Width="38" Height="38" CornerRadius="11" Background="{DynamicResource ThemeAccent22}" DockPanel.Dock="Left" VerticalAlignment="Top">
+                                                <TextBlock Style="{StaticResource Glyph}" FontSize="17" Foreground="{DynamicResource ThemeAccentText}" Text="&#xE7FC;" />
+                                            </Border>
+                                            <StackPanel Margin="11,0,0,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="PS5" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" />
+                                                    <Ellipse x:Name="CardPs5Dot" Width="6" Height="6" Margin="6,0,0,0" Fill="#6B7280" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock x:Name="CardPs5Value" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="CardPs5Sub" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                    <Button x:Name="CardScreen" Style="{StaticResource PressButton}" ui:Nav.Radius="16" Margin="5" Padding="13,12" Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" Click="GoRegion_Click">
+                                        <DockPanel>
+                                            <Border Width="38" Height="38" CornerRadius="11" Background="#223B82F6" DockPanel.Dock="Left" VerticalAlignment="Top">
+                                                <TextBlock Style="{StaticResource Glyph}" FontSize="17" Foreground="#93C5FD" Text="&#xE7F4;" />
+                                            </Border>
+                                            <StackPanel Margin="11,0,0,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Kaynak" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" />
+                                                    <Ellipse Width="6" Height="6" Margin="6,0,0,0" Fill="{DynamicResource ThemeAccent}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock x:Name="CardScreenValue" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="CardScreenSub" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                    <Button x:Name="CardSub" Style="{StaticResource PressButton}" ui:Nav.Radius="16" Margin="5" Padding="13,12" Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" Click="CardSub_Click">
+                                        <DockPanel>
+                                            <Border Width="38" Height="38" CornerRadius="11" Background="#22F5B83D" DockPanel.Dock="Left" VerticalAlignment="Top">
+                                                <TextBlock Style="{StaticResource Glyph}" FontSize="17" Foreground="#F8CD6B" Text="&#xE8D2;" />
+                                            </Border>
+                                            <StackPanel Margin="11,0,0,0">
+                                                <TextBlock Text="Altyazı" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" />
+                                                <TextBlock x:Name="CardSubValue" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="CardSubSub" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                    <Button x:Name="CardEngine" Style="{StaticResource PressButton}" ui:Nav.Radius="16" Margin="5" Padding="13,12" Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}"
+                                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" Click="CardEngine_Click">
+                                        <DockPanel>
+                                            <Border Width="38" Height="38" CornerRadius="11" Background="#22A78BFA" DockPanel.Dock="Left" VerticalAlignment="Top">
+                                                <TextBlock Style="{StaticResource Glyph}" FontSize="17" Foreground="#C4B5FD" Text="&#xE774;" />
+                                            </Border>
+                                            <StackPanel Margin="11,0,0,0">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="Çeviri" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" />
+                                                    <Ellipse Width="6" Height="6" Margin="6,0,0,0" Fill="{DynamicResource ThemeAccent}" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                                <TextBlock x:Name="CardEngineValue" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="EngineSummary" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                </UniformGrid>
+
+                                <!-- Güncelleme -->
+                                <Border x:Name="UpdateCard" Margin="0,0,0,12" Padding="16" CornerRadius="16" BorderBrush="#55F5B83D" BorderThickness="1" Visibility="Collapsed" Background="{DynamicResource ThemeUpdateBrush}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Glyph}" FontSize="15" Foreground="#F8CD6B" Text="&#xE896;" />
+                                            <TextBlock x:Name="UpdateTitle" Margin="10,0,0,0" FontSize="14.5" FontWeight="Bold" Foreground="#F8CD6B" />
+                                        </StackPanel>
+                                        <TextBlock Margin="0,6,0,12" FontSize="12.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap"
+                                                   Text="Arka planda indirildi. Kurmak birkaç saniye sürer, ayarların korunur." />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Style="{StaticResource PressButton}" ui:Nav.Radius="10" Padding="16,9" Background="#F5B83D" Foreground="#1D1503" BorderThickness="0"
+                                                    FontWeight="Bold" Content="Şimdi güncelle" Click="ApplyUpdate_Click" />
+                                            <Button x:Name="UpdateNotesButton" Style="{StaticResource PressButton}" ui:Nav.Radius="10" Padding="10,9" Margin="8,0,0,0" Background="Transparent"
+                                                    BorderThickness="0" Foreground="{DynamicResource ThemeText}" Click="UpdateNotes_Click">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock x:Name="UpdateNotesGlyph" Style="{StaticResource Glyph}" FontSize="10" Text="&#xE70D;" />
+                                                    <TextBlock Text="Neler değişti?" Margin="7,0,0,0" FontSize="12.5" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                        <TextBlock x:Name="UpdateNotes" Margin="0,10,0,0" FontSize="12.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Canlı akış -->
+                                <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,15">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource PressButton}" ui:Nav.Radius="7" Padding="6,2" Background="Transparent" BorderThickness="0"
+                                                    Foreground="{DynamicResource ThemeAccentText}" Click="ShowEvents_Click">
+                                                <TextBlock Text="Olaylar ›" FontSize="12" FontWeight="SemiBold" />
+                                            </Button>
+                                            <TextBlock Style="{StaticResource Caps}" Text="CANLI AKIŞ" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <UniformGrid Columns="3" Margin="0,10,0,0">
+                                            <StackPanel>
+                                                <TextBlock x:Name="StatLines" Text="0" FontSize="22" FontWeight="Bold" />
+                                                <TextBlock Text="satır / dk" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock x:Name="StatReady" Text="—" FontSize="22" FontWeight="Bold" />
+                                                <TextBlock Text="hazır çeviriden" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" />
+                                            </StackPanel>
+                                            <StackPanel>
+                                                <TextBlock x:Name="StatAvg" Text="—" FontSize="22" FontWeight="Bold" />
+                                                <TextBlock Text="ortalama süre" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" />
+                                            </StackPanel>
+                                        </UniformGrid>
+                                        <UniformGrid x:Name="HomeBars" Rows="1" Height="30" Margin="0,12,0,0" />
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Son çeviri -->
+                                <Border Style="{StaticResource Card}" Margin="0" Padding="16,15">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource PressButton}" ui:Nav.Radius="7" Padding="6,2" Background="Transparent" BorderThickness="0"
+                                                    Foreground="{DynamicResource ThemeAccentText}" Click="CopyLast_Click">
+                                                <TextBlock Text="Kopyala" FontSize="12" FontWeight="SemiBold" />
+                                            </Button>
+                                            <TextBlock Style="{StaticResource Caps}" Text="SON ÇEVİRİ" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <TextBlock x:Name="LastTr" Margin="0,9,0,0" FontSize="15" LineHeight="22" TextWrapping="Wrap" Text="Henüz çeviri yok." />
+                                        <TextBlock x:Name="LastEn" Margin="0,6,0,0" FontSize="12" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
                         </Grid>
-                    </StackPanel>
+                    </Grid>
                 </ScrollViewer>
             </TabItem>
 
@@ -625,14 +805,86 @@
                         </Grid>
                         <TextBlock Margin="28,4,0,0" Style="{StaticResource Note}" Text="Pencere başka pencerelerin arkasında kalabilir ama simge durumuna küçültülmemeli. Başlıkta geçen bir parça yazmanız yeterli (ör. 'PS Remote Play')." />
 
-                        <TextBlock Style="{StaticResource H2}" Text="Okuma bölgesi (canlı altyazı için)" />
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock x:Name="RegionText" Style="{StaticResource Field}" />
-                            <Button Content="Bölgeyi çiz" Click="BtnRegion_Click" />
-                            <Button Margin="8,0,0,0" Content="Alt yarı" Click="RegionPreset_Click" Tag="0.05,0.55,0.95,0.97" />
-                            <Button Margin="8,0,0,0" Content="Altyazı bandı" Click="RegionPreset_Click" Tag="0.15,0.72,0.85,0.96" />
-                            <Button Margin="8,0,0,0" Content="Üst bölge" Click="RegionPreset_Click" Tag="0.02,0.03,0.98,0.30" />
-                        </StackPanel>
+                        <TextBlock Style="{StaticResource H2}" Text="Okunacak alan — canlı görüntü" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Ellipse x:Name="PreviewDot" Width="8" Height="8" Fill="#6B788C" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="PreviewTitle" FontWeight="Bold" FontSize="12" Text="CANLI GÖRÜNTÜ" VerticalAlignment="Center" />
+                                        <TextBlock x:Name="CaptureSourceText" Margin="12,0,0,0" FontSize="12" Foreground="{DynamicResource ThemeMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="420" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1" x:Name="PreviewPs5" Margin="0,0,8,0" Content="🎮 PS5 görüntüsünü aktar" Click="PreviewPs5_Click" ToolTip="PS5 görüntüsünü uygulamanın içinden buraya getirir (PS5 ve İkinci Ekran sekmesinde bir kez eşleştirin)." />
+                                    <Button Grid.Column="2" x:Name="PreviewPause" Content="Duraklat" Click="PreviewPause_Click" />
+                                    <Button Grid.Column="3" Margin="8,0,0,0" Content="Ekranın üstünde çiz" Click="BtnRegion_Click" ToolTip="Eski yöntem: pencere gizlenir, bölgeyi oyunun üstünde fareyle çizersiniz." />
+                                </Grid>
+                                <ui:RegionEditor x:Name="RegionEdit" Margin="0,12,0,0" />
+                                <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                           Text="Kutuyu köşelerinden ya da kenarlarından çekerek boyutlandırın, ortasından tutup taşıyın ya da boş bir yere sürükleyerek yeni kutu çizin. Oyun (chiaki-ng, PS Remote Play) tam ekranda kalabilir: görüntüsü buraya gelir, oyuna geçmeniz gerekmez." />
+                                <WrapPanel Margin="0,10,0,0">
+                                    <Button Margin="0,0,8,6" Content="Altyazı bandı" Click="RegionPreset_Click" Tag="0.15,0.72,0.85,0.96" />
+                                    <Button Margin="0,0,8,6" Content="Geniş alt bant" Click="RegionPreset_Click" Tag="0.03,0.70,0.97,0.98" />
+                                    <Button Margin="0,0,8,6" Content="Alt yarı" Click="RegionPreset_Click" Tag="0.05,0.55,0.95,0.97" />
+                                    <Button Margin="0,0,8,6" Content="Üst bölge (görevler)" Click="RegionPreset_Click" Tag="0.02,0.03,0.98,0.30" />
+                                    <Button Margin="0,0,8,6" Content="Tüm görüntü" Click="RegionPreset_Click" Tag="0,0,1,1" />
+                                </WrapPanel>
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="44" />
+                                        <ColumnDefinition Width="24" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="44" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition />
+                                        <RowDefinition />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Style="{StaticResource Field}" Text="Üst" Width="36" />
+                                    <Slider x:Name="RegTop" Grid.Column="1" Minimum="0" Maximum="100" ValueChanged="RegionSlider_Changed" />
+                                    <TextBlock x:Name="RegTopText" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right" Foreground="{DynamicResource ThemeAccentText}" />
+                                    <TextBlock Grid.Column="4" Style="{StaticResource Field}" Text="Alt" Width="36" />
+                                    <Slider x:Name="RegBottom" Grid.Column="5" Minimum="0" Maximum="100" ValueChanged="RegionSlider_Changed" />
+                                    <TextBlock x:Name="RegBottomText" Grid.Column="6" VerticalAlignment="Center" TextAlignment="Right" Foreground="{DynamicResource ThemeAccentText}" />
+                                    <TextBlock Grid.Row="1" Style="{StaticResource Field}" Text="Sol" Width="36" />
+                                    <Slider x:Name="RegLeft" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="100" ValueChanged="RegionSlider_Changed" />
+                                    <TextBlock x:Name="RegLeftText" Grid.Row="1" Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right" Foreground="{DynamicResource ThemeAccentText}" />
+                                    <TextBlock Grid.Row="1" Grid.Column="4" Style="{StaticResource Field}" Text="Sağ" Width="36" />
+                                    <Slider x:Name="RegRight" Grid.Row="1" Grid.Column="5" Minimum="0" Maximum="100" ValueChanged="RegionSlider_Changed" />
+                                    <TextBlock x:Name="RegRightText" Grid.Row="1" Grid.Column="6" VerticalAlignment="Center" TextAlignment="Right" Foreground="{DynamicResource ThemeAccentText}" />
+                                </Grid>
+                                <TextBlock x:Name="RegionText" Style="{StaticResource Note}" Margin="0,4,0,0" />
+                                <Border Margin="0,12,0,0" Background="{DynamicResource ThemeSurfaceAlt}" CornerRadius="8" Padding="14,10">
+                                    <StackPanel>
+                                        <TextBlock FontWeight="SemiBold" FontSize="12.5" Text="Son okunan ve çevrilen" />
+                                        <Grid Margin="0,6,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="16" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" Text="Oyunda (İngilizce)" />
+                                                <TextBlock x:Name="PrevEn" TextWrapping="Wrap" Foreground="{DynamicResource ThemeMuted}" Text="Okunan yazı burada görünür" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="2">
+                                                <TextBlock FontSize="11.5" Foreground="{DynamicResource ThemeAccentText}" Text="Türkçe" />
+                                                <TextBlock x:Name="PrevTr" TextWrapping="Wrap" FontWeight="SemiBold" Text="Çevirisi burada görünür" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
                         <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                             <TextBlock Style="{StaticResource Field}" Text="Canlı okuma hızı (kare/sn)" />
                             <Slider x:Name="FpsSlider" Width="220" Minimum="1" Maximum="10" TickFrequency="1" IsSnapToTickEnabled="True" Value="{Binding LiveFps}" />
@@ -768,8 +1020,8 @@
                                     </Grid.ColumnDefinitions>
                                     <Button x:Name="OllamaSetupButton" Style="{StaticResource HeroPrimary}" Padding="18,10" Click="SetupOllama_Click">
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Style="{StaticResource Glyph}" FontSize="14" Text="&#xE896;" Foreground="#0D0F13" />
-                                            <TextBlock x:Name="OllamaSetupText" Margin="8,0,0,0" FontWeight="SemiBold" Foreground="#0D0F13" Text="Tek tıkla kur ve hazırla" />
+                                            <TextBlock Style="{StaticResource Glyph}" FontSize="14" Text="&#xE896;" Foreground="{DynamicResource ThemeOnAccent}" />
+                                            <TextBlock x:Name="OllamaSetupText" Margin="8,0,0,0" FontWeight="SemiBold" Foreground="{DynamicResource ThemeOnAccent}" Text="Tek tıkla kur ve hazırla" />
                                         </StackPanel>
                                     </Button>
                                     <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
@@ -896,8 +1148,8 @@
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <Border Width="32" Height="32" CornerRadius="9" Background="#1A2FD6A8" VerticalAlignment="Center">
-                                                <TextBlock Text="&#xE7FC;" FontFamily="Segoe Fluent Icons" FontSize="16" Foreground="#2FD6A8"
+                                            <Border Width="32" Height="32" CornerRadius="9" Background="{DynamicResource ThemeAccent1A}" VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE7FC;" FontFamily="Segoe Fluent Icons" FontSize="16" Foreground="{DynamicResource ThemeAccent}"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Border>
                                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
@@ -974,15 +1226,61 @@
             </TabItem>
 
             <!-- ================= GÖRÜNÜM ================= -->
-            <TabItem Header="Görünüm" ui:Nav.Icon="&#xE790;" Tag="gorunum">
+            <TabItem Header="Görünüm &amp; Altyazı" ui:Nav.Icon="&#xE790;" Tag="gorunum">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="32,26,32,28">
                         <TextBlock Style="{StaticResource H1}" Text="Altyazı görünümü" />
                         <TextBlock Style="{StaticResource Note}" Text="Canlı altyazı çevirisinin nasıl görüneceği. Değişiklikler aşağıdaki önizlemede ve ekrandaki altyazıda hemen görünür." />
 
+                        <!-- Altyazının çıkacağı yer: oyunun üstü ya da başka ekrandaki ayrı pencere -->
+                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock FontWeight="SemiBold" FontSize="15.5" Text="Altyazı nerede görünsün?" />
+                                <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="Oyunu ana monitörde oynarken Türkçe altyazıyı başka bir ekrandan okuyabilirsiniz: ikinci monitör, kasa içindeki Lian Li gibi küçük ekran ya da monitörün bir köşesi. Ayrı altyazı penceresini açın, aşağıdaki haritada kutuyu istediğiniz ekrana sürükleyip bırakın." />
+                                <WrapPanel Margin="0,10,0,0">
+                                    <CheckBox x:Name="SubWinToggle" Margin="0,0,28,0" Content="Ayrı altyazı penceresini kullan" IsChecked="{Binding SubtitleWindow.Enabled}" Checked="SubWin_Changed" Unchecked="SubWin_Changed" />
+                                    <CheckBox x:Name="SubWinOnGame" Content="Oyunun üstünde de göster" IsChecked="{Binding SubtitleWindow.AlsoOnGame}" Checked="SubWin_Changed" Unchecked="SubWin_Changed" />
+                                </WrapPanel>
+                                <ui:MonitorMap x:Name="ScreenMap" Height="250" Margin="0,12,0,0" />
+                                <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="Kutuyu sürükleyip başka ekrana bırakın, sağ alt köşesinden boyutlandırın. Bir ekrana çift tıklarsanız altyazı o ekranın tamamını kaplar." />
+                                <WrapPanel Margin="0,10,0,0">
+                                    <Button x:Name="SubWinEdit" Margin="0,0,8,6" Content="Pencereyi ekranda taşı" Click="SubWinEdit_Click" />
+                                    <ComboBox x:Name="SubWinMonitor" MinWidth="250" Margin="0,0,8,6" />
+                                    <Button Margin="0,0,8,6" Content="Bu ekranı kapla" Click="SubWinFill_Click" />
+                                    <Button Margin="0,0,8,6" Content="Bu ekranın altına şerit" Click="SubWinStrip_Click" />
+                                    <Button Margin="0,0,8,6" Content="Örnek göster" Click="BtnSample_Click" />
+                                </WrapPanel>
+                                <Grid Margin="0,6,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="54" />
+                                        <ColumnDefinition Width="24" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="48" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Field}" Text="Yazı boyutu" />
+                                    <Slider Grid.Column="1" Minimum="16" Maximum="140" Value="{Binding SubtitleWindow.FontSize}" ValueChanged="SubWinStyle_Changed" />
+                                    <TextBlock Grid.Column="2" VerticalAlignment="Center" TextAlignment="Right" Foreground="{DynamicResource ThemeAccentText}" Text="{Binding SubtitleWindow.FontSize, StringFormat={}{0:0} px}" />
+                                    <TextBlock Grid.Column="4" Style="{StaticResource Field}" Text="Arka plan" />
+                                    <Slider Grid.Column="5" Minimum="0" Maximum="100" Value="{Binding SubtitleWindow.BackgroundOpacity}" ValueChanged="SubWinStyle_Changed" />
+                                    <TextBlock Grid.Column="6" VerticalAlignment="Center" TextAlignment="Right" Foreground="{DynamicResource ThemeAccentText}" Text="{Binding SubtitleWindow.BackgroundOpacity, StringFormat=%{0}}" />
+                                </Grid>
+                                <WrapPanel Margin="0,8,0,0">
+                                    <CheckBox Margin="0,0,28,0" Content="İngilizcesini de altında göster" IsChecked="{Binding SubtitleWindow.ShowSource}" Checked="SubWinStyle_Changed" Unchecked="SubWinStyle_Changed" />
+                                    <CheckBox Content="Bir önceki satırı da göster (kaçırırsanız okuyun)" IsChecked="{Binding SubtitleWindow.ShowPrevious}" Checked="SubWinStyle_Changed" Unchecked="SubWinStyle_Changed" />
+                                </WrapPanel>
+                                <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="Renk ve yazı tipi aşağıdaki altyazı stilinden gelir. Yazı pencereye sığmazsa kendiliğinden küçülür. Pencere kilitliyken fare tıklamaları arkasındaki pencereye geçer." />
+                            </StackPanel>
+                        </Border>
+
                         <!-- Canlı önizleme: açık ve koyu sahne üstünde okunaklılık birlikte görünsün -->
                         <Border x:Name="SubPreviewHost" Margin="0,12,0,0" MinHeight="230" CornerRadius="16" ClipToBounds="True"
-                                BorderBrush="#22FFFFFF" BorderThickness="1" SizeChanged="SubPreview_SizeChanged">
+                                BorderBrush="{DynamicResource ThemeTint22}" BorderThickness="1" SizeChanged="SubPreview_SizeChanged">
                             <Border.Background>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                     <GradientStop Color="#C9D6DF" Offset="0" />
@@ -1025,7 +1323,7 @@
                                         IsSnapToTickEnabled="True" TickFrequency="0.05" Value="{Binding Subtitle.Scale}" />
                                 <TextBlock Grid.Row="1" Grid.Column="2" Margin="10,12,0,0" VerticalAlignment="Center">
                                     <Run Text="{Binding Subtitle.Scale, StringFormat=×{0:0.00}, Mode=OneWay}" />
-                                    <Run x:Name="SizeKeysHint" Text="" Foreground="#99FFFFFF" />
+                                    <Run x:Name="SizeKeysHint" Text="" Foreground="{DynamicResource ThemeTint99}" />
                                 </TextBlock>
 
                                 <TextBlock Grid.Row="2" Style="{StaticResource Field}" Margin="0,12,12,0" Text="Bant yazı boyutu (1080p'de)" />
@@ -1233,6 +1531,74 @@
                         <TextBlock Style="{StaticResource H1}" Text="PS5 ve ikinci ekran" />
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
+                                <DockPanel>
+                                    <TextBlock x:Name="RpBadge" DockPanel.Dock="Right" VerticalAlignment="Center" FontSize="12.5" Foreground="{DynamicResource AccentBrush}" />
+                                    <TextBlock FontWeight="SemiBold" FontSize="16" Text="PS5'i uygulamanın içinden bağla" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,4,0,10"
+                                           Text="Başka program açmanız gerekmez. Siz TV'de kendi hesabınızla oynarken PS5'in görüntüsü ikinci PSN hesabıyla buraya gelir, okunur ve Türkçe altyazı seçtiğiniz ekranda (ör. kasa ekranı) görünür. Kumandanız TV'de kalır." />
+
+                                <!-- 1. Sony hesabı -->
+                                <Border Background="{DynamicResource ThemeTint0F}" CornerRadius="10" Padding="14,10" Margin="0,0,0,8">
+                                    <DockPanel>
+                                        <Button x:Name="RpLoginButton" DockPanel.Dock="Right" Content="Sony hesabıyla giriş yap" Click="RpLogin_Click" />
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock FontWeight="SemiBold" Text="1. PlayStation hesabı" />
+                                            <TextBlock x:Name="RpAccountText" Style="{StaticResource Note}" TextWrapping="Wrap"
+                                                       Text="PS5'e eklediğiniz İKİNCİ hesapla giriş yapın; TV'de oynadığınız kendi hesabınızla altyazı çalışmaz. Şifreniz yalnız Sony'nin gerçek sitesine (sony.com) gider, uygulamaya gelmez." />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Border>
+
+                                <!-- 2. Eşleştirme -->
+                                <Border Background="{DynamicResource ThemeTint0F}" CornerRadius="10" Padding="14,10" Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <TextBlock FontWeight="SemiBold" Text="2. PS5 ile eşleştir (bir kez)" />
+                                        <TextBlock x:Name="RpPairText" Style="{StaticResource Note}" TextWrapping="Wrap"
+                                                   Text="PS5'te ikinci hesapla oturum açın: Ayarlar › Sistem › Uzaktan Oynatma › Aygıtı Eşle. Ekranda çıkan 8 haneli kodu aşağıya yazın (kod ekranı açık kalsın)." />
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <TextBlock Style="{StaticResource Field}" VerticalAlignment="Center" Text="PS5" />
+                                            <ComboBox x:Name="RpConsole" MinWidth="230" IsEditable="True" ToolTip="Bulunan PS5 ya da IP adresi (ör. 192.168.1.20)" />
+                                            <Button Margin="8,0,0,0" Content="PS5'i ara" Click="RpSearch_Click" />
+                                            <TextBlock Style="{StaticResource Field}" Margin="16,0,8,0" VerticalAlignment="Center" Text="Kod" />
+                                            <TextBox x:Name="RpPin" Width="130" MaxLength="9" FontSize="15" ToolTip="PS5 ekranındaki 8 haneli kod" />
+                                            <Button x:Name="RpPairButton" Margin="8,0,0,0" Content="Eşleştir" Click="RpPair_Click" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- 3. Görüntü -->
+                                <Border Background="{DynamicResource ThemeTint0F}" CornerRadius="10" Padding="14,10">
+                                    <StackPanel>
+                                        <DockPanel>
+                                            <Button x:Name="RpStreamButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" MinWidth="170" VerticalAlignment="Center" Margin="12,0,0,0" Content="▶  Görüntüyü aktar" Click="RpStream_Click" />
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock FontWeight="SemiBold" Text="3. Görüntüyü aktar" />
+                                                <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap"
+                                                           Text="PS5 uykudaysa uyandırılır, görüntü Kaynak sekmesindeki canlı önizlemeye gelir ve okuma kaynağı olur. Okunacak alanı orada seçip F10 ile çeviriyi açın." />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <ProgressBar x:Name="RpProgress" Height="4" Margin="0,8,0,0" Maximum="1" Visibility="Collapsed" />
+                                        <TextBlock x:Name="RpStatus" Margin="0,6,0,0" TextWrapping="Wrap" FontSize="13" />
+                                        <WrapPanel Margin="0,6,0,0">
+                                            <CheckBox x:Name="RpEmbedded" Visibility="Collapsed" Content="Yayın penceresini gizle (görüntü yalnız Oyun Çevirmen'de)" Checked="RpOption_Changed" Unchecked="RpOption_Changed" />
+                                            <CheckBox x:Name="RpWake" Margin="0" Content="PS5 uykudaysa uyandır" Checked="RpOption_Changed" Unchecked="RpOption_Changed" />
+                                        </WrapPanel>
+                                        <WrapPanel Margin="0,8,0,0">
+                                            <Button x:Name="RpRevealButton" Content="Yayın penceresini göster" Click="RpReveal_Click" />
+                                            <Button Margin="8,0,0,0" Content="Okunacak alanı seç" Click="GoRegion_Click" />
+                                            <Button x:Name="RpForgetButton" Margin="8,0,0,0" Content="Eşleştirmeyi sil" Click="RpForget_Click" />
+                                        </WrapPanel>
+                                    </StackPanel>
+                                </Border>
+                                <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" TextWrapping="Wrap"
+                                           Text="Görüntüyü çözme işini açık kaynaklı chiaki-ng motoru yapar (AGPL lisanslı, yaklaşık 120 MB); ilk kullanımda GitHub'dan indirilir, ayrı pencere olarak görünmez. Ses kapalıdır." />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource H2}" Text="Kendi Remote Play uygulamanızla" />
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
                                 <TextBlock FontWeight="SemiBold" FontSize="15" Text="PS5 ile nasıl çalışır?" />
                                 <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap">
                                     Yakalama kartı gerekmez. 1) Bilgisayarda resmi <Bold>PS Remote Play</Bold> ya da ücretsiz, açık kaynaklı <Bold>chiaki-ng</Bold> ile PS5'e bağlanın (kumanda TV'den kopmasın diye bilgisayarda ikinci bir PSN hesabı kullanın — Kurulum Rehberi'nde adım adım).<LineBreak />
@@ -1243,6 +1609,8 @@
                                     <Button Content="🎮 PS5 penceresini bul ve kaynak yap" Click="FindPs5_Click" />
                                     <Button Margin="8,0,0,0" Content="PS Remote Play'i indir" Click="OpenRemotePlay_Click" />
                                     <Button Margin="8,0,0,0" Content="chiaki-ng'yi indir" Click="OpenChiaki_Click" />
+                                    <Button Margin="8,0,0,0" Content="Okunacak alanı canlı görüntüde seç" Click="GoRegion_Click" />
+                                    <Button Margin="8,0,0,0" Content="Altyazıyı başka ekranda göster" Click="GoSubtitleWindow_Click" />
                                 </WrapPanel>
                             </StackPanel>
                         </Border>
@@ -1356,10 +1724,10 @@
                             <TextBlock TextWrapping="Wrap" LineHeight="22">
                                 <Bold>1.</Bold> PS5: Ayarlar › Sistem › Uzaktan Oynatma › <Bold>Uzaktan Oynatmayı Etkinleştir</Bold>. Ayarlar › Kullanıcılar ve Hesaplar › Diğer › Konsol Paylaşımı ve Çevrimdışı Oynatma › <Bold>Etkinleştir</Bold>.<LineBreak />
                                 <Bold>2.</Bold> PS5'e <Bold>ikinci bir kullanıcı</Bold> ekleyin (ücretsiz yeni PSN hesabı). Kendi hesabınızla TV'de oynarken bilgisayar bu ikinci hesapla bağlanır; böylece kumandanız TV'den kopmaz.<LineBreak />
-                                <Bold>3.</Bold> Bilgisayara <Bold>PS Remote Play</Bold> uygulamasını kurun (playstation.com/remote-play) ya da ücretsiz, açık kaynaklı <Bold>chiaki-ng</Bold>'yi kurun; ikinci hesapla PS5'e bağlanın. Remote Play'in sesini Windows ses karıştırıcısından kapatın.<LineBreak />
-                                <Bold>4.</Bold> <Bold>PS5 ve İkinci Ekran</Bold> sekmesinde "PS5 penceresini bul"a basın.<LineBreak />
+                                <Bold>3.</Bold> <Bold>PS5 ve İkinci Ekran</Bold> sekmesinde Sony hesabıyla (ikinci hesap) giriş yapın, PS5'te Ayarlar › Sistem › Uzaktan Oynatma › Aygıtı Eşle ekranındaki 8 haneli kodla bir kez eşleştirin. Başka program kurmanız gerekmez (isterseniz PS Remote Play ya da chiaki-ng penceresini de kaynak yapabilirsiniz).<LineBreak />
+                                <Bold>4.</Bold> <Bold>Görüntüyü aktar</Bold>'a basın: PS5 görüntüsü Kaynak sekmesindeki canlı önizlemeye gelir ve okuma kaynağı olur.<LineBreak />
                                 <Bold>5.</Bold> Çeviriyi görme yolu: <Bold>a)</Bold> İkinci ekranı açın, telefon/tableti TV'nin önüne koyun ya da TV'nin tarayıcısında adresi açın. <Bold>b)</Bold> Yakalama kartınız varsa PS5'i karta bağlayın, kartın görüntüsünü bilgisayarda tam ekran açıp kaynak olarak seçin; çeviri doğrudan oyun görüntüsünün üstünde görünür. <Bold>c)</Bold> ATEM gibi karıştırıcınız varsa Keyer çıkışını kullanın.<LineBreak />
-                                <Bold>6.</Bold> Ctrl+F9 ile Remote Play penceresinde altyazı alanını çizin, F10 ile canlı çeviriyi açın.
+                                <Bold>6.</Bold> Kaynak sekmesinde canlı görüntü üstünde okunacak alanı seçin, F10 ile canlı çeviriyi açın.
                             </TextBlock>
                         </Border>
 
@@ -1446,15 +1814,41 @@
                     </WrapPanel>
                     <TextBlock x:Name="UpdateInfo" Style="{StaticResource Note}" />
                     <TextBlock Style="{StaticResource H2}" Text="Teşekkürler ve lisanslar" />
-                    <TextBlock Style="{StaticResource Note}" Text="Kullanılan açık kaynak bileşenler: ONNX Runtime (MIT), PaddleOCR modelleri (Apache-2.0, RapidOCR dönüşümü), Velopack (MIT), QRCoder (MIT). Ollama, Google Gemini, MyMemory ve Google Çeviri ayrı hizmetlerdir ve kendi kullanım koşulları geçerlidir. Fikir ilhamı: GameTranslator (Sefflex). Hazır çeviri paketleri kendi sahiplerinin koşullarına tabidir." />
+                    <TextBlock Style="{StaticResource Note}" Text="Oyun Çevirmen GNU AGPL-3.0 lisanslı açık kaynak bir uygulamadır; kaynak kodu GitHub'da (ozzinvincible/oyuncevirmen). Kullanılan açık kaynak bileşenler: chiaki-ng (AGPL-3.0; PS5 eşleştirme kodu ondan taşındı, görüntü motoru olarak kullanılır), Microsoft WebView2 SDK (BSD), ONNX Runtime (MIT), PaddleOCR modelleri (Apache-2.0, RapidOCR dönüşümü), Velopack (MIT), QRCoder (MIT). Ollama, Google Gemini, MyMemory ve Google Çeviri ayrı hizmetlerdir ve kendi kullanım koşulları geçerlidir. Fikir ilhamı: GameTranslator (Sefflex). Hazır çeviri paketleri kendi sahiplerinin koşullarına tabidir. PlayStation ve PS5, Sony Interactive Entertainment'ın markalarıdır; bu uygulama Sony ile bağlantılı değildir." />
                 </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <TabItem Header="Tema" ui:Nav.Icon="&#xE771;" Tag="tema">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="32,26,32,28" MaxWidth="980" HorizontalAlignment="Left">
+                        <TextBlock Style="{StaticResource H1}" Text="Tema" />
+                        <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap"
+                                   Text="Programın bütün renkleri seçtiğin temaya göre değişir. Hazır temalardan birini seç, istersen aşağıdan her rengini kendine göre ayarla." />
+
+                        <WrapPanel x:Name="ThemePresets" Margin="-6,14,-6,0" />
+
+                        <Border Style="{StaticResource Card}" Margin="0,16,0,0">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="Varsayılana dön" Click="ThemeReset_Click" VerticalAlignment="Center" />
+                                    <StackPanel>
+                                        <TextBlock FontWeight="SemiBold" FontSize="15.5" Text="Renkleri özelleştir" />
+                                        <TextBlock x:Name="ThemeCustomNote" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,4,12,0"
+                                                   Text="Seçili temanın renk skalası. Kutuya renk kodu yaz, hazır renklerden birine tıkla ya da &#x201C;Seç…&#x201D; ile istediğin rengi seç; değişiklik hemen uygulanır." />
+                                    </StackPanel>
+                                </DockPanel>
+                                <StackPanel x:Name="ThemeColors" Margin="0,14,0,0" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                 </ScrollViewer>
             </TabItem>
         </TabControl>
 
         <!-- Menünün altında durum ve imza -->
         <StackPanel Width="208" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="14,0,0,14">
-        <Border Padding="12,9" CornerRadius="12" Background="#0DFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1">
+        <Border Padding="12,9" CornerRadius="12" Background="{DynamicResource ThemeTint0D}" BorderBrush="{DynamicResource ThemeTint14}" BorderThickness="1">
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
                     <Ellipse x:Name="ModeDot" Width="8" Height="8" Fill="#6B7280" VerticalAlignment="Center" />
@@ -1470,10 +1864,10 @@
             <StackPanel Orientation="Horizontal">
                 <Image Source="{StaticResource InstagramLogo}" Width="28" Height="28" VerticalAlignment="Center" />
                 <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
-                    <TextBlock FontSize="11.5" Foreground="#CCFFFFFF">
-                        <Run Text="Ozzinvincible" FontWeight="SemiBold" Foreground="White" /><Run Text=" Tarafından" />
+                    <TextBlock FontSize="11.5" Foreground="{DynamicResource ThemeTintCC}">
+                        <Run Text="Ozzinvincible" FontWeight="SemiBold" Foreground="{DynamicResource ThemeText}" /><Run Text=" Tarafından" />
                     </TextBlock>
-                    <TextBlock Text="Ücretsiz Sunulmaktadır." FontSize="11.5" Foreground="#CCFFFFFF" />
+                    <TextBlock Text="Ücretsiz Sunulmaktadır." FontSize="11.5" Foreground="{DynamicResource ThemeTintCC}" />
                     <TextBlock Text="instagram.com/degisikadam" FontSize="11" Foreground="#F78FB3" Margin="0,2,0,0" />
                 </StackPanel>
             </StackPanel>

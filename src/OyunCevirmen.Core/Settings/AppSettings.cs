@@ -48,11 +48,63 @@ public sealed class GameProfile
     }
 }
 
+/// <summary>
+/// Ayrı altyazı penceresi: çeviriler oyunun üstüne değil, istenen monitöre (ör. kasa içi Lian Li ekranı, ikinci monitör)
+/// sürükleyip bırakılan ayrı bir pencerede gösterilir. Konum ve boyut fiziksel piksel, sanal masaüstü koordinatı.
+/// </summary>
+public sealed class SubtitleWindowSettings
+{
+    public bool Enabled { get; set; }
+    /// <summary>Altyazı ayrı pencerede gösterilirken oyunun üstüne de çizilsin mi.</summary>
+    public bool AlsoOnGame { get; set; }
+    public int X { get; set; }
+    public int Y { get; set; }
+    /// <summary>0 ise henüz yerleştirilmemiş: ilk açılışta uygun bir monitöre konur.</summary>
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public double FontSize { get; set; } = 56;
+    public int BackgroundOpacity { get; set; } = 85;
+    public bool ShowSource { get; set; }
+    public bool ShowPrevious { get; set; }
+
+    public const double MinFont = 16, MaxFont = 140;
+}
+
+/// <summary>Uygulama içinden eşleştirilmiş PS5 (Remote Play) bilgileri. Anahtarlar DPAPI ile şifreli saklanır.</summary>
+public sealed class RemotePlaySettings
+{
+    public string Host { get; set; } = "";
+    public string Nickname { get; set; } = "";
+    public string Mac { get; set; } = "";
+    /// <summary>Giriş yapılan PSN hesabının adı (yalnız gösterim için).</summary>
+    public string OnlineId { get; set; } = "";
+    /// <summary>PSN hesap kimliği (8 bayt, base64). Gizli değildir ama yine de şifreli tutulur.</summary>
+    public string AccountIdProtected { get; set; } = "";
+    public string RegistKeyProtected { get; set; } = "";
+    public string MorningProtected { get; set; } = "";
+    /// <summary>Görüntü aktarılırken yayın penceresi uygulamanın içinde gösterilsin (gizli pencere).</summary>
+    public bool Embedded { get; set; } = true;
+    /// <summary>Konsol uykudaysa görüntü aktarılırken uyandırılsın.</summary>
+    public bool WakeConsole { get; set; } = true;
+    public string Resolution { get; set; } = "1080p";
+
+    public bool IsPaired => Host.Length > 0 && RegistKeyProtected.Length > 0 && MorningProtected.Length > 0;
+    /// <summary>Türkçe dublaj (capiche.gg): PS5 görüntüsü tarayıcının seçebilmesi için normal pencerede açılır.</summary>
+    public bool Dubbing { get; set; }
+    /// <summary>PS5 sesi bilgisayardan da gelsin (chiaki-ng ses düzeyi). Bir sonraki bağlantıda geçerli olur.</summary>
+    public bool PcAudio { get; set; }
+    /// <summary>PS5 penceresi ekran dışına gizlensin mi: dublaj açıkken hayır (tarayıcı pencereyi seçebilmeli).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool HideStreamWindow => !Dubbing;
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string AudioVolume => PcAudio ? "100" : "0";
+}
+
 public sealed class AppSettings
 {
     /// <summary>Ayar dosyasının biçim sürümü. Eski dosyalar yüklenirken <see cref="Migrate"/> ile güncellenir.</summary>
     public int Version { get; set; } = CurrentVersion;
-    public const int CurrentVersion = 2;
+    public const int CurrentVersion = 3;
 
     // --- Çeviri ---
     // Varsayılan düzen: ana motor ekran kartındaki yerel model; o çalışamazsa yedek olarak Ollama (yine yerel, ekran kartı).
@@ -102,6 +154,12 @@ public sealed class AppSettings
     public bool ShowSourceInBar { get; set; }
     /// <summary>Canlı altyazının görünümü (renk, yazı, kenarlık, boyut, konum).</summary>
     public SubtitleStyle Subtitle { get; set; } = new();
+    /// <summary>Ayrı altyazı penceresi (ikinci monitör, kasa ekranı).</summary>
+    public SubtitleWindowSettings SubtitleWindow { get; set; } = new();
+    /// <summary>Uygulama içi PS5 Uzaktan Oynatma bağlantısı.</summary>
+    public RemotePlaySettings RemotePlay { get; set; } = new();
+    /// <summary>Programın renk teması (hazır tema + özel renkler).</summary>
+    public ThemeSettings Theme { get; set; } = new();
     /// <summary>Tam ekran çevirinin ekranda kalma süresi (sn). 0: kısayola tekrar basılana kadar.</summary>
     public int ScreenTranslateSeconds { get; set; }
     /// <summary>
@@ -147,6 +205,10 @@ public sealed class AppSettings
     /// <summary>Kullanıcının profilini sildiği programlar: bunlar için yeniden profil açılmaz.</summary>
     public List<string> IgnoredGameProcesses { get; set; } = new();
     public string ActiveProfileId { get; set; } = "genel";
+
+    // --- Çevrimiçi sayaç ---
+    /// <summary>Rastgele, kişiye bağlı olmayan kurulum numarası: yalnız "şu an kaç kişi kullanıyor" sayacı için.</summary>
+    public string InstallId { get; set; } = "";
 
     public bool FirstRunDone { get; set; }
     /// <summary>İlk açılış kurulum sihirbazı tamamlandı ya da kapatıldı (Hakkında'dan yeniden açılabilir).</summary>
@@ -211,6 +273,10 @@ public static class SettingsStore
                 if (s is not null)
                 {
                     s.Subtitle ??= new SubtitleStyle();
+                    s.SubtitleWindow ??= new SubtitleWindowSettings();
+                    s.RemotePlay ??= new RemotePlaySettings();
+                    s.Theme ??= new ThemeSettings();
+                    s.Theme.Custom ??= new();
                     Migrate(s);
                     if (s.Profiles.Count == 0) s.Profiles.Add(new GameProfile { Id = "genel", Name = "Genel" });
                     return s;
@@ -231,6 +297,11 @@ public static class SettingsStore
         {
             // Sürekli tam ekran okuma aralığı 1200 → 600 ms: yeni çıkan yazılar yarım saniye daha erken çevrilir.
             if (s.LiveScreenIntervalMs == 1200) s.LiveScreenIntervalMs = 600;
+        }
+        if (s.Version < 3)
+        {
+            // Altyazı penceresinde bir önceki çeviri soluk olarak yeni çevirinin üstünde kalıyordu; artık varsayılan kapalı.
+            s.SubtitleWindow.ShowPrevious = false;
         }
         s.Version = AppSettings.CurrentVersion;
     }

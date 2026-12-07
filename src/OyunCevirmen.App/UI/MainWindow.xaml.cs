@@ -9,6 +9,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using OyunCevirmen.App.Capture;
+using OyunCevirmen.App.Native;
 using OyunCevirmen.App.Ocr;
 using OyunCevirmen.App.Overlay;
 using OyunCevirmen.App.Services;
@@ -53,8 +54,11 @@ public partial class MainWindow : Window
         _c.StatusChanged += msg => Dispatcher.InvokeAsync(() => AddLog(msg));
         _c.TranslationChanged += () => Dispatcher.InvokeAsync(() =>
         {
-            LastTr.Text = _c.LastTranslation;
+            LastTr.Text = string.IsNullOrEmpty(_c.LastTranslation) ? "Henüz çeviri yok." : _c.LastTranslation;
             LastEn.Text = _c.LastSource;
+            RefreshHomeBubble();
+            PrevTr.Text = _c.LastTranslation;
+            PrevEn.Text = _c.LastSource;
         });
 
         if (_c.Access is { } access) access.Changed += () => Dispatcher.InvokeAsync(RefreshAccount);
@@ -84,6 +88,13 @@ public partial class MainWindow : Window
             if (!_c.Settings.SetupWizardDone)
                 Dispatcher.InvokeAsync(ShowSetupWizard, DispatcherPriority.ApplicationIdle);
             _ = RunChecksAsync();
+            SetupPreview();
+            SetupSubtitleWindowUi();
+            SetupRemotePlayUi();
+            SetupHome();
+            SetupTheme();
+            _c.Counter.Changed += () => Dispatcher.InvokeAsync(RefreshOnline);
+            RefreshOnline();
         };
     }
 
@@ -124,7 +135,13 @@ public partial class MainWindow : Window
         // Sayfaların içindeki açılır listelerin seçim olayları da buraya kabarır; yalnız menü değişimi.
         if (!ReferenceEquals(e.OriginalSource, Tabs) || !IsLoaded) return;
         MoveNavIndicator(animate: true);
-        if (Tabs.Template.FindName("PART_SelectedContentPresenter", Tabs) is FrameworkElement page) Motion.PageIn(page);
+        // Menüde aşağı inildiyse sayfa alttan, yukarı çıkıldıysa üstten gelir.
+        int dir = 1;
+        if (e.RemovedItems.Count > 0 && e.AddedItems.Count > 0)
+            dir = Tabs.Items.IndexOf(e.AddedItems[0]) >= Tabs.Items.IndexOf(e.RemovedItems[0]) ? 1 : -1;
+        if (Tabs.Template.FindName("PART_SelectedContentPresenter", Tabs) is FrameworkElement page) Motion.PageIn(page, dir);
+        UpdatePreviewActive();
+        if (Tabs.SelectedItem is TabItem { Tag: "gorunum" }) RefreshScreenMap();
     }
 
     private void MoveNavIndicator(bool animate)
@@ -254,7 +271,17 @@ public partial class MainWindow : Window
         double width = SubPreviewArea.ActualWidth;
         double fontSize = Math.Clamp(s.BarFontSize * 0.8 * st.Scale, 10, 90);
         double maxWidth = Math.Max(120, width * Math.Clamp(st.MaxWidthPercent, 20, 100) / 100.0);
-        var bubble = SubtitleVisual.Build(st, PreviewText, s.ShowSourceInBar ? PreviewSource : null, fontSize, maxWidth);
+        bool showSource = s.ShowSourceInBar;
+        // Ayrı altyazı penceresi açıksa önizleme onun yazı boyutunu, arka planını ve İngilizce satırını gösterir.
+        if (s.SubtitleWindow.Enabled)
+        {
+            var w = s.SubtitleWindow;
+            st = st.Clone();
+            st.BackgroundOpacity = Math.Clamp(w.BackgroundOpacity, 0, 100);
+            fontSize = Math.Clamp(w.FontSize * 0.8, 10, 112);
+            showSource = w.ShowSource;
+        }
+        var bubble = SubtitleVisual.Build(st, PreviewText, showSource ? PreviewSource : null, fontSize, maxWidth);
         bubble.VerticalAlignment = VerticalAlignment.Bottom;
         bubble.HorizontalAlignment = st.Align switch
         {
@@ -282,13 +309,7 @@ public partial class MainWindow : Window
         RefreshLocalInfo();
         _ = RefreshOllamaStatus();
         // Ana sayfa
-        HomeProfile.ItemsSource = s.Profiles;
-        HomeProfile.SelectedValue = s.ActiveProfileId;
-        KeyScreen.Text = s.HotkeyScreen;
-        KeyLive.Text = s.HotkeyLive;
-        KeyLiveScreen.Text = s.HotkeyLiveScreen;
-        KeyVision.Text = s.HotkeyVision;
-        KeyRegion.Text = s.HotkeySelectRegion;
+        RefreshHomeKeys();
 
         StreamOverlayBox.SelectedIndex = (int)s.StreamOverlay;
         LoadSubtitleControls();
@@ -332,24 +353,25 @@ public partial class MainWindow : Window
         var s = _c.Settings;
         var (main, fast, hybrid) = _c.Translation.PickEngines(s);
         var src = s.Source == CaptureSourceKind.Screen ? "ekran" : $"pencere ({s.WindowTitle})";
-        EngineSummary.Text = $"Çeviri: {main?.DisplayName ?? "yok"}{(hybrid ? $"\nHızlı ön çeviri: {fast?.DisplayName}" : "")}\nKaynak: {src}\nOCR: {(s.Ocr == OcrEngineKind.Paddle ? "PaddleOCR" : "Windows")}"
+        // Kartta kısa ad ("Ollama (yerel, ekran kartı)" → "Ollama"); tam adı üstüne gelince görünür.
+        var engineName = main?.DisplayName ?? "Seçilmedi";
+        int paren = engineName.IndexOf(" (", StringComparison.Ordinal);
+        CardEngineValue.Text = paren > 0 ? engineName[..paren] : engineName;
+        CardEngineValue.ToolTip = engineName;
+        EngineSummary.Text = _c.Packs.Count > 0 ? $"Hazır yama: {_c.Packs.Title}"
+            : hybrid ? $"Hızlı ön çeviri: {fast?.DisplayName}"
+            : $"OCR: {(s.Ocr == OcrEngineKind.Paddle ? "PaddleOCR" : "Windows")} · kaynak: {src}";
+        EngineSummary.ToolTip = $"Çeviri: {main?.DisplayName ?? "yok"}{(hybrid ? $"\nHızlı ön çeviri: {fast?.DisplayName}" : "")}\nKaynak: {src}\nOCR: {(s.Ocr == OcrEngineKind.Paddle ? "PaddleOCR" : "Windows")}"
                              + (_c.Packs.Count > 0 ? $"\nPaket: {_c.Packs.Title}" : "");
         CacheInfo.Text = $"Bu profilin önbelleğinde {_c.Cache.Count(s.ActiveProfileId):N0} çeviri var.";
-        KeyScreen.Text = s.HotkeyScreen;
-        KeyLive.Text = s.HotkeyLive;
-        KeyLiveScreen.Text = s.HotkeyLiveScreen;
-        KeyVision.Text = s.HotkeyVision;
-        KeyRegion.Text = s.HotkeySelectRegion;
+        RefreshHomeKeys();
         RefreshServerInfo();
+        RefreshHome();
     }
 
     private void RefreshState()
     {
-        LiveTitle.Text = _c.LiveRunning ? "Canlı altyazıyı durdur" : "Canlı altyazı";
-        LiveGlyph.Text = _c.LiveRunning ? "" : "";
-        LiveScreenTitle.Text = _c.LiveScreenRunning ? "Canlı tam ekranı durdur" : "Canlı tam ekran";
-        ScreenTitle.Text = _c.LiveScreenRunning || _c.ScreenShown ? "Çeviriyi durdur" : "Ekranı çevir";
-        LiveScreenGlyph.Text = _c.LiveScreenRunning ? "" : "";
+        ScreenTitle.Text = _c.LiveScreenRunning || _c.ScreenShown ? "Çeviriyi durdur" : "Tek seferlik çevir";
         var parts = new List<string>();
         if (_c.ScreenShown) parts.Add("Ekran çevirisi gösteriliyor");
         if (_c.LiveRunning) parts.Add("Canlı altyazı açık");
@@ -358,15 +380,18 @@ public partial class MainWindow : Window
         if (_c.Keyer is not null) parts.Add("Keyer açık");
         bool active = parts.Count > 0;
         ModeText.Text = active ? string.Join("  •  ", parts) : "Beklemede";
-        ModeDot.Fill = new SolidColorBrush(active ? Color.FromRgb(0x2F, 0xD3, 0xA8) : Color.FromRgb(0x6B, 0x72, 0x80));
+        ModeDot.Fill = active ? Teal : Idle;
         var game = _c.Games?.CurrentGame;
+        HeroDot.Fill = ModeDot.Fill;
         HeroState.Text = (active ? string.Join("  •  ", parts) : "Hazır") + (game is null ? "" : $"  •  Oyun: {game}");
         KeyerButton.Content = _c.Keyer is null ? "Keyer çıkışını aç" : "Keyer çıkışını kapat";
         RefreshRegionText();
+        RefreshHome();
     }
 
     private void RefreshRegionText()
     {
+        RefreshRegionUi();
         var r = _c.Settings.EffectiveRegion;
         RegionText.Text = $"Bölge: sol %{r.Left * 100:0}, üst %{r.Top * 100:0}, sağ %{r.Right * 100:0}, alt %{r.Bottom * 100:0}" +
                           (_c.Settings.ActiveProfile.Region is not null ? " (profile özel)" : "");
@@ -406,15 +431,8 @@ public partial class MainWindow : Window
         if (MessageBox.Show("Hesaptan çıkış yapılsın mı?", "Oyun Çevirmen", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         await _c.Access.SignOutAsync();
         RefreshAccount();
-    }
-
-    private void HomeProfile_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_loading || HomeProfile.SelectedValue is not string id || id == _c.Settings.ActiveProfileId) return;
-        _c.SwitchProfile(id);
-        ProfileList.SelectedItem = _c.Settings.ActiveProfile;
-        RefreshSummary();
-        RefreshRegionText();
+        // Hesap zorunlu: yeniden giriş yapılmazsa uygulama kapanır.
+        if (!_c.Access.EnsureSignedIn() && Application.Current is App app) app.Quit();
     }
 
     private void GoProfiles_Click(object sender, RoutedEventArgs e) => SelectTab("profil");
@@ -505,10 +523,335 @@ public partial class MainWindow : Window
     private void RegionPreset_Click(object sender, RoutedEventArgs e)
     {
         var p = ((string)((Button)sender).Tag).Split(',').Select(x => double.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
-        var region = new TextBox(p[0], p[1], p[2], p[3]);
+        SetRegion(new TextBox(p[0], p[1], p[2], p[3]));
+        _c.SaveSettings();
+        RefreshRegionText();
+    }
+
+    /// <summary>Okuma bölgesini değiştirir: etkin profilin kendi bölgesi varsa onu, yoksa genel bölgeyi. Canlı okuma bir sonraki karede yenisini kullanır.</summary>
+    private void SetRegion(TextBox region)
+    {
         if (_c.Settings.ActiveProfile.Region is not null) _c.Settings.ActiveProfile.Region = region;
         else _c.Settings.Region = region;
-        _c.SaveSettings();
+    }
+
+    // ===================== Canlı görüntü (uygulama içi önizleme) =====================
+
+    private DispatcherTimer? _previewTimer;
+    private bool _previewBusy;
+    private bool _previewPaused;
+    private bool _previewExcluded;
+    private bool _regionSync;
+
+    private void SetupPreview()
+    {
+        RegionEdit.RegionChanging += r =>
+        {
+            SetRegion(r);
+            RefreshRegionSliders(r);
+        };
+        RegionEdit.RegionCommitted += r =>
+        {
+            SetRegion(r);
+            _c.SaveSettings();
+            RefreshRegionText();
+        };
+        _previewTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(250) };
+        _previewTimer.Tick += (_, _) => _ = PreviewTickAsync();
+        StateChanged += (_, _) => UpdatePreviewActive();
+        LocationChanged += (_, _) => { if (_previewTimer?.IsEnabled == true) SetExcludedFromCapture(ShouldHideSelfFromPreview()); };
+        IsVisibleChanged += (_, _) => UpdatePreviewActive();
+        RefreshRegionUi();
+        UpdatePreviewActive();
+    }
+
+    private bool PreviewWanted =>
+        !_previewPaused && IsVisible && WindowState != WindowState.Minimized
+        && Tabs.SelectedItem is TabItem { Tag: "kaynak" or "ana" };
+
+    /// <summary>Kareler hangi önizlemeye gitsin: ana sayfadaysa oradaki salt okunur görünüme.</summary>
+    private RegionEditor ActivePreview => Tabs.SelectedItem is TabItem { Tag: "ana" } ? HomePreview : RegionEdit;
+
+    private void UpdatePreviewActive()
+    {
+        if (_previewTimer is null) return;
+        bool on = PreviewWanted;
+        if (on && !_previewTimer.IsEnabled) { _previewTimer.Start(); _ = PreviewTickAsync(); }
+        else if (!on && _previewTimer.IsEnabled) _previewTimer.Stop();
+        SetExcludedFromCapture(on && ShouldHideSelfFromPreview());
+        PreviewPause.Content = _previewPaused ? "Sürdür" : "Duraklat";
+        if (!on) SetPreviewState(live: false, _previewPaused ? "DURAKLATILDI" : "CANLI GÖRÜNTÜ", null);
+    }
+
+    /// <summary>
+    /// Kaynak bu pencerenin durduğu monitörse, önizleme açıkken pencere ekran yakalamaya girmesin: görüntüde pencerenin
+    /// kendisi değil arkasındaki oyun görünür ("ayna içinde ayna" olmaz). Pencere kaynağında (PrintWindow) gerekmez.
+    /// Parsec, OBS gibi bir yayın programı açıkken yapılmaz: yoksa uygulama o yayında görünmez olur.
+    /// </summary>
+    private bool ShouldHideSelfFromPreview()
+    {
+        if (_c.Settings.Source != CaptureSourceKind.Screen) return false;
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero || !Native.Win32.GetWindowRect(hwnd, out var me)) return false;
+        if (!_c.DefaultTarget().Bounds.Intersects(me)) return false;
+        // Süreç listesi pencere sürüklenirken her harekette taranmasın.
+        if (DateTime.UtcNow - _streamCheckedAt > TimeSpan.FromSeconds(3))
+        {
+            _streamRunning = AppController.RunningStreamingApp() is not null;
+            _streamCheckedAt = DateTime.UtcNow;
+        }
+        return !_streamRunning;
+    }
+
+    private DateTime _streamCheckedAt;
+    private bool _streamRunning;
+
+    private void SetExcludedFromCapture(bool exclude)
+    {
+        if (exclude == _previewExcluded) return;
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero) return;
+        if (Native.Win32.SetWindowDisplayAffinity(hwnd, exclude ? Native.Win32.WDA_EXCLUDEFROMCAPTURE : Native.Win32.WDA_NONE))
+            _previewExcluded = exclude;
+    }
+
+    private async Task PreviewTickAsync()
+    {
+        if (_previewBusy || !PreviewWanted) return;
+        _previewBusy = true;
+        try
+        {
+            var (bitmap, name, error) = await Task.Run(() =>
+            {
+                var target = _c.ResolveTarget(out var err);
+                if (target is null) return ((BitmapSource?)null, "", err);
+                var frame = ScreenCapture.Capture(target);
+                if (frame.Width > 1280) frame = frame.Scale(1280.0 / frame.Width);
+                var bmp = BitmapSource.Create(frame.Width, frame.Height, 96, 96, PixelFormats.Bgr32, null, frame.Pixels, frame.Stride);
+                bmp.Freeze();
+                return (bmp, target.IsWindow ? $"{target.Name} — {target.Bounds.Width}×{target.Bounds.Height}" : target.Name.Replace('x', '×'), "");
+            });
+            if (!PreviewWanted) return;
+            if (bitmap is not null)
+            {
+                ActivePreview.SetFrame(bitmap);
+                SetPreviewState(live: true, "CANLI GÖRÜNTÜ", name);
+            }
+            else
+            {
+                ActivePreview.SetEmpty("Görüntü yok", error);
+                SetPreviewState(live: false, "GÖRÜNTÜ YOK", null);
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error("Canlı görüntü", ex);
+            ActivePreview.SetEmpty("Görüntü alınamadı", ex.Message);
+            SetPreviewState(live: false, "GÖRÜNTÜ YOK", null);
+        }
+        finally { _previewBusy = false; }
+    }
+
+    private void SetPreviewState(bool live, string title, string? source)
+    {
+        PreviewDot.Fill = new SolidColorBrush(live ? Color.FromRgb(0x4A, 0xDE, 0x80) : Color.FromRgb(0x6B, 0x78, 0x8C));
+        PreviewTitle.Text = title;
+        if (source is not null) CaptureSourceText.Text = source;
+        else if (!live) CaptureSourceText.Text = "";
+        SetHomePreviewState(live, title, source);
+    }
+
+    /// <summary>Yalnız ekran görüntüsü aracı için: görüntü yokken ana sayfanın hâli.</summary>
+    internal void ShowPreviewEmpty()
+    {
+        _previewPaused = true;
+        UpdatePreviewActive();
+        HomePreview.SetEmpty("Görüntü yok", "");
+        SetPreviewState(live: false, "GÖRÜNTÜ YOK", null);
+    }
+
+    /// <summary>Yalnız ekran görüntüsü aracı için: canlı yakalama yerine verilen kareyi gösterir.</summary>
+    internal void ShowPreviewFrame(BitmapSource frame, string source)
+    {
+        _previewPaused = true;
+        UpdatePreviewActive();
+        RegionEdit.SetFrame(frame);
+        HomePreview.SetFrame(frame);
+        SetPreviewState(live: true, "CANLI GÖRÜNTÜ", source);
+    }
+
+    private void PreviewPause_Click(object sender, RoutedEventArgs e)
+    {
+        _previewPaused = !_previewPaused;
+        UpdatePreviewActive();
+    }
+
+    private void GoRegion_Click(object sender, RoutedEventArgs e) => SelectTab("kaynak");
+
+    // ===================== Ayrı altyazı penceresi (ikinci ekran, kasa ekranı) =====================
+
+    private void SetupSubtitleWindowUi()
+    {
+        ScreenMap.BoxMoving += r => PlaceSubtitleWindow(r, save: false);
+        ScreenMap.BoxCommitted += r => PlaceSubtitleWindow(r, save: true);
+        _c.SubtitleWindowPlaced += () => Dispatcher.InvokeAsync(RefreshScreenMap);
+        RefreshScreenMap();
+    }
+
+    // ===================== Çevrimiçi sayaç =====================
+
+    private void RefreshOnline()
+    {
+        var counter = _c.Counter;
+        int extra = CounterConfig.UntrackedUsers;
+        if (counter.Online is null && extra <= 0)
+        {
+            OnlinePanel.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+        int online = extra + (counter.Online ?? 0);
+        OnlineText.Text = counter.Online is null
+            ? $"{online.ToString("N0", tr)} kişi Oyun Çevirmen ile oynuyor"
+            : $"Şu an {online.ToString("N0", tr)} kişi Oyun Çevirmen ile oynuyor · son 24 saatte {(extra + (counter.Day ?? counter.Online.Value)).ToString("N0", tr)} kişi";
+        OnlinePanel.Visibility = Visibility.Visible;
+    }
+
+    private void GoSubtitleWindow_Click(object sender, RoutedEventArgs e) => SelectTab("gorunum");
+
+    private void RefreshScreenMap()
+    {
+        var monitors = ScreenCapture.Monitors();
+        var w = _c.Settings.SubtitleWindow;
+        ScreenMap.Monitors = monitors;
+        ScreenMap.BoxActive = w.Enabled;
+        ScreenMap.Box = SubtitleWindow.EnsurePlacement(w);
+        var names = monitors.Select(m => m.Name).ToList();
+        if (SubWinMonitor.ItemsSource is not List<string> old || !old.SequenceEqual(names))
+        {
+            int cx = w.X + w.Width / 2, cy = w.Y + w.Height / 2;
+            int host = monitors.ToList().FindIndex(m => cx >= m.Bounds.Left && cx < m.Bounds.Right && cy >= m.Bounds.Top && cy < m.Bounds.Bottom);
+            SubWinMonitor.ItemsSource = names;
+            SubWinMonitor.SelectedIndex = Math.Max(0, host);
+        }
+        bool editing = _c.SubtitleWin?.Editing == true;
+        SubWinEdit.Content = editing ? "Yerleştirmeyi bitir (kilitle)" : "Pencereyi ekranda taşı";
+    }
+
+    /// <summary>Haritadan gelen yeni yer: pencereyi oraya taşır. Kutu sürüklendiyse ayrı pencere kendiliğinden açılır.</summary>
+    private void PlaceSubtitleWindow(RECT r, bool save)
+    {
+        var w = _c.Settings.SubtitleWindow;
+        (w.X, w.Y, w.Width, w.Height) = (r.Left, r.Top, r.Width, r.Height);
+        if (!w.Enabled)
+        {
+            w.Enabled = true;
+            _loading = true;
+            SubWinToggle.IsChecked = true;
+            _loading = false;
+            save = true;
+        }
+        if (save)
+        {
+            _c.SaveSettings(); // pencereyi açar / yerine koyar
+            RefreshScreenMap();
+        }
+        else _c.SubtitleWin?.ApplyPlacement();
+    }
+
+    private void SubWin_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            _c.SaveSettings();
+            _c.Overlay.RefreshSubtitle();
+            RefreshScreenMap();
+            RefreshSubtitlePreview();
+            RefreshHomeSub();
+        });
+    }
+
+    private void SubWinStyle_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        // Bağlama değeri yazdıktan sonra: hem gerçek pencere hem alttaki önizleme anında değişsin.
+        Dispatcher.BeginInvoke(() => { _c.SubtitleWin?.ApplyStyle(); _c.SubtitleWin?.Update(); RefreshSubtitlePreview(); RefreshHomeSub(); });
+    }
+
+    private void SubWinEdit_Click(object sender, RoutedEventArgs e)
+    {
+        var w = _c.Settings.SubtitleWindow;
+        if (!w.Enabled)
+        {
+            w.Enabled = true;
+            _loading = true;
+            SubWinToggle.IsChecked = true;
+            _loading = false;
+            _c.SaveSettings();
+        }
+        if (_c.SubtitleWin is { } win) win.SetEditing(!win.Editing);
+        RefreshScreenMap();
+        RefreshHomeSub();
+    }
+
+    private RECT? SelectedSubWinMonitor()
+    {
+        var monitors = ScreenCapture.Monitors();
+        return SubWinMonitor.SelectedIndex >= 0 && SubWinMonitor.SelectedIndex < monitors.Count ? monitors[SubWinMonitor.SelectedIndex].Bounds : null;
+    }
+
+    private void SubWinFill_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedSubWinMonitor() is { } m) PlaceSubtitleWindow(m, save: true);
+    }
+
+    private void SubWinStrip_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedSubWinMonitor() is not { } m) return;
+        int w = (int)(m.Width * 0.8), h = Math.Max(80, (int)(m.Height * 0.18));
+        int x = m.Left + (m.Width - w) / 2, y = m.Bottom - h - (int)(m.Height * 0.04);
+        PlaceSubtitleWindow(new RECT(x, y, x + w, y + h), save: true);
+    }
+
+    /// <summary>Bölge düzenleyiciyi ve kaydırıcıları ayardaki bölgeye eşitler.</summary>
+    private void RefreshRegionUi()
+    {
+        var r = _c.Settings.EffectiveRegion;
+        RegionEdit.Region = r;
+        HomePreview.Region = r;
+        RefreshRegionSliders(r);
+    }
+
+    private void RefreshRegionSliders(TextBox r)
+    {
+        _regionSync = true;
+        try
+        {
+            RegTop.Value = r.Top * 100;
+            RegBottom.Value = r.Bottom * 100;
+            RegLeft.Value = r.Left * 100;
+            RegRight.Value = r.Right * 100;
+            RegTopText.Text = $"%{r.Top * 100:0}";
+            RegBottomText.Text = $"%{r.Bottom * 100:0}";
+            RegLeftText.Text = $"%{r.Left * 100:0}";
+            RegRightText.Text = $"%{r.Right * 100:0}";
+        }
+        finally { _regionSync = false; }
+    }
+
+    private void RegionSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_regionSync || _loading || RegTopText is null) return;
+        const double gap = 2;
+        double top = RegTop.Value, bottom = RegBottom.Value, left = RegLeft.Value, right = RegRight.Value;
+        // Kaydırılan kenar karşı kenarı geçemez.
+        if (ReferenceEquals(sender, RegTop)) top = Math.Min(top, bottom - gap);
+        else if (ReferenceEquals(sender, RegBottom)) bottom = Math.Max(bottom, top + gap);
+        else if (ReferenceEquals(sender, RegLeft)) left = Math.Min(left, right - gap);
+        else right = Math.Max(right, left + gap);
+        var r = new TextBox(left / 100, top / 100, right / 100, bottom / 100);
+        SetRegion(r);
         RefreshRegionText();
     }
 
@@ -912,9 +1255,6 @@ public partial class MainWindow : Window
         _loading = true;
         ProfileList.ItemsSource = null;
         ProfileList.ItemsSource = _c.Settings.Profiles;
-        HomeProfile.ItemsSource = null;
-        HomeProfile.ItemsSource = _c.Settings.Profiles;
-        HomeProfile.SelectedValue = _c.Settings.ActiveProfileId;
         ProfileList.SelectedItem = keep is not null && _c.Settings.Profiles.Contains(keep) ? keep : _c.Settings.ActiveProfile;
         _loading = false;
     }

@@ -21,6 +21,11 @@ public static class GameDetection
         "Claude", "OyunCevirmen", "Photoshop", "Illustrator", "Figma", "blender", "AfterFX", "Premiere Pro", "Resolve",
         // Konsol akışı programları oyunun kendisi değildir (hangi oyunun açık olduğu bilinmez).
         "RemotePlay", "chiaki", "PXPlay", "Moonlight", "Parsec",
+        // RGB, donanım ve masaüstü araçları: pencereleri ekranı kaplasa da oyun değildir.
+        "SignalRgb", "iCUE", "ArmouryCrate", "ArmouryCrate.UserSessionHelper", "LGHUB", "lghub_ui", "RazerAppEngine", "Razer Synapse",
+        "Razer Synapse 3", "MSI Center", "MSIAfterburner", "RTSS", "OpenRGB", "NZXT CAM", "WallpaperEngine", "wallpaper32",
+        "wallpaper64", "Rainmeter", "NVIDIA App", "NVIDIA Overlay", "RadeonSoftware", "AMDRSServ", "HWiNFO64", "CPUID HWMonitor",
+        "msedgewebview2", "Lively", "Wallpaper Engine",
     };
 
     /// <summary>Oyun mağazalarının kurulum klasörleri: buradan çalışan program büyük olasılıkla oyundur.</summary>

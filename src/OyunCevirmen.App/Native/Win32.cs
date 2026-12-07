@@ -42,6 +42,7 @@ internal static partial class Win32
     public const int DWMWA_CLOAKED = 14;
 
     [LibraryImport("user32.dll")] public static partial IntPtr GetDC(IntPtr hWnd);
+    [LibraryImport("user32.dll")] public static partial int GetSystemMetrics(int index);
     [LibraryImport("user32.dll")] public static partial int ReleaseDC(IntPtr hWnd, IntPtr hDC);
     [LibraryImport("gdi32.dll")] public static partial IntPtr CreateCompatibleDC(IntPtr hdc);
     [LibraryImport("gdi32.dll")] [return: MarshalAs(UnmanagedType.Bool)] public static partial bool DeleteDC(IntPtr hdc);

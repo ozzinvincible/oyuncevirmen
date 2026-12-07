@@ -9,13 +9,36 @@ Bilgisayar oyunlarında ve (PS Remote Play / yakalama kartı üzerinden) PlaySta
   </a>
   <br>
   <sub>Windows 10 / 11 • 64 bit • <a href="https://github.com/ozzinvincible/oyuncevirmen/releases/latest">tüm sürümler ve değişiklikler</a></sub>
+  <br><br>
+  🌐 <b><a href="https://oyuncevirmen.com">oyuncevirmen.com</a></b>
 </p>
 
-![Oyun ekranında çeviriler](docs/img/katman.jpg)
+![Oyun Çevirmen ana ekranı](docs/img/uygulama-canli.webp)
+
+### Oyunda nasıl görünür?
+
+| Oyunun kendi hâli | Oyun Çevirmen ile |
+|---|---|
+| ![İngilizce oyun ekranı](docs/img/oyun-en.webp) | ![Aynı ekran Türkçe](docs/img/oyun-tr.webp) |
+
+### Ekranlar
+
+| Altyazı stilleri | İkinci ekran |
+|---|---|
+| ![Altyazı stilleri](docs/img/altyazi-stilleri.webp) | ![İkinci ekran](docs/img/ikinci-ekran.webp) |
+| **PS5 bölümü** | **PS5 rehberi** |
+| ![PS5 bölümü](docs/img/ps5-bolumu.webp) | ![PS5 rehberi](docs/img/ps5-rehber.webp) |
+
+**Temalar:** uygulama siyah, beyaz, GTA 6, Cyberpunk ve CoD MW4 temalarıyla gelir.
+
+| | | | | |
+|---|---|---|---|---|
+| ![Siyah](docs/img/tema-siyah.webp) | ![Beyaz](docs/img/tema-beyaz.webp) | ![GTA 6](docs/img/tema-gta6.webp) | ![Cyberpunk](docs/img/tema-cyberpunk.webp) | ![CoD MW4](docs/img/tema-codmw4.webp) |
 
 ## Nasıl kurulur?
 
-1. Yukarıdaki **İndir** düğmesine bas; `OyunCevirmen-win-Setup.exe` iner.
+1. Yukarıdaki **İndir** düğmesine bas ya da [Sürümler sayfasındaki](https://github.com/ozzinvincible/oyuncevirmen/releases/latest)
+   **Assets** bölümünden `OyunCevirmen-win-Setup.exe` dosyasını indir. Dosya doğrudan bu açık kaynak depodan derlenir.
 2. Dosyayı çalıştır. Windows "Windows bilgisayarınızı korudu" uyarısı gösterirse **Ek bilgi → Yine de çalıştır**'a
    bas (uygulama dijital imzalı olmadığı için çıkan olağan bir uyarıdır).
 3. Kurulum birkaç saniye sürer; masaüstüne kısayol eklenir ve uygulama açılır.
@@ -28,6 +51,11 @@ Yeni sürümler çıktıkça uygulama kendini otomatik günceller.
 
 ## Özellikler
 
+- **Canlı görüntüde alan seçimi:** Oyunun görüntüsü (PS Remote Play, chiaki-ng, ekran) uygulamanın içinde canlı
+  görünür; okunacak alanı orada sürükleyerek çizer, taşır, boyutlandırırsın. Oyun tam ekranda kalabilir.
+- **Altyazıyı başka ekranda oku:** Türkçe altyazı ayrı bir pencerede de gösterilebilir. Ekran haritasında kutuyu
+  ikinci monitöre ya da kasa içindeki küçük ekrana (ör. Lian Li) sürükleyip bırakırsın; oyunu ana monitörde oynarken
+  altyazıyı oradan okursun.
 - **Kısayollar:** <kbd>Ctrl</kbd>+<kbd>F9</kbd> altyazı alanını seçer, <kbd>F10</kbd> canlı altyazıyı başlatır,
   <kbd>F9</kbd> tüm ekranı bir kez çevirir, <kbd>Ctrl</kbd>+<kbd>F10</kbd> ekranı sürekli çevirir (menüler, envanter,
   görevler değiştikçe).
@@ -45,7 +73,13 @@ Yeni sürümler çıktıkça uygulama kendini otomatik günceller.
 - **Oyun profilleri:** Oyunun bağlamı, terim sözlüğü ve okuma bölgesi profilde saklanır. Hazır çeviri paketleri
   yüklenebilir (GameTranslator paket biçimi dahil).
 - **PS5:**
-  - Remote Play penceresini bulur.
+  - Uygulamanın içinden bağlanır: Sony'nin giriş sayfası uygulamada açılır, PS5 ekranındaki 8 haneli kodla bir kez
+    eşleştirilir, "Görüntüyü aktar" ile ikinci PSN hesabının görüntüsü canlı önizlemeye ve okumaya gelir. Ayrı bir
+    program açmak gerekmez; konsol uykudaysa uyandırılır.
+  - **İkinci hesap şart:** PS5'e ücretsiz ikinci bir PSN hesabı ekleyip uygulamada onunla giriş yapılır; TV'de
+    oynadığın kendi hesabınla altyazı çalışmaz. Şifren yalnız Sony'nin gerçek sitesine (sony.com) gider; Oyun
+    Çevirmen görmez, saklamaz. Giriş penceresinin adres çubuğu sayfanın Sony'ye ait olduğunu yeşil işaretle gösterir.
+  - İstenirse PS Remote Play / chiaki-ng penceresini de kaynak yapar.
   - Çeviriyi telefon, tablet ya da TV tarayıcısında ikinci ekranda gösterir (QR kodla açılır); OBS kaynağı da var.
   - ATEM gibi donanım karıştırıcılar için yeşil zeminli keyer çıkışı verir.
 - **Parsec ve yayın:** Çeviri katmanı Parsec'te ve yayın yazılımlarında görünür.
@@ -59,6 +93,7 @@ Beğendiysen [Instagram'dan takip et](https://www.instagram.com/degisikadam/); �
 
 Daha fazlası:
 
+- Tanıtım sitesi: [oyuncevirmen.com](https://oyuncevirmen.com)
 - Adım adım kullanıcı rehberi: [`docs/rehber.html`](docs/rehber.html). Uygulamanın içinde **Kurulum Rehberi**
   sekmesi de var.
 - Yayınlama, güncelleme ve hesap sistemi kurulumu: [`docs/YAYINCI.md`](docs/YAYINCI.md).
@@ -94,11 +129,25 @@ src/OyunCevirmen.Core    Platformdan bağımsız çekirdek: OCR temizleme, grupl
                          çeviri motorları, önbellek, paketler, ikinci ekran sunucusu
 src/OyunCevirmen.App     WPF uygulaması: yakalama, OCR, katman, ayarlar, kısayollar, hesap, güncelleme
 tests/OyunCevirmen.Tests Çekirdek birim testleri
-docs/                    Kullanıcı rehberi (rehber.html) ve yayıncı rehberi (YAYINCI.md)
+docs/                    Kullanıcı rehberi (rehber.html), yayıncı rehberi (YAYINCI.md), ekran görüntüleri
+site/                    oyuncevirmen.com tanıtım sitesi (statik HTML/CSS/JS)
 installer/Paketle.ps1    Yayımlama + Velopack paketleme
+sunucu/sayac/            Ana ekrandaki "şu an kaç kişi kullanıyor" sayacının Cloudflare Worker sunucusu
 .github/workflows/       Etiket itilince otomatik sürüm yayınlama
 ```
 
 ## Lisans
 
-Henüz belirlenmedi.
+Oyun Çevirmen, **GNU Affero Genel Kamu Lisansı 3.0** (AGPL-3.0) ile dağıtılır; tam metin [LICENSE](LICENSE) dosyasında.
+Uygulamayı değiştirip dağıtan ya da ağ üzerinden hizmet olarak sunan herkes kaynak kodunu da aynı lisansla
+paylaşmak zorundadır.
+
+### Üçüncü taraf kod
+
+- **chiaki-ng** (AGPL-3.0, https://github.com/chiaki-ng/chiaki-ng): PS5 Uzaktan Oynatma eşleştirmesi ve keşfi
+  (`src/OyunCevirmen.Core/RemotePlay/RpCrypt.cs`, `Ps5Network.cs`) chiaki-ng'nin `regist.c`, `rpcrypt.c` ve
+  `discovery.c` dosyalarından C#'a taşınmıştır. Görüntü aktarımı için chiaki-ng'nin değiştirilmemiş Windows
+  sürümü (v1.10.1) ilk kullanımda GitHub sürümlerinden indirilip ayrı süreç olarak çalıştırılır; kaynak kodu
+  yukarıdaki depodadır.
+- PSN girişi Sony'nin kendi giriş sayfasıyla, Remote Play uygulamasının herkese açık OAuth istemcisi üzerinden yapılır.
+  Oyun Çevirmen, Sony Interactive Entertainment ile bağlantılı değildir; "PlayStation" ve "PS5" Sony'nin markalarıdır.

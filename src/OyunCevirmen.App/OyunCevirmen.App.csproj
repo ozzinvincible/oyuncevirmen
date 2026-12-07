@@ -32,6 +32,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
     <PackageReference Include="Microsoft.ML.Tokenizers" Version="2.0.1" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="System.Management" Version="11.0.0" />
     <PackageReference Include="Velopack" Version="1.2.161" />
@@ -43,6 +44,7 @@
     <AssemblyMetadata Include="UpdateRepository" Value="$(UpdateRepository)" Condition="'$(UpdateRepository)' != ''" />
     <AssemblyMetadata Include="SupabaseUrl" Value="$(SupabaseUrl)" Condition="'$(SupabaseUrl)' != ''" />
     <AssemblyMetadata Include="SupabaseAnonKey" Value="$(SupabaseAnonKey)" Condition="'$(SupabaseAnonKey)' != ''" />
+    <AssemblyMetadata Include="CounterUrl" Value="$(CounterUrl)" Condition="'$(CounterUrl)' != ''" />
   </ItemGroup>
 
   <ItemGroup>

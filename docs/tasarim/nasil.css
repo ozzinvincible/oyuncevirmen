@@ -1,0 +1,46 @@
+
+  .bgframe { position: absolute; inset: 0; border: 0; width: 1440px; height: 880px; }
+  .dim { position: absolute; inset: 0; background: #05070ACC; backdrop-filter: blur(3px); }
+  .dlg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 940px; background: #12161C; border: 1px solid #26303A;
+         border-radius: 22px; box-shadow: 0 30px 90px #000C; overflow: hidden; }
+  .dh { padding: 22px 26px 0; display: flex; align-items: flex-start; gap: 14px; }
+  .dh h2 { margin: 0; font-size: 23px; } .dh p { margin: 4px 0 0; color: #8E99A8; font-size: 13.5px; }
+  .x { margin-left: auto; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #1A2028; color: #9AA4B2; font-size: 12px; }
+  .seg { margin: 18px 26px 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; background: #0D1015; border: 1px solid #20262E;
+         border-radius: 14px; padding: 5px; }
+  .seg div { display: flex; align-items: center; justify-content: center; gap: 9px; padding: 10px; border-radius: 10px; font-size: 13.5px; font-weight: 600; color: #9AA4B2; }
+  .seg div.on { background: linear-gradient(120deg, #0E8C73, #136B8E 70%, #1C3E91); color: #fff; box-shadow: 0 6px 18px #0E8C7340; }
+  .body { display: grid; grid-template-columns: 1fr 370px; gap: 22px; padding: 20px 26px 8px; }
+  .steps { position: relative; }
+  .step { display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding: 11px 12px; border-radius: 14px; position: relative; }
+  .step .n { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px;
+             background: #1A2028; border: 1px solid #2B3440; color: #9AA4B2; position: relative; z-index: 1; }
+  .step b { font-size: 14.5px; display: block; margin-top: 1px; } .step span { font-size: 12.5px; color: #8E99A8; line-height: 1.45; display: block; margin-top: 3px; }
+  .step.done .n { background: #2FD3A8; border-color: #2FD3A8; color: #05140F; }
+  .step.on { background: #17201F; border: 1px solid #2FD3A844; }
+  .step.on .n { background: #0E8C73; border-color: #5FE6C2; color: #fff; box-shadow: 0 0 0 5px #2FD3A822; }
+  .line { position: absolute; left: 28px; top: 34px; bottom: 34px; width: 2px; background: linear-gradient(#2FD3A8 0 30%, #2B3440 30%); }
+  .art { background: radial-gradient(120% 90% at 70% 0%, #1D3B57 0%, #11161D 60%); border: 1px solid #26303A; border-radius: 16px; padding: 18px; position: relative; overflow: hidden; }
+  .art .cap { margin-bottom: 12px; }
+  .tv { background: #0A0D12; border: 1px solid #2A3440; border-radius: 12px; padding: 16px; }
+  .tv .tt { font-size: 12px; color: #9AA4B2; } .tv .big { font-size: 16px; font-weight: 700; margin: 4px 0 12px; }
+  .code { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+  .code i { font-style: normal; display: grid; place-items: center; height: 40px; border-radius: 8px; background: #151B22; border: 1px solid #2FD3A866;
+            font-size: 19px; font-weight: 700; color: #E9F9F4; }
+  .path { margin-top: 12px; font-size: 12px; color: #9AA4B2; line-height: 1.6; }
+  .path b { color: #E9EEF3; font-weight: 600; }
+  .tip { margin-top: 12px; display: flex; gap: 10px; font-size: 12px; color: #C9D2DC; background: #2FD3A812; border: 1px solid #2FD3A833; border-radius: 11px; padding: 10px 12px; }
+  .tip .ic { color: #5FE6C2; font-size: 15px; }
+  .df { display: flex; align-items: center; gap: 10px; padding: 14px 26px 20px; border-top: 1px solid #1E252D; margin-top: 12px; }
+  .dots { display: flex; gap: 6px; } .dots i { width: 22px; height: 6px; border-radius: 3px; background: #2B3440; } .dots i.on { background: #2FD3A8; } .dots i.dn { background: #2FD3A877; }
+  .df small { color: #8E99A8; font-size: 12.5px; margin-left: 6px; }
+  .go { background: linear-gradient(120deg, #19B894, #1689A8); color: #fff; padding: 10px 18px; border-radius: 11px; font-weight: 700; font-size: 13.5px;
+        display: inline-flex; gap: 9px; align-items: center; box-shadow: 0 10px 24px #19B89440; }
+
+  .seg div.dubon { background: linear-gradient(120deg, #7C3AED, #4F46E5); color: #fff; box-shadow: 0 6px 18px #7C3AED40; }
+  .pick { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; border: 1px solid #222A33; margin-top: 7px; font-size: 12.5px; }
+  .pick i { width: 46px; height: 28px; border-radius: 5px; background: linear-gradient(135deg, #2A3440, #1A2028); }
+  .pick.on { border-color: #8B5CF6; background: #8B5CF61A; }
+  .pick.on i { background: url(sahne.png) center/cover; }
+  .share { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; font-size: 12.5px; }
+  .share span { padding: 6px 12px; border-radius: 8px; border: 1px solid #2B3440; } .share .p { background: #8B5CF6; border-color: #8B5CF6; color: #fff; font-weight: 600; }

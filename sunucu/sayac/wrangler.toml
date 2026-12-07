@@ -1,0 +1,13 @@
+# Oyun Çevirmen — çevrimiçi kişi sayacı (Cloudflare Workers, ücretsiz plan).
+# Yayınlamak için bu klasörde:  npx wrangler login   sonra   npx wrangler deploy
+name = "oyuncevirmen-sayac"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+[[durable_objects.bindings]]
+name = "SAYAC"
+class_name = "Sayac"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sayac"]

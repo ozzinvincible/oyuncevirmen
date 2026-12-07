@@ -179,6 +179,13 @@ silebilir ya da engelleyebilirsiniz.
 
 ## 3. İsteğe bağlı
 
+### Çevrimiçi kişi sayacı (Cloudflare)
+
+Ana ekrandaki "Şu an X kişi Oyun Çevirmen ile oynuyor · son 24 saatte Y kişi" satırı küçük bir Cloudflare Worker'dan
+gelir. Kurulum adımları: [`sunucu/sayac/BENIOKU.md`](../sunucu/sayac/BENIOKU.md). Yayınladıktan sonra çıkan adresi
+GitHub'da **Settings → Secrets and variables → Actions → Variables** altına `COUNTER_URL` olarak ekleyin (ya da
+yerel paketlemede `.\installer\Paketle.ps1 -CounterUrl https://...`). Adres yoksa satır görünmez.
+
 ### Kod imzalama (SmartScreen uyarısını kaldırmak)
 
 İmzasız kurulum dosyasında Windows "bilgisayarınızı korudu" uyarısı gösterir; kullanıcı **Ek bilgi → Yine de çalıştır**
@@ -192,8 +199,9 @@ ile geçer (rehberde anlatıldı). Uyarıyı kaldırmak için bir kod imzalama h
 
 ### Lisans
 
-Depoda henüz lisans dosyası yok; kodun nasıl kullanılabileceğine siz karar verin (ör. MIT, GPL ya da "tüm hakları
-saklıdır").
+Oyun Çevirmen AGPL-3.0 ile dağıtılır (depo kökünde `LICENSE`). Sebep: PS5 eşleştirme kodu AGPL lisanslı chiaki-ng'den
+taşındı. Sonuç: uygulamayı dağıttığınız herkes kaynak koduna erişebilmeli. GitHub deposunun herkese açık olması ve
+sürüm notlarında depo bağlantısının bulunması bunu karşılar. Değiştirilmiş sürüm dağıtırsanız değişiklikleri de yayımlayın.
 
 Uygulama GameTranslator'dan kod içermez. Yalnızca onun açık paket biçimini (normalleştirilmiş metnin SHA-256 özeti)
 okuyabilir.
@@ -204,6 +212,8 @@ Kullanılan bileşenlerin lisansları Hakkında sekmesinde listelenir:
 - PaddleOCR modelleri: Apache-2.0
 - Velopack: MIT
 - QRCoder: MIT
+- chiaki-ng: AGPL-3.0 (eşleştirme kodu taşındı; görüntü motoru ilk kullanımda indirilir)
+- Microsoft Edge WebView2 SDK: BSD-3-Clause (Sony giriş sayfası için)
 
 ### Gizlilik metni
 

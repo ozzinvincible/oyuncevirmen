@@ -1,0 +1,406 @@
+﻿using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using OyunCevirmen.App.Services;
+using OyunCevirmen.Core.Help;
+using OyunCevirmen.Core.Pipeline;
+using OyunCevirmen.Core.Settings;
+
+namespace OyunCevirmen.App.UI;
+
+/// <summary>Ana sayfa: üç başlatma düğmesi, Türkçe dublaj, durum kartları, canlı akış sayaçları ve güncelleme kartı.</summary>
+public partial class MainWindow
+{
+    // Vurgu rengi temayı izler.
+    private static Brush Teal => Application.Current?.TryFindResource("ThemeAccent") as Brush ?? Brushes.Teal;
+    private static readonly SolidColorBrush Idle = Frozen(0x6B, 0x72, 0x80);
+    private static readonly SolidColorBrush Amber = Frozen(0xF5, 0xB8, 0x3D);
+    private static Brush BarOn => Teal;
+    private static Brush BarOff => Application.Current?.TryFindResource("ThemeTrack") as Brush ?? Brushes.DimGray;
+    private readonly Border[] _bars = new Border[LiveStats.BucketCount];
+    private DispatcherTimer? _statsTimer;
+
+    private static SolidColorBrush Frozen(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private void SetupHome()
+    {
+        _loading = true;
+        HomeDubbing.IsChecked = _c.Settings.RemotePlay.Dubbing;
+        _loading = false;
+
+        for (int i = 0; i < _bars.Length; i++)
+        {
+            _bars[i] = new Border { CornerRadius = new CornerRadius(3), Margin = new Thickness(2, 0, 2, 0), VerticalAlignment = VerticalAlignment.Bottom, Height = 3, Background = BarOff };
+            HomeBars.Children.Add(_bars[i]);
+        }
+        _c.StatsChanged += () => Dispatcher.InvokeAsync(RefreshStats);
+        _c.Updater.Changed += () => Dispatcher.InvokeAsync(RefreshUpdateCard);
+        // Dilimler zamanla kaysın; yalnız ana sayfa açıkken.
+        _statsTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+        _statsTimer.Tick += (_, _) => { if (Tabs.SelectedItem is TabItem { Tag: "ana" } && IsVisible) RefreshStats(); };
+        _statsTimer.Start();
+
+        RefreshUpdateCard();
+        RefreshPcAudio();
+        RefreshStats();
+        RefreshHome();
+    }
+
+    /// <summary>Başlatma düğmeleri, durum kartları ve önizleme etiketi.</summary>
+    private void RefreshHome()
+    {
+        if (_statsTimer is null) return; // ana sayfa henüz kurulmadı
+        var s = _c.Settings;
+        var rp = s.RemotePlay;
+        var svc = _c.RemotePlay;
+        bool ps5 = svc.Streaming;
+        bool ps5Busy = !ps5 && _rpCts is not null;
+        bool pc = _c.LiveRunning && !ps5 && !ps5Busy;
+        bool full = _c.LiveScreenRunning;
+
+        StartPs5Title.Text = ps5 ? "PS5'i durdur" : ps5Busy ? "Bağlanıyor…" : "PS5'te başlat";
+        StartPs5Sub.Text = ps5Busy ? "Vazgeçmek için yeniden bas"
+            : !rp.IsPaired ? "Önce PS5'i bir kez eşleştir"
+            : rp.Dubbing ? "Remote Play + Türkçe dublaj"
+            : "Remote Play ile bağlanır";
+        StartPs5Badge.Visibility = ps5 ? Visibility.Visible : Visibility.Collapsed;
+        LiveTitle.Text = pc ? "PC'yi durdur" : "PC'de başlat";
+        LiveScreenTitle.Text = full ? "Tam ekranı durdur" : "PC tam ekran";
+        StartPc.SetResourceReference(Control.BorderBrushProperty, pc ? "ThemeAccent" : "ThemeBorder");
+        StartFull.SetResourceReference(Control.BorderBrushProperty, full ? "ThemeAccent" : "ThemeBorder");
+
+        // PS5 kartı
+        CardPs5Value.Text = ps5 ? "Bağlı" : ps5Busy ? "Bağlanıyor" : rp.IsPaired ? "Eşleştirildi" : svc.HasAccount ? "Eşleştirilmedi" : "Kurulmadı";
+        CardPs5Sub.Text = rp.IsPaired ? $"{(rp.Nickname.Length > 0 ? rp.Nickname : "PS5")} · {rp.Host}" : "Kurmak için dokun";
+        CardPs5Dot.Fill = ps5 ? Teal : ps5Busy || rp.IsPaired ? Amber : Idle;
+
+        // Kaynak kartı
+        if (s.Source == CaptureSourceKind.Screen)
+        {
+            CardScreenValue.Text = $"Ekran {s.MonitorIndex + 1}";
+            CardScreenSub.Text = "PC oyunu";
+        }
+        else
+        {
+            CardScreenValue.Text = ps5 ? "PS5 görüntüsü" : "Pencere";
+            CardScreenSub.Text = ps5 ? "Remote Play" : s.WindowTitle;
+        }
+
+        HomeLiveDot.Fill = _c.LiveRunning || full ? Teal : Idle;
+        RefreshHomeSub();
+        RefreshHomeBubble();
+    }
+
+    /// <summary>Altyazı kartı: çeviri nerede görünüyor (oyunun üstünde ya da ayrı pencerede).</summary>
+    private void RefreshHomeSub()
+    {
+        if (_statsTimer is null) return;
+        var s = _c.Settings;
+        var w = s.SubtitleWindow;
+        if (w.Enabled)
+        {
+            var monitors = Capture.ScreenCapture.Monitors();
+            int idx = -1;
+            for (int i = 0; i < monitors.Count; i++)
+            {
+                var b = monitors[i].Bounds;
+                if (w.X >= b.Left && w.X < b.Right && w.Y >= b.Top && w.Y < b.Bottom) { idx = i; break; }
+            }
+            CardSubValue.Text = "Ayrı pencere";
+            CardSubSub.Text = (idx >= 0 && monitors.Count > 1 ? $"Ekran {idx + 1} · " : "") + $"{w.FontSize:0} pt" + (w.AlsoOnGame ? " · oyunda da" : "");
+        }
+        else
+        {
+            CardSubValue.Text = "Oyunun üstünde";
+            CardSubSub.Text = $"{s.BarFontSize:0} pt · ayarlamak için dokun";
+        }
+    }
+
+    private void CardSub_Click(object sender, RoutedEventArgs e) => SelectTab("gorunum");
+
+    /// <summary>Kısayollar düğmelerin alt satırında ve ipuçlarında yazılır (dar pencerede başlıklar kesilmesin).</summary>
+    private void RefreshHomeKeys()
+    {
+        var s = _c.Settings;
+        StartPcSub.Text = $"Seçtiğin alanı okur · {s.HotkeyLive}";
+        StartFullSub.Text = $"Bütün ekranı okur · {s.HotkeyLiveScreen}";
+        HomeBtnRegion.ToolTip = $"Okunacak alanı ekranda çiz (kısayol: {s.HotkeySelectRegion})";
+        HomeBtnScreen.ToolTip = $"Ekranı bir kez çevir (kısayol: {s.HotkeyScreen})";
+    }
+
+    private bool? _homeNarrow;
+
+    /// <summary>Dar pencerede sağ sütun (kartlar, sayaçlar) önizlemenin altına iner; böylece düğmeler sığar.</summary>
+    private void HomeGrid_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        bool narrow = e.NewSize.Width < 1080;
+        // Geniş pencerede sağ sütun da genişler; kart yazıları ("Oyunun üstünde", "Ollama (yerel)") kesilmesin.
+        if (!narrow) HomeSideCol.Width = new GridLength(Math.Clamp(e.NewSize.Width * 0.31, 364, 480));
+        if (narrow == _homeNarrow) return;
+        _homeNarrow = narrow;
+        Grid.SetRow(HomeSide, narrow ? 1 : 0);
+        Grid.SetColumn(HomeSide, narrow ? 0 : 2);
+        Grid.SetColumnSpan(HomeSide, narrow ? 3 : 1);
+        HomeSide.Margin = new Thickness(0, narrow ? 18 : 0, 0, 0);
+        HomeGapCol.Width = new GridLength(narrow ? 0 : 18);
+        HomeSideCol.Width = new GridLength(narrow ? 0 : Math.Clamp(e.NewSize.Width * 0.31, 364, 480));
+        HomeCards.Columns = narrow ? 4 : 2;
+    }
+
+    /// <summary>Önizlemenin üstündeki çeviri balonu: yalnız çeviri açıkken son Türkçe satır.</summary>
+    private void RefreshHomeBubble()
+    {
+        bool show = (_c.LiveRunning || _c.LiveScreenRunning) && !string.IsNullOrWhiteSpace(_c.LastTranslation);
+        HomeBubble.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (show) HomeBubbleText.Text = _c.LastTranslation;
+    }
+
+    private void SetHomePreviewState(bool live, string title, string? source)
+    {
+        HomeSourceText.Text = live && (_c.LiveRunning || _c.LiveScreenRunning) ? "CANLI · ÇEVİRİ AÇIK" : title;
+        HomeLiveDot.Fill = live ? Teal : Idle;
+        // Görüntü yokken kocaman "Görüntü yok" yerine nerede oynandığı sorulur.
+        // (Duraklatılmış önizlemede değil: orada son kare kalır.)
+        bool empty = !live && title == "GÖRÜNTÜ YOK";
+        HomeWhere.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        if (empty) HomeWhereText.Text = _c.Settings.RemotePlay.IsPaired
+            ? "PS5 eşleştirildi: PS5'i seçersen hemen bağlanırız. PC için adım adım gösteririz."
+            : "Seç, gerisini adım adım gösterelim.";
+        if (source is { Length: > 0 })
+        {
+            HomeResText.Text = source;
+            HomeResBadge.Visibility = Visibility.Visible;
+        }
+        else if (!live) HomeResBadge.Visibility = Visibility.Collapsed;
+    }
+
+    private void RefreshStats()
+    {
+        var snap = _c.Stats.Snapshot(DateTime.UtcNow);
+        StatLines.Text = snap.LinesPerMinute.ToString();
+        StatReady.Text = snap.LinesPerMinute == 0 ? "—" : $"%{snap.ReadyPercent}";
+        StatAvg.Text = snap.AverageSeconds is { } avg ? (avg < 1 ? $"{avg * 1000:0} ms" : $"{avg:0.0} sn") : "—";
+        int max = Math.Max(1, snap.Buckets.Max());
+        for (int i = 0; i < _bars.Length && i < snap.Buckets.Count; i++)
+        {
+            int n = snap.Buckets[i];
+            _bars[i].Height = n == 0 ? 3 : 6 + 24.0 * n / max;
+            _bars[i].Background = n == 0 ? BarOff : BarOn;
+            _bars[i].Opacity = n == 0 ? 1 : 0.45 + 0.55 * n / max;
+        }
+    }
+
+    private void RefreshUpdateCard()
+    {
+        var u = _c.Updater;
+        if (!u.UpdateReady)
+        {
+            UpdateCard.Visibility = Visibility.Collapsed;
+            return;
+        }
+        UpdateTitle.Text = $"Yeni sürüm hazır: {u.PendingVersion}";
+        string notes = u.PendingNotes;
+        UpdateNotes.Text = notes;
+        UpdateNotesButton.Visibility = notes.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        UpdateCard.Visibility = Visibility.Visible;
+    }
+
+    private void UpdateNotes_Click(object sender, RoutedEventArgs e)
+    {
+        bool open = UpdateNotes.Visibility != Visibility.Visible;
+        UpdateNotes.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        UpdateNotesGlyph.Text = open ? "" : "";
+    }
+
+    // ===================== Başlatma =====================
+
+    private async void StartPs5_Click(object sender, RoutedEventArgs e)
+    {
+        if (_c.RemotePlay.Streaming || _rpCts is not null)
+        {
+            await ToggleStreamAsync();
+            return;
+        }
+        if (!_c.Settings.RemotePlay.IsPaired)
+        {
+            SelectTab("ps5");
+            _c.Status("Önce PS5'i bir kez eşleştirin: Sony hesabıyla giriş yapın, PS5'te Aygıtı Eşle kodunu yazın.");
+            return;
+        }
+        if (_c.LiveScreenRunning) _c.StopLiveScreen();
+        if (_c.LiveRunning) _c.StopLive();
+        await ToggleStreamAsync();
+    }
+
+    private void StartPc_Click(object sender, RoutedEventArgs e)
+    {
+        bool ps5 = _c.RemotePlay.Streaming || _rpCts is not null;
+        if (_c.LiveRunning && !ps5)
+        {
+            _c.StopLive();
+            return;
+        }
+        if (ps5) StopStream();
+        if (_c.LiveScreenRunning) _c.StopLiveScreen();
+        if (_c.LiveRunning) _c.StopLive();
+        UseScreenSource();
+        _c.StartLive();
+    }
+
+    /// <summary>PC'de oynanıyor: bu bilgisayarın ekranı okunur (önizleme de hemen ekranı gösterir).</summary>
+    private void UseScreenSource()
+    {
+        if (_c.Settings.Source == CaptureSourceKind.Screen) return;
+        _loading = true;
+        _c.Settings.Source = CaptureSourceKind.Screen;
+        SrcScreen.IsChecked = true;
+        _loading = false;
+        _c.SaveSettings();
+        RefreshSummary();
+    }
+
+    // ===================== Nerede oynuyorsun? =====================
+
+    private void WherePs5_Click(object sender, RoutedEventArgs e)
+    {
+        // Eşleştirilmişse doğrudan bağlan; değilse eşleştirmeyi adım adım anlat (sonunda PS5 sekmesi açılır).
+        if (_c.Settings.RemotePlay.IsPaired) StartPs5_Click(sender, e);
+        else ShowHowItWorks(HelpPath.Ps5);
+    }
+
+    private void WherePc_Click(object sender, RoutedEventArgs e)
+    {
+        UseScreenSource();
+        ShowHowItWorks(HelpPath.Pc);
+    }
+
+    private void WhereFull_Click(object sender, RoutedEventArgs e)
+    {
+        UseScreenSource();
+        ShowHowItWorks(HelpPath.FullScreen);
+    }
+
+    private void StartFull_Click(object sender, RoutedEventArgs e)
+    {
+        if (_c.LiveScreenRunning)
+        {
+            _c.StopLiveScreen();
+            return;
+        }
+        if (_c.RemotePlay.Streaming || _rpCts is not null) StopStream();
+        if (_c.LiveRunning) _c.StopLive();
+        _c.ToggleLiveScreen();
+    }
+
+    private void StopStream()
+    {
+        _rpCts?.Cancel();
+        _c.RemotePlay.Stop();
+        _rpAutoLive = false;
+        RefreshRemotePlay();
+    }
+
+    // ===================== Türkçe dublaj =====================
+
+    private void HomeDubbing_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading) return;
+        var rp = _c.Settings.RemotePlay;
+        rp.Dubbing = HomeDubbing.IsChecked == true;
+        _c.SaveSettings();
+        if (_c.RemotePlay.Streaming)
+        {
+            // Yayın sürerken açıldı: capiche.gg pencereyi seçebilsin diye görünür yap.
+            if (rp.Dubbing) RemotePlayService.ShowNormal(_c.RemotePlay.Window);
+            else if (rp.HideStreamWindow) RemotePlayService.Hide(_c.RemotePlay.Window);
+        }
+        RefreshHome();
+        // Açılınca önce kısa kurulum sihirbazı; capiche.gg ancak kullanıcı onaylayınca açılır.
+        if (rp.Dubbing && !ShowDubbingWizard())
+        {
+            _loading = true;
+            HomeDubbing.IsChecked = false;
+            _loading = false;
+            rp.Dubbing = false;
+            _c.SaveSettings();
+            if (_c.RemotePlay.Streaming && rp.HideStreamWindow) RemotePlayService.Hide(_c.RemotePlay.Window);
+            RefreshHome();
+        }
+    }
+
+    /// <summary>Türkçe dublaj kurulum sihirbazı. Onaylanırsa capiche.gg açılır ve true döner.</summary>
+    private bool ShowDubbingWizard()
+    {
+        var s = _c.Settings;
+        var w = new HowItWorksWindow(this, HelpPath.Dubbing, s.HotkeyLive, s.HotkeyLiveScreen, s.HotkeySelectRegion, wizard: true);
+        w.ShowDialog();
+        if (!w.Confirmed) return false;
+        RemotePlayService.OpenDubbingSite();
+        _c.Status("capiche.gg açıldı. Giriş yapın, sonra \"PS5'te başlat\"a basın ve sitede chiaki penceresini seçin.");
+        return true;
+    }
+
+    private void HomePcAudio_Click(object sender, RoutedEventArgs e)
+    {
+        var rp = _c.Settings.RemotePlay;
+        rp.PcAudio = !rp.PcAudio;
+        _c.SaveSettings();
+        RefreshPcAudio();
+    }
+
+    private void RefreshPcAudio()
+    {
+        bool on = _c.Settings.RemotePlay.PcAudio;
+        HomePcAudioGlyph.Text = on ? "" : "";
+        HomePcAudioGlyph.Foreground = on ? Teal : Brushes.Gray;
+        HomePcAudio.ToolTip = on
+            ? "Oyunun kendi sesi bilgisayardan da gelir. Dublajla karışıyorsa kapatın."
+            : "Oyunun kendi sesi bilgisayarda kapalı (Türkçe dublaj net duyulsun). Açmak için basın.";
+    }
+
+    // ===================== Kısayollar ve kartlar =====================
+
+    private void HomePlaceSubtitle_Click(object sender, RoutedEventArgs e) => SubWinEdit_Click(sender, e);
+
+    private void ShowEvents_Click(object sender, RoutedEventArgs e)
+    {
+        HomeEvents.IsExpanded = true;
+        HomeEvents.BringIntoView();
+    }
+
+    private void CardPs5_Click(object sender, RoutedEventArgs e) => SelectTab("ps5");
+    private void CardEngine_Click(object sender, RoutedEventArgs e) => SelectTab("ceviri");
+
+    // ===================== Nasıl çalışır? =====================
+
+    private void HowItWorks_Click(object sender, RoutedEventArgs e)
+    {
+        var start = _c.Settings.RemotePlay.Dubbing ? HelpPath.Dubbing
+            : _c.Settings.RemotePlay.IsPaired ? HelpPath.Ps5
+            : HelpPath.Pc;
+        ShowHowItWorks(start);
+    }
+
+    private void ShowHowItWorks(HelpPath start)
+    {
+        var s = _c.Settings;
+        var w = new HowItWorksWindow(this, start, s.HotkeyLive, s.HotkeyLiveScreen, s.HotkeySelectRegion);
+        w.ActionRequested += path =>
+        {
+            switch (path)
+            {
+                case HelpPath.Ps5: SelectTab("ps5"); break;
+                case HelpPath.Pc: StartPc_Click(this, new RoutedEventArgs()); break;
+                case HelpPath.FullScreen: StartFull_Click(this, new RoutedEventArgs()); break;
+                case HelpPath.Dubbing: RemotePlayService.OpenDubbingSite(); break;
+            }
+        };
+        w.ShowDialog();
+    }
+}

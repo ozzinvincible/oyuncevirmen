@@ -48,6 +48,8 @@ public sealed class GameDetector : IDisposable
     {
         var s = _c.Settings;
         if (!s.AutoDetectGame) return;
+        // PS5 oynanırken oyun konsolda: bilgisayarda öndeki program (RGB aracı, tarayıcı...) oyun sanılmasın.
+        if (_c.RemotePlay.Streaming) { _candidate = null; return; }
         try
         {
             var hwnd = Win32.GetForegroundWindow();

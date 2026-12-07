@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Windows;
 using System.Windows.Threading;
 using OyunCevirmen.App.UI;
@@ -6,27 +5,22 @@ using OyunCevirmen.App.UI;
 namespace OyunCevirmen.App.Services;
 
 /// <summary>
-/// Hesap ve deneme süresini bir araya getirir: çeviri başlamadan önce izin verir ya da giriş penceresini açar,
-/// çeviri çalışırken deneme süresini sayar, süre bitince çeviriyi durdurur.
-/// Hesap sistemi yapılandırılmamışsa (AuthConfig boş) her şeye izin verir.
+/// Hesap zorunluluğu: uygulama açılırken giriş ister (Google ya da e-posta ile ücretsiz hesap), çeviri başlamadan önce
+/// oturumu denetler. Hesap sistemi yapılandırılmamışsa (AuthConfig boş) her şeye izin verir.
 /// </summary>
 public sealed class AccessManager
 {
     private readonly AppController _c;
     private readonly Dispatcher _ui;
-    private readonly DispatcherTimer? _timer;
-    private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private TimeSpan _lastTick;
     private bool _loginOpen;
-    private bool _warned;
-    private int _ticks;
 
     public AuthService Auth { get; }
-    public TrialTracker? Trial { get; }
     public bool Enabled => Auth.Enabled;
     public bool SignedIn => Auth.SignedIn;
+    /// <summary>Giriş penceresi şu an açık mı (ikinci kez açılmasın).</summary>
+    public bool LoginOpen => _loginOpen;
 
-    /// <summary>Hesap durumu ya da kalan süre değişti (arayüzü yenilemek için).</summary>
+    /// <summary>Hesap durumu değişti (arayüzü yenilemek için).</summary>
     public event Action? Changed;
 
     public AccessManager(AppController controller, Dispatcher ui)
@@ -37,12 +31,6 @@ public sealed class AccessManager
         Auth.Changed += () => _ui.InvokeAsync(() => Changed?.Invoke());
         _c.AccessCheck = Check;
         if (!Auth.Enabled) return;
-
-        Trial = new TrialTracker(AuthConfig.TrialMinutes);
-        _timer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(1) };
-        _timer.Tick += (_, _) => Tick();
-        _lastTick = _clock.Elapsed;
-        _timer.Start();
         _ = Auth.RefreshIfNeededAsync(CancellationToken.None);
     }
 
@@ -53,59 +41,35 @@ public sealed class AccessManager
         if (Auth.Session is { } s)
             return ($"Giriş yapıldı: {s.Email}",
                     s.Provider == "google" ? "Google hesabıyla. Tüm özellikler açık." : "E-posta hesabıyla. Tüm özellikler açık.");
-        var t = Trial!;
-        return t.Expired
-            ? ("Deneme süresi doldu", "Çeviriye devam etmek için ücretsiz hesap oluşturun ya da giriş yapın (Google ile tek tık).")
-            : ($"Deneme sürümü: {t.RemainingText}",
-               $"Kayıt olmadan {AuthConfig.TrialMinutes} dakika çeviri yapabilirsiniz (yalnızca çeviri çalışırken sayılır). Hesap ücretsizdir.");
-    }
-
-    private void Tick()
-    {
-        var now = _clock.Elapsed;
-        // Bilgisayar uykudan dönerse aradaki süre sayılmasın.
-        var delta = Math.Min((now - _lastTick).TotalSeconds, 3);
-        _lastTick = now;
-        if (Auth.SignedIn || Trial is null || !_c.IsActive) return;
-
-        Trial.Add(delta);
-        if (++_ticks % 30 == 0) Changed?.Invoke();
-
-        if (!_warned && Trial.Remaining.TotalMinutes <= 5 && !Trial.Expired)
-        {
-            _warned = true;
-            _c.Status($"Deneme süresinin bitmesine {Math.Ceiling(Trial.Remaining.TotalMinutes):0} dakika kaldı. Ücretsiz hesapla sınırsız devam edin.", 5);
-        }
-        if (Trial.Expired)
-        {
-            _c.StopAll();
-            Changed?.Invoke();
-            RequestLogin($"{AuthConfig.TrialMinutes} dakikalık deneme süreniz doldu. Çevirmeye devam etmek için ücretsiz bir hesap oluşturun ya da giriş yapın.", true);
-        }
+        return ("Giriş yapılmadı", "Çeviri için ücretsiz hesapla giriş yapın (Google ile tek tık).");
     }
 
     /// <summary>AppController çeviri başlatmadan önce çağırır.</summary>
     private bool Check()
     {
-        if (!Enabled || Auth.SignedIn || Trial is null || !Trial.Expired) return true;
+        if (!Enabled || Auth.SignedIn) return true;
         if (!_ui.CheckAccess()) return _ui.Invoke(Check);
-        return RequestLogin("Deneme süreniz doldu. Çevirmeye devam etmek için ücretsiz bir hesap oluşturun ya da giriş yapın.", true);
+        return RequestLogin("Çeviriye başlamak için giriş yapın ya da ücretsiz kayıt olun.");
     }
 
+    /// <summary>Açılışta çağrılır: oturum yoksa giriş penceresini zorunlu açar. Giriş yapılmazsa false (uygulama kapanır).</summary>
+    public bool EnsureSignedIn() =>
+        !Enabled || Auth.SignedIn
+        || RequestLogin("Oyun Çevirmen'i kullanmak için giriş yap ya da ücretsiz kayıt ol. Google hesabınla tek tıkla girebilirsin.", required: true);
+
     /// <summary>Giriş penceresini açar. Giriş yapıldıysa true döner.</summary>
-    public bool RequestLogin(string? reason = null, bool trialExpired = false)
+    public bool RequestLogin(string? reason = null, bool required = false)
     {
         if (!Enabled) return true;
         if (_loginOpen) return false;
         _loginOpen = true;
         try
         {
-            reason ??= Trial is { Expired: false } t
-                ? $"Hesap ücretsizdir ve tüm özellikleri süresiz açar. Şu an {t.RemainingText}."
-                : "Hesap ücretsizdir ve tüm özellikleri süresiz açar.";
-            var w = new LoginWindow(Auth, reason, trialExpired);
+            reason ??= "Hesap ücretsizdir ve tüm özellikleri açar.";
+            var w = new LoginWindow(Auth, reason, required);
             var owner = Application.Current?.Windows.OfType<MainWindow>().FirstOrDefault(m => m.IsVisible);
             if (owner is not null) w.Owner = owner;
+            else w.WindowStartupLocation = WindowStartupLocation.CenterScreen;
             w.ShowDialog();
         }
         finally
@@ -124,5 +88,5 @@ public sealed class AccessManager
         Changed?.Invoke();
     }
 
-    public void Save() => Trial?.Save();
+    public void Save() { }
 }

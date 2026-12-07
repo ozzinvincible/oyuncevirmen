@@ -20,6 +20,10 @@ public static class Program
 #if DEBUG
         if (args.Contains("--uishot"))
             return UiShots.Run(args);
+        if (args.Contains("--rptest"))
+            return UiShots.RemotePlayTest(args);
+        if (args.Contains("--subwintest"))
+            return UiShots.SubtitleWindowTest(args);
         if (args.Contains("--livetest"))
             return LiveTest.Run(args);
         if (args.Contains("--overlaytest"))
@@ -85,6 +89,10 @@ public sealed class App : Application
         base.OnStartup(e);
         _controller = new AppController(Dispatcher);
         _controller.Initialize();
+        // Renk teması: Theme* fırçaları ve sonradan açılan her pencerede Fluent vurgu renkleri.
+        UI.ThemeManager.Apply(Core.Settings.Themes.Resolve(_controller.Settings.Theme));
+        EventManager.RegisterClassHandler(typeof(Window), FrameworkElement.LoadedEvent,
+            new RoutedEventHandler((sender, _) => { if (sender is Window w) UI.ThemeManager.ApplyWindow(w); }));
         _controller.Access = new AccessManager(_controller, Dispatcher);
         _controller.Games = new GameDetector(_controller, Dispatcher);
         _controller.Games.Start();
@@ -118,6 +126,12 @@ public sealed class App : Application
     public void ShowMain(string? tab = null)
     {
         if (_main is null) return;
+        // Hesap zorunlu: oturum yoksa önce giriş; giriş yapılmazsa uygulama kapanır.
+        if (_controller?.Access is { Enabled: true, SignedIn: false } access)
+        {
+            if (access.LoginOpen) return;
+            if (!access.EnsureSignedIn()) { Quit(); return; }
+        }
         if (tab is not null) _main.SelectTab(tab);
         _main.Show();
         if (_main.WindowState == WindowState.Minimized) _main.WindowState = WindowState.Normal;

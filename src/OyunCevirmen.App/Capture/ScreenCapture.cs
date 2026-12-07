@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using OyunCevirmen.App.Native;
 using OyunCevirmen.Core.Pipeline;
@@ -118,17 +118,32 @@ public static class ScreenCapture
     /// Bir pencerenin istemci alanını yakalar. Önce PrintWindow (pencere başka pencerelerin arkasında olsa da çalışır),
     /// sonuç siyahsa ekrandan kopyalar.
     /// </summary>
-    public static Frame CaptureWindow(IntPtr hwnd) =>
-        TryPrintWindow(hwnd) ?? CaptureScreen(Win32.ClientRectOnScreen(hwnd));
+    public static Frame CaptureWindow(IntPtr hwnd)
+    {
+        var client = Win32.ClientRectOnScreen(hwnd);
+        // Ekranda görünmeyen pencere (ör. uygulama içi PS5 görüntüsü ekran dışına gizlenir) ekrandan kopyalanamaz:
+        // o an siyah olsa da PrintWindow görüntüsü kullanılır.
+        if (!IsOnScreen(client)) return TryPrintWindow(hwnd, allowBlank: true) ?? throw new InvalidOperationException("Pencere görüntüsü alınamadı.");
+        return TryPrintWindow(hwnd) ?? CaptureScreen(client);
+    }
+
+    /// <summary>Dikdörtgen sanal masaüstüyle (bütün monitörler) kesişiyor mu.</summary>
+    public static bool IsOnScreen(RECT r)
+    {
+        if (r.IsEmpty) return false;
+        int x = Win32.GetSystemMetrics(76), y = Win32.GetSystemMetrics(77);
+        int w = Win32.GetSystemMetrics(78), h = Win32.GetSystemMetrics(79);
+        return r.Right > x && r.Left < x + w && r.Bottom > y && r.Top < y + h;
+    }
 
     /// <summary>
     /// Pencerenin istemci alanını yalnızca PrintWindow ile alır (üstündeki pencereler, örneğin çeviri katmanı, görüntüye
     /// girmez). Pencere küçültülmüşse ya da görüntü siyah gelirse null.
     /// </summary>
-    public static Frame? TryPrintWindow(IntPtr hwnd)
+    public static Frame? TryPrintWindow(IntPtr hwnd, bool allowBlank = false)
     {
         var client = Win32.ClientRectOnScreen(hwnd);
-        if (client.IsEmpty || Win32.IsIconic(hwnd)) return null;
+        if (client.Width <= 0 || client.Height <= 0 || Win32.IsIconic(hwnd)) return null;
         Win32.GetWindowRect(hwnd, out var full);
         if (full.Width <= 0 || full.Height <= 0) return null;
         var screen = Win32.GetDC(IntPtr.Zero);
@@ -141,7 +156,7 @@ public static class ScreenCapture
                 : whole.Crop(new TextBox(
                     (double)offsetX / whole.Width, (double)offsetY / whole.Height,
                     (double)(offsetX + client.Width) / whole.Width, (double)(offsetY + client.Height) / whole.Height));
-            return FrameSignature.IsBlank(crop.Signature()) ? null : crop;
+            return !allowBlank && FrameSignature.IsBlank(crop.Signature()) ? null : crop;
         }
         catch
         {

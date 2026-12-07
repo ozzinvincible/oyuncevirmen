@@ -96,6 +96,10 @@ public sealed class Updater
 
     public bool UpdateReady => _downloaded && _pending is not null;
     public string? PendingVersion => _pending?.TargetFullRelease.Version.ToString();
+    /// <summary>Hazır güncellemenin sürüm notları (GitHub sürüm açıklaması); yoksa boş.</summary>
+    public string PendingNotes => _pending?.TargetFullRelease.NotesMarkdown?.Trim() ?? "";
+    /// <summary>Güncelleme indirilip kurulmaya hazır olunca (arka plan iş parçacığından) tetiklenir.</summary>
+    public event Action? Changed;
 
     private UpdateManager? Manager()
     {
@@ -118,6 +122,7 @@ public sealed class Updater
             if (_pending is null) return $"Güncel sürümü kullanıyorsunuz ({CurrentVersion}).";
             await m.DownloadUpdatesAsync(_pending);
             _downloaded = true;
+            Changed?.Invoke();
             return $"Yeni sürüm hazır: {PendingVersion}. Yeniden başlatınca kurulacak.";
         }
         catch (Exception e)

@@ -44,6 +44,10 @@ public sealed class AppController : IDisposable
     public SubtitleHub Hub { get; } = new();
     public SubtitleServer Server { get; }
     public Updater Updater { get; } = new();
+    /// <summary>Ana ekrandaki çevrimiçi kişi sayacı (sunucu adresi yoksa çalışmaz).</summary>
+    public OnlineCounter Counter { get; private set; } = null!;
+    /// <summary>Uygulama içi PS5 Uzaktan Oynatma (Sony girişi, eşleştirme, gizli yayın penceresi).</summary>
+    public RemotePlayService RemotePlay { get; private set; } = null!;
     public OverlayWindow Overlay { get; private set; } = null!;
     public OverlayWindow? Keyer { get; private set; }
     public HotkeyManager? Hotkeys { get; private set; }
@@ -73,6 +77,17 @@ public sealed class AppController : IDisposable
     /// <summary>Son çeviri değişti.</summary>
     public event Action? TranslationChanged;
 
+    /// <summary>Ana sayfadaki canlı akış sayaçları (son bir dakika).</summary>
+    public LiveStats Stats { get; } = new();
+    public event Action? StatsChanged;
+
+    private void RecordStats(IReadOnlyList<TranslationUpdate> results, TimeSpan elapsed)
+    {
+        var now = DateTime.UtcNow;
+        foreach (var r in results) Stats.Record(r.Origin, elapsed, now);
+        if (results.Count > 0) StatsChanged?.Invoke();
+    }
+
     public AppController(Dispatcher ui)
     {
         _ui = ui;
@@ -95,9 +110,22 @@ public sealed class AppController : IDisposable
 
     public void Initialize()
     {
+        Counter = new OnlineCounter(() => Settings);
+        RemotePlay = new RemotePlayService(() => Settings, () =>
+        {
+            try { SettingsStore.Save(Settings); }
+            catch (Exception e) { Log.Error("Ayarlar kaydedilemedi", e); }
+        });
+        if (OnlineCounter.EnsureInstallId(Settings) && !QuietStart)
+        {
+            try { SettingsStore.Save(Settings); }
+            catch (Exception e) { Log.Error("Ayarlar kaydedilemedi", e); }
+        }
+        if (!QuietStart) Counter.Start();
         Overlay = new OverlayWindow(() => Settings);
         Overlay.Show();
         Overlay.SetTarget(DefaultTarget().Bounds);
+        ApplySubtitleWindow();
         // Parsec / OBS gibi ekranı yakalayan programlar açılıp kapandıkça katmanın onlarda görünürlüğünü ayarla.
         ApplyStreamOverlay();
         _streamTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
@@ -162,6 +190,46 @@ public sealed class AppController : IDisposable
         ApplyServer();
         ApplyStreamOverlay();
         Overlay.SetTarget(DefaultTarget().Bounds);
+        ApplySubtitleWindow();
+    }
+
+    // ===================== Ayrı altyazı penceresi =====================
+
+    /// <summary>Ayrı altyazı penceresi (ikinci monitör, kasa ekranı). Ayarda kapalıysa null.</summary>
+    public SubtitleWindow? SubtitleWin { get; private set; }
+
+    /// <summary>Altyazı penceresi taşındı ya da boyutlandı (harita yenilensin).</summary>
+    public event Action? SubtitleWindowPlaced;
+
+    /// <summary>Ayara göre altyazı penceresini açar, kapatır ya da görünümünü yeniler.</summary>
+    public void ApplySubtitleWindow()
+    {
+        if (!Settings.SubtitleWindow.Enabled)
+        {
+            if (SubtitleWin is null) return;
+            SubtitleWin.Close();
+            SubtitleWin = null;
+            Overlay?.RefreshSubtitle();
+            return;
+        }
+        if (SubtitleWin is null)
+        {
+            SubtitleWin = new SubtitleWindow(() => Settings, Hub);
+            SubtitleWin.Placed += () =>
+            {
+                try { SettingsStore.Save(Settings); }
+                catch (Exception e) { Log.Error("Ayarlar kaydedilemedi", e); }
+                SubtitleWindowPlaced?.Invoke();
+            };
+            SubtitleWin.Show();
+            Overlay?.RefreshSubtitle();
+        }
+        else
+        {
+            SubtitleWin.ApplyPlacement();
+            SubtitleWin.ApplyStyle();
+            SubtitleWin.Update();
+        }
     }
 
     public void RegisterHotkeys()
@@ -340,6 +408,12 @@ public sealed class AppController : IDisposable
     {
         error = "";
         var s = Settings;
+        // Uygulama içinden PS5 görüntüsü aktarılıyorsa kaynak her zaman o gizli yayın penceresidir.
+        if (RemotePlay?.Window is { } rpw && rpw != IntPtr.Zero && Win32.IsWindow(rpw))
+        {
+            var r = Win32.ClientRectOnScreen(rpw);
+            if (!r.IsEmpty) return new CaptureTarget("PS5 (uygulama içi)", r, rpw);
+        }
         if (s.Source == CaptureSourceKind.Screen) return DefaultTarget();
 
         var title = s.ActiveProfile.WindowTitle is { Length: > 0 } pw ? pw : s.WindowTitle;
@@ -428,7 +502,9 @@ public sealed class AppController : IDisposable
         {
             if (target.IsWindow)
             {
-                var direct = await Task.Run(() => ScreenCapture.TryPrintWindow(target.Window));
+                // Ekran dışındaki pencere (uygulama içi PS5 görüntüsü) için siyah kare de geçerli: ekrandan okunamaz.
+                bool offScreen = !ScreenCapture.IsOnScreen(Win32.ClientRectOnScreen(target.Window));
+                var direct = await Task.Run(() => ScreenCapture.TryPrintWindow(target.Window, allowBlank: offScreen));
                 if (direct is not null)
                 {
                     LastCaptureMode = "pencere";
@@ -781,6 +857,7 @@ public sealed class AppController : IDisposable
         if (LiveRunning || !Allowed()) return;
         var cts = new CancellationTokenSource();
         _liveCts = cts;
+        Stats.Reset();
         Overlay.ShowStatus($"Canlı altyazı çevirisi açık ({Settings.HotkeyLive} ile kapatın).", 2.5);
         // Hangi alanın okunduğu görünsün (yanlış yeri okuyorsa kullanıcı hemen fark eder).
         Overlay.SetTarget((ResolveTarget(out _) ?? new CaptureTarget("", DefaultTarget().Bounds, IntPtr.Zero)).Bounds);
@@ -910,6 +987,7 @@ public sealed class AppController : IDisposable
                         var reuse = spec is not null && spec.Key == TextMatch.Normalize(source) ? spec : null;
                         if (reuse is null) spec?.Cts.Cancel();
                         spec = null;
+                        var translateClock = System.Diagnostics.Stopwatch.StartNew();
                         _ = Task.Run(async () =>
                         {
                             try
@@ -934,6 +1012,7 @@ public sealed class AppController : IDisposable
                                 {
                                     results = await Translation.TranslateAsync(new[] { source }, Show, ct);
                                 }
+                                RecordStats(results, translateClock.Elapsed);
                                 if (results.Count == 0 || results[0].Origin == TranslationOrigin.Unchanged && results[0].Translation == source)
                                 {
                                     // Çevrilemedi (motor hatası) ya da zaten Türkçe: ekranda kaldıkça yeniden denensin.
@@ -1024,6 +1103,7 @@ public sealed class AppController : IDisposable
         ClearScreen();
         var cts = new CancellationTokenSource();
         _liveScreenCts = cts;
+        Stats.Reset();
         Log.Info($"Sürekli tam ekran çevirisi açıldı (katman yayında görünür: {!Overlay.ExcludedFromCapture}).");
         var off = Settings.ScreenContinuous ? Settings.HotkeyScreen : Settings.HotkeyLiveScreen;
         Overlay.ShowStatus($"Tüm ekran sürekli çevriliyor: menü ya da diyalog değiştikçe yeni yazılar da çevrilir. Kapatmak için {off}.", 4);
@@ -1216,7 +1296,7 @@ public sealed class AppController : IDisposable
         LiveTrace?.Invoke($"{(mode == TranslateMode.QualityOnly ? "iyileştirme" : "çeviri")} isteği: {groups.Count} grup, {flat.Count} paragraf");
         try
         {
-            await Task.Run(() => Translation.TranslateAsync(flat, u =>
+            var done = await Task.Run(() => Translation.TranslateAsync(flat, u =>
             {
                 var (g, p) = owner[u.Index];
                 if (Interlocked.Increment(ref updates) == 1)
@@ -1241,6 +1321,7 @@ public sealed class AppController : IDisposable
                     TranslationChanged?.Invoke();
                 });
             }, mode, ct), ct);
+            if (mode != TranslateMode.QualityOnly) RecordStats(done, DateTime.UtcNow - started);
         }
         catch (OperationCanceledException) { return; }
         catch (Exception e)
@@ -1364,6 +1445,7 @@ public sealed class AppController : IDisposable
             o.ShowSubtitle("ARTHUR: Acele et, şerif adamları her an burada olabilir!", "ARTHUR: Hurry up, the sheriff's men could be here any minute!",
                 Settings.Placement == SubtitlePlacement.BottomBar ? null : Settings.EffectiveRegion, 0.035);
         });
+        SubtitleWin?.ShowSample("ARTHUR: Acele et, şerif adamları her an burada olabilir!", "ARTHUR: Hurry up, the sheriff's men could be here any minute!", TimeSpan.FromSeconds(6));
         ScreenShown = true;
         StateChanged?.Invoke();
         _screenHideTimer?.Stop();
@@ -1427,6 +1509,9 @@ public sealed class AppController : IDisposable
         Cache.Dispose();
         Paddle.Dispose();
         Keyer?.Close();
+        Counter?.Dispose();
+        RemotePlay?.Dispose();
+        SubtitleWin?.Close();
         Overlay?.Close();
     }
 }

@@ -263,7 +263,8 @@ public sealed class OverlayWindow : Window
     /// (renk, kenarlık, gölge, boyut, kaydırma, hizalama) ayarlardaki altyazı stilinden gelir.
     /// </summary>
     public void ShowSubtitle(string text, string? source, TextBox? textBox, double lineHeight) =>
-        ShowSubtitle(text, source, textBox, lineHeight, animate: true);
+        // Aynı cümlenin iyileşen çevirisi (hızlı → kaliteli) söndürülüp yeniden yakılmaz; titreme yapar.
+        ShowSubtitle(text, source, textBox, lineHeight, animate: _bar is null || _lastSubtitle?.Source != source);
 
     private void ShowSubtitle(string text, string? source, TextBox? textBox, double lineHeight, bool animate)
     {
@@ -271,6 +272,8 @@ public sealed class OverlayWindow : Window
         RemoveBar(fade: animate);
         _lastSubtitle = (text, source, textBox, lineHeight);
         var s = _settings();
+        // Altyazı ayrı pencerede (ikinci monitör / kasa ekranı) gösteriliyor: oyunun üstüne çizme (istenmedikçe).
+        if (!_keyer && s.SubtitleWindow is { Enabled: true, AlsoOnGame: false }) return;
         var st = s.Subtitle ?? new SubtitleStyle();
         double w = Math.Max(1, ActualWidth), h = Math.Max(1, ActualHeight);
         var placement = textBox is null ? SubtitlePlacement.BottomBar : s.Placement;

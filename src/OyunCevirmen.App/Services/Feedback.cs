@@ -1,4 +1,4 @@
-using System.Net.Http;
+﻿using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using OyunCevirmen.Core.Translation;
@@ -6,15 +6,14 @@ using OyunCevirmen.Core.Translation;
 namespace OyunCevirmen.App.Services;
 
 /// <summary>
-/// Geliştiriciye öneri gönderme ve iletişim bağlantıları. Öneriler FormSubmit (formsubmit.co) üzerinden geliştiricinin
-/// e-postasına gider: sunucu ya da e-posta şifresi gerekmez. FormSubmit ilk gönderide adrese bir "Activate Form"
-/// e-postası yollar; geliştirici bir kez onaylayınca sonraki tüm öneriler doğrudan gelir.
+/// Geliştiriciye öneri gönderme ve iletişim bağlantıları. Öneriler oyuncevirmen.com'daki küçük bir uç noktaya gider,
+/// sunucu da onları doğrudan iletisim@oyuncevirmen.com adresine e-postayla iletir (aracı hizmet ya da onay yok).
 /// </summary>
 public static class Feedback
 {
     public const string InstagramUrl = "https://www.instagram.com/degisikadam/";
-    public const string DeveloperEmail = "oguzhansanligs@gmail.com";
-    private const string Endpoint = "https://formsubmit.co/ajax/" + DeveloperEmail;
+    public const string DeveloperEmail = "iletisim@oyuncevirmen.com";
+    private const string Endpoint = "https://oyuncevirmen.com/api/oneri.php";
 
     public static void OpenInstagram() => SystemCheck.Open(InstagramUrl);
 
@@ -23,9 +22,6 @@ public static class Feedback
     {
         var body = new Dictionary<string, string>
         {
-            ["_subject"] = "Oyun Çevirmen: yeni öneri",
-            ["_template"] = "box",
-            ["_captcha"] = "false",
             ["Öneri"] = message.Trim(),
             ["İletişim"] = string.IsNullOrWhiteSpace(contact) ? "(yazılmadı)" : contact.Trim(),
             ["Sürüm"] = version,
@@ -48,9 +44,7 @@ public static class Feedback
         catch (JsonException) { }
         if (response.IsSuccessStatusCode && success) return;
         Log.Info($"Öneri gönderilemedi: {(int)response.StatusCode} {serverMessage}");
-        throw new InvalidOperationException(serverMessage.Contains("Activat", StringComparison.OrdinalIgnoreCase)
-            ? "Öneri kutusu henüz etkinleştirilmedi."
-            : "Sunucu öneriyi kabul etmedi.");
+        throw new InvalidOperationException(serverMessage.Length > 0 ? serverMessage : "Sunucu öneriyi kabul etmedi.");
     }
 
     /// <summary>Gönderim başarısız olursa: kullanıcının e-posta uygulamasında hazır doldurulmuş bir ileti açar.</summary>

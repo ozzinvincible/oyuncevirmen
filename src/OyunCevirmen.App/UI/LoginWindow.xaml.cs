@@ -12,13 +12,14 @@ public partial class LoginWindow : Window
     private readonly AuthService _auth;
     private CancellationTokenSource? _googleCts;
 
-    public LoginWindow(AuthService auth, string reason, bool trialExpired)
+    /// <param name="required">Açılıştaki zorunlu giriş: "Daha sonra" yerine "Çıkış" (uygulama kapanır).</param>
+    public LoginWindow(AuthService auth, string reason, bool required)
     {
         _auth = auth;
         InitializeComponent();
         Reason.Text = reason;
-        if (trialExpired) Heading.Text = "Ücretsiz hesap oluşturun";
-        LaterButton.Content = trialExpired ? "Kapat" : "Daha sonra";
+        if (required) Heading.Text = "Oyun Çevirmen'e hoş geldin";
+        LaterButton.Content = required ? "Çıkış" : "Daha sonra";
         Loaded += (_, _) => EmailBox.Focus();
         Closed += (_, _) => _googleCts?.Cancel();
     }

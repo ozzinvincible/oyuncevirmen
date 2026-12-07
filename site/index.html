@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oyun Çevirmen — Oyunlarını Türkçe oyna · %100 Ücretsiz</title>
+<meta name="description" content="İngilizce oyunlardaki yazıları ekrandan okuyup anında Türkçe altyazıya çeviren %100 ücretsiz Windows uygulaması. PC ve PS5 (Remote Play) ile çalışır, Türkçe dublaj desteği var.">
+<meta name="theme-color" content="#07090c">
+<link rel="canonical" href="https://oyuncevirmen.com/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:site_name" content="Oyun Çevirmen">
+<meta property="og:title" content="Oyun Çevirmen — Oyunlarını Türkçe oyna">
+<meta property="og:description" content="Oyundaki İngilizce yazılar anında Türkçe altyazı olur. PC ve PS5. %100 ücretsiz.">
+<meta property="og:url" content="https://oyuncevirmen.com/">
+<meta property="og:image" content="https://oyuncevirmen.com/img/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/css/site.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Oyun Çevirmen","operatingSystem":"Windows 10, Windows 11","applicationCategory":"GameApplication","inLanguage":"tr","offers":{"@type":"Offer","price":"0","priceCurrency":"TRY"},"url":"https://oyuncevirmen.com/","downloadUrl":"https://oyuncevirmen.com/indir/OyunCevirmen-win-Setup.exe","softwareVersion":"1.0.0"}
+</script>
+</head>
+<body>
+<div class="glow"></div>
+<div class="k-scene" aria-hidden="true"><div id="kumanda"></div></div>
+
+<!-- Simgeler -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></symbol>
+    <symbol id="i-win" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z"/></symbol>
+    <symbol id="i-pad" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 7h9a5 5 0 0 1 4.9 6l-.7 3.5a2.6 2.6 0 0 1-4.6 1.1L14.5 16h-5l-1.6 1.6a2.6 2.6 0 0 1-4.6-1.1L2.6 13A5 5 0 0 1 7.5 7z"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="16" cy="11" r=".9" fill="currentColor"/><circle cx="17.8" cy="13" r=".9" fill="currentColor"/></symbol>
+    <symbol id="i-pc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+    <symbol id="i-screens" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="13" height="9" rx="1.5"/><rect x="17" y="8" width="5" height="11" rx="1.2"/><path d="M6 18h5M8.5 14v4"/></symbol>
+    <symbol id="i-brush" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l11-11a2.8 2.8 0 0 0-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V6a2 2 0 0 0-3-2zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5M8 7h7"/></symbol>
+    <symbol id="i-sync" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16m0 4v-4h-4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5" stroke-width="1.6"/><path d="m8 12.5 2.6 2.5L16 9.5"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.1-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 11 5.1"/><circle cx="12" cy="20" r=".6" fill="currentColor"/></symbol>
+  </defs>
+</svg>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/img/logo.png" alt="" width="34" height="34">Oyun Çevirmen</a>
+    <nav class="nav-links">
+      <a href="#ozellikler">Özellikler</a>
+      <a href="#nasil">Nasıl çalışır</a>
+      <a href="#ekranlar">Ekranlar</a>
+      <a href="#sss">SSS</a>
+    </nav>
+    <a class="btn btn-primary btn-sm" href="#indir"><svg><use href="#i-down"/></svg>Ücretsiz indir</a>
+  </div>
+</header>
+
+<main>
+  <!-- ===== Giriş ===== -->
+  <section class="hero" style="padding-top:86px">
+    <div class="wrap">
+      <span class="pill reveal"><b>%100</b> Ücretsiz · Reklamsız · Abonelik yok</span>
+      <h1 class="reveal">Oyunlarını <span class="grad">Türkçe</span> oyna.</h1>
+      <p class="lead reveal">Oyundaki İngilizce diyaloglar, görevler ve menüler ekranda okunur; Türkçesi anında altyazı olarak belirir. Bilgisayarda da PS5'te de.</p>
+      <div class="cta reveal">
+        <a class="btn btn-primary" href="https://github.com/ozzinvincible/oyuncevirmen/releases/latest" target="_blank" rel="noopener" data-download><svg><use href="#i-win"/></svg>Windows için ücretsiz indir</a>
+        <a class="btn btn-ghost" href="#nasil">Nasıl çalışır?</a>
+      </div>
+      <p class="meta reveal"><span>GitHub'dan resmi sürüm</span><span>Windows 10 / 11</span><span>64 bit</span><span>Sürüm 1.0.0</span><span>Kendini günceller</span></p>
+
+      <div class="stage reveal">
+        <div class="window" id="heroWindow">
+          <div class="bar"><i></i><i></i><i></i></div>
+          <img src="/img/uygulama-canli.webp" width="2000" height="1205" alt="Oyun Çevirmen ana ekranı: canlı oyun görüntüsü, okunan alan ve başlatma düğmeleri">
+        </div>
+        <div class="float-sub" aria-live="off">
+          <div class="lbl"><span class="dot"></span>CANLI ÇEVİRİ</div>
+          <div class="en" id="demoEn"></div>
+          <div class="tr" id="demoTr"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="strip">
+    <div class="wrap">
+      <span><svg><use href="#i-pc"/></svg>PC oyunları</span>
+      <span><svg><use href="#i-pad"/></svg>PS5 · Remote Play</span>
+      <span><svg><use href="#i-mic"/></svg>Türkçe dublaj</span>
+      <span><svg><use href="#i-wifi"/></svg>İnternetsiz çeviri</span>
+      <span><svg><use href="#i-screens"/></svg>İkinci ekranda altyazı</span>
+    </div>
+  </div>
+
+  <!-- ===== Özellikler ===== -->
+  <section id="ozellikler">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <div class="eyebrow">Seni neler bekliyor</div>
+        <h2>Oyun senin dilinde.<br>Gerisini biz hallederiz.</h2>
+        <p>Oyun dosyalarına dokunmaz, yama kurmanı istemez. Ekranda ne yazıyorsa okur ve çevirir; oyun hangi oyun olursa olsun.</p>
+      </div>
+
+      <div class="bento">
+        <article class="tile big span-6 t-teal reveal">
+          <div>
+            <div class="ico"><svg><use href="#i-bolt"/></svg></div>
+            <h3>Diyalog bitmeden Türkçesi ekranda</h3>
+            <p>Okunacak alanı bir kez çizersin; altyazı değiştikçe Türkçesi oyunun üstünde, aynı yerde belirir. Tek tuşla aç, tek tuşla kapat.</p>
+            <div class="chips"><span>F10 canlı altyazı</span><span>Ctrl+F10 tam ekran</span><span>F9 tek seferlik</span></div>
+          </div>
+          <div class="shot compare" id="compare">
+            <img src="/img/oyun-en.webp" width="1600" height="900" loading="lazy" alt="Oyun İngilizce">
+            <img class="after" src="/img/oyun-tr.webp" width="1600" height="900" loading="lazy" alt="Aynı sahne Türkçe">
+            <span class="tag l">EN</span><span class="tag r">TR</span>
+            <div class="handle"></div>
+            <input type="range" min="0" max="100" value="50" aria-label="İngilizce ile Türkçe arasında kaydır">
+          </div>
+        </article>
+
+        <article class="tile span-3 t-blue reveal">
+          <div class="ico"><svg><use href="#i-pad"/></svg></div>
+          <h3>PS5'te de Türkçe</h3>
+          <p>PS5'ini uygulamanın içinden Remote Play ile bağla. PS5'e eklediğin ücretsiz ikinci hesapla bir kez eşleştir, sonra tek tuşla başlat. Sen TV'de oynamaya devam edersin; ayrı program, kablo ya da yakalama kartı gerekmez.</p>
+          <div class="glowbg" style="background:var(--blue)"></div>
+        </article>
+
+        <article class="tile span-3 t-violet reveal">
+          <div class="ico"><svg><use href="#i-mic"/></svg></div>
+          <h3>Türkçe dublaj</h3>
+          <p>İstersen altyazıyı okumak bile zorunda kalmazsın: tek düğmeyle Türkçe seslendirmeyi aç, karakterler Türkçe konuşsun. Kurulumu uygulama adım adım gösterir.</p>
+          <div class="glowbg" style="background:var(--violet)"></div>
+        </article>
+
+        <article class="tile span-2 t-teal reveal">
+          <div class="ico"><svg><use href="#i-wifi"/></svg></div>
+          <h3>Kendi bilgisayarında çevirir</h3>
+          <p>Çeviri ekran kartında çalışır: internetsiz, sınırsız, beklemesiz.</p>
+          <div class="stat">0,2<small> sn / altyazı</small></div>
+        </article>
+
+        <article class="tile span-2 t-amber reveal">
+          <div class="ico"><svg><use href="#i-screens"/></svg></div>
+          <h3>Altyazı istediğin ekranda</h3>
+          <p>Oyun ana monitörde, Türkçe altyazı ikinci monitörde, kasa ekranında ya da telefonda.</p>
+        </article>
+
+        <article class="tile span-2 t-pink reveal">
+          <div class="ico"><svg><use href="#i-brush"/></svg></div>
+          <h3>Senin tarzında altyazı</h3>
+          <p>Yazı tipi, renk, boyut, gölge, konum. Sinema, klasik sarı, neon… hazır stiller tek tıkla.</p>
+        </article>
+
+        <article class="tile span-6 t-violet reveal themes">
+          <div class="themes-head">
+            <div class="ico"><svg><use href="#i-brush"/></svg></div>
+            <div>
+              <h3>Uygulama da senin tarzında</h3>
+              <p>Siyah, Beyaz, GTA 6, Cyberpunk ve COD MW4 temaları. Beğenmediğin rengi tek tıkla değiştir.</p>
+            </div>
+          </div>
+          <div class="theme-row">
+            <figure><img src="/img/tema-siyah.webp" width="900" height="542" loading="lazy" alt="Siyah tema"><figcaption>Siyah</figcaption></figure>
+            <figure><img src="/img/tema-beyaz.webp" width="900" height="542" loading="lazy" alt="Beyaz tema"><figcaption>Beyaz</figcaption></figure>
+            <figure><img src="/img/tema-gta6.webp" width="900" height="542" loading="lazy" alt="GTA 6 teması"><figcaption>GTA 6</figcaption></figure>
+            <figure><img src="/img/tema-cyberpunk.webp" width="900" height="542" loading="lazy" alt="Cyberpunk teması"><figcaption>Cyberpunk</figcaption></figure>
+            <figure><img src="/img/tema-codmw4.webp" width="900" height="542" loading="lazy" alt="COD MW4 teması"><figcaption>COD MW4</figcaption></figure>
+          </div>
+        </article>
+
+        <article class="tile span-3 t-blue reveal">
+          <div class="ico"><svg><use href="#i-brain"/></svg></div>
+          <h3>Akıllı okuma</h3>
+          <p>Zaten Türkçe olan yazıyı çevirmez, aynı cümleyi iki kez çevirmez, karakter adlarını tanır. Her oyun için okuma alanını ve terimleri ayrı hatırlar.</p>
+        </article>
+
+        <article class="tile span-3 t-teal reveal">
+          <div class="ico"><svg><use href="#i-sync"/></svg></div>
+          <h3>Kur ve unut</h3>
+          <p>İlk açılışta kurulum sihirbazı her şeyi hazırlar. Yeni sürümler çıktıkça uygulama kendini sessizce günceller.</p>
+          <div class="chips"><span>Kurulum sihirbazı</span><span>Otomatik güncelleme</span><span>Hazır oyun yamaları</span></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Nasıl çalışır ===== -->
+  <section id="nasil">
+    <div class="wrap">
+      <div class="sec-head center reveal">
+        <div class="eyebrow">Nasıl çalışır</div>
+        <h2>Üç adımda Türkçe.</h2>
+        <p>Teknik bilgi gerekmez. Uygulama her adımı ekranda gösterir.</p>
+      </div>
+      <div class="steps">
+        <div class="step reveal">
+          <div class="n">1</div>
+          <h3>İndir ve kur</h3>
+          <p>Kurulum birkaç saniye sürer. Google hesabınla ücretsiz giriş yaparsın, sihirbaz çeviri modelini kendisi indirir.</p>
+        </div>
+        <div class="step reveal">
+          <div class="n">2</div>
+          <h3>Nerede oynadığını seç</h3>
+          <p>Uygulama sorar, sen seçersin; gerisini adım adım gösterir.</p>
+          <div class="where"><span>🎮 PS5 · TV'de</span><span>🖥️ PC</span><span>⛶ PC tam ekran</span></div>
+        </div>
+        <div class="step reveal">
+          <div class="n">3</div>
+          <h3>Başlat ve oyna</h3>
+          <p>"Başlat"a bas. Oyundaki yazılar değiştikçe Türkçesi kendiliğinden ekrana gelir. Sen sadece oyna.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Ekranlar ===== -->
+  <section id="ekranlar">
+    <div class="wrap" style="text-align:center">
+      <div class="sec-head center reveal">
+        <div class="eyebrow">Uygulamanın içi</div>
+        <h2>Sade, hızlı, Türkçe.</h2>
+        <p>Her şey tek pencerede. Ne yapacağını bilmediğin bir an olmaz.</p>
+      </div>
+      <div class="tabs reveal" role="tablist">
+        <button class="on" data-i="0" role="tab">Ana sayfa</button>
+        <button data-i="1" role="tab">Temalar</button>
+        <button data-i="2" role="tab">Altyazı stilleri</button>
+        <button data-i="3" role="tab">İkinci ekran</button>
+        <button data-i="4" role="tab">PS5 bölümü</button>
+        <button data-i="5" role="tab">PS5 rehberi</button>
+      </div>
+      <div class="gallery reveal" id="gallery">
+        <img class="on" src="/img/ana-sayfa.webp" width="2000" height="1205" alt="Ana sayfa" data-cap="Canlı görüntü, okunan alan ve tek tıkla başlatma düğmeleri.">
+        <img src="/img/tema-sayfa.webp" width="2000" height="1205" alt="Temalar" loading="lazy" data-cap="Beş hazır tema ve her rengi tek tek değiştirebileceğin renk seçici.">
+        <img src="/img/altyazi-stilleri.webp" width="2000" height="1205" alt="Altyazı stilleri" loading="lazy" data-cap="Altyazının görünüşünü önizlemede canlı ayarla, hazır stillerden seç.">
+        <img src="/img/ikinci-ekran.webp" width="2000" height="1205" alt="İkinci ekran" loading="lazy" data-cap="Altyazı kutusunu haritada istediğin ekrana sürükleyip bırak.">
+        <img src="/img/ps5-bolumu.webp" width="2000" height="1205" alt="PS5 bölümü" loading="lazy" data-cap="PS5'i uygulamanın içinden bağla: ikinci hesapla giriş, bir kez eşleştirme, tek tuşla başlatma.">
+        <img src="/img/ps5-rehber.webp" width="1780" height="1223" alt="PS5 rehberi" loading="lazy" data-cap="&quot;Nasıl çalışır?&quot; rehberi her yolu adım adım anlatır.">
+      </div>
+      <p class="gallery-hint">Büyütmek için görsele tıkla</p>
+      <p class="gallery-cap" id="galleryCap">Canlı görüntü, okunan alan ve tek tıkla başlatma düğmeleri.</p>
+    </div>
+  </section>
+
+  <!-- ===== Ücretsiz ===== -->
+  <section>
+    <div class="wrap">
+      <div class="free reveal">
+        <div class="big100 grad">%100</div>
+        <h2>ücretsiz. Gerçekten.</h2>
+        <p class="lead">Oyun Çevirmen bir oyun tutkunu tarafından, Türkçe oynamak isteyen herkes için yapıldı. Deneme süresi, gizli ücret ya da "premium" sürüm yok.</p>
+        <div class="checks">
+          <span><svg><use href="#i-check"/></svg>Ücret yok</span>
+          <span><svg><use href="#i-check"/></svg>Reklam yok</span>
+          <span><svg><use href="#i-check"/></svg>Abonelik yok</span>
+          <span><svg><use href="#i-check"/></svg>Sınırsız çeviri</span>
+          <span><svg><use href="#i-check"/></svg>Açık kaynak</span>
+        </div>
+        <a class="btn btn-primary" href="https://github.com/ozzinvincible/oyuncevirmen/releases/latest" target="_blank" rel="noopener" data-download><svg><use href="#i-down"/></svg>Hemen indir</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== SSS ===== -->
+  <section id="sss">
+    <div class="wrap">
+      <div class="sec-head center reveal">
+        <div class="eyebrow">Sık sorulan sorular</div>
+        <h2>Aklına takılanlar</h2>
+      </div>
+      <div class="faq reveal">
+        <details>
+          <summary>Gerçekten tamamen ücretsiz mi?</summary>
+          <div class="ans"><p>Evet. Uygulamanın tamamı ücretsizdir; ücretli sürüm, deneme süresi ya da reklam yoktur. Çeviri kendi bilgisayarında yapıldığı için kullanım sınırı da yoktur.</p></div>
+        </details>
+        <details>
+          <summary>Hangi oyunlarda çalışır?</summary>
+          <div class="ans"><p>Ekranda İngilizce yazı gösteren hemen her oyunda. Oyunun kendisine yama kurulmaz; uygulama ekranı okur. Pencereli, kenarlıksız ve tam ekran oyunlar desteklenir.</p></div>
+        </details>
+        <details>
+          <summary>PS5 için ne gerekiyor?</summary>
+          <div class="ans"><p>Bir Windows bilgisayar, PS5 ve ikisinin aynı ev ağında olması yeterli. Bir de PS5'e eklenmiş <b>ikinci bir PSN hesabı</b> gerekir (ücretsiz açılır): TV'de oynadığın kendi hesabınla bağlanırsan PS5 o oturumu kapatır ve altyazı çalışmaz. Uygulamada bu ikinci hesapla giriş yapar, PS5'teki "Aygıtı Eşle" koduyla bir kez eşleştirirsin.</p>
+            <p><b>Şifren ve bilgilerin yalnız Sony'nin gerçek sitesine (my.account.sony.com) gider.</b> Oyun Çevirmen şifreni görmez, saklamaz ve senden asla e-postayla ya da başka bir sitede şifre istemez. Giriş penceresinin üstünde açık sayfanın adresi ve "Sony'nin gerçek sayfası" işareti görünür.</p></div>
+        </details>
+        <details>
+          <summary>Oyun dosyalarına dokunuyor mu? Ban riski var mı?</summary>
+          <div class="ans"><p>Oyun dosyalarını değiştirmez, oyunun belleğine erişmez, oyuna kod eklemez. Yalnızca ekran görüntüsünü okur ve kendi penceresinde çeviriyi gösterir; ekran kaydı programlarıyla aynı yolu kullanır.</p></div>
+        </details>
+        <details>
+          <summary>İnternet gerekiyor mu?</summary>
+          <div class="ans"><p>İlk kurulumda çeviri modelini indirmek ve giriş yapmak için gerekir. Sonrasında çeviri ekran kartında, internetsiz çalışır. PS5 bağlantısı ve Türkçe dublaj için internet bağlantısı kullanılır.</p></div>
+        </details>
+        <details>
+          <summary>Neden hesap açmam gerekiyor?</summary>
+          <div class="ans"><p>Hesap ücretsizdir ve Google ile tek tıkla açılır. Uygulamanın kötüye kullanılmasını önlemek ve seni güncellemelerden haberdar etmek için kullanılır. Ayrıntılar <a href="/gizlilik.html">gizlilik politikasında</a>.</p></div>
+        </details>
+        <details>
+          <summary>Windows "bilgisayarınızı korudu" uyarısı veriyor, ne yapmalıyım?</summary>
+          <div class="ans"><p>Uygulama yeni olduğu ve henüz ücretli bir dijital imza taşımadığı için Windows bu uyarıyı gösterir. <b>Ek bilgi → Yine de çalıştır</b>'a basman yeterli.</p></div>
+        </details>
+        <details>
+          <summary>Bilgisayarım yeterli mi?</summary>
+          <div class="ans"><p>Windows 10 ya da 11 (64 bit) yeterli. NVIDIA, AMD ya da Intel ekran kartında çeviri çok daha hızlı çalışır; ekran kartı yoksa işlemciyle de çalışır.</p></div>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== İndir ===== -->
+  <section id="indir" class="download">
+    <div class="wrap">
+      <img class="logo reveal" src="/img/logo.png" width="108" height="108" alt="Oyun Çevirmen simgesi">
+      <h2 class="reveal">Bir sonraki oyununu<br><span class="grad">Türkçe</span> oyna.</h2>
+      <div class="cta reveal">
+        <a class="btn btn-primary" href="https://github.com/ozzinvincible/oyuncevirmen/releases/latest" target="_blank" rel="noopener" data-download><svg><use href="#i-win"/></svg>Windows için ücretsiz indir</a>
+      </div>
+      <div class="reqs reveal"><span>Windows 10 / 11 · 64 bit</span><span>~100 MB</span><span>Sürüm 1.0.0</span><span>Otomatik güncelleme</span></div>
+      <p class="smartscreen reveal">İndirme, uygulamanın <b>GitHub'daki resmi sürüm sayfasından</b> yapılır: kodu açıktır, herkes inceleyebilir. Açılan sayfada <b>Assets</b> altındaki <b>OyunCevirmen-win-Setup.exe</b>'ye tıkla. Kurulumda Windows "bilgisayarınızı korudu" derse <b>Ek bilgi → Yine de çalıştır</b>'a bas. İlk açılışta kurulum sihirbazı gerisini anlatır.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>Oyun Çevirmen, oyun tutkunu <b style="color:var(--text)">Ozzinvincible</b> tarafından ücretsiz sunulur · <a class="insta" href="https://www.instagram.com/degisikadam/" target="_blank" rel="noopener">Instagram</a></div>
+    <nav>
+      <a href="/gizlilik.html">Gizlilik</a>
+      <a href="/kosullar.html">Kullanım koşulları</a>
+      <a href="mailto:iletisim@oyuncevirmen.com">İletişim</a>
+    </nav>
+    <div class="legal">© 2026 Oyun Çevirmen. "PlayStation" ve "PS5", Sony Interactive Entertainment Inc.'in tescilli markalarıdır; Oyun Çevirmen Sony ile bağlantılı değildir. Ekran görüntülerindeki oyun sahneleri temsilidir.</div>
+  </div>
+</footer>
+
+<script src="/js/site.js" defer></script>
+<script src="/js/kumanda.js" defer></script>
+</body>
+</html>

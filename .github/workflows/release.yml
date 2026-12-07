@@ -1,4 +1,4 @@
-# Yeni sürüm yayınlama: sürüm numarasıyla bir etiket itin, gerisini bu iş akışı yapar.
+﻿# Yeni sürüm yayınlama: sürüm numarasıyla bir etiket itin, gerisini bu iş akışı yapar.
 #   git tag v1.0.1
 #   git push origin v1.0.1
 # Testleri çalıştırır, uygulamayı paketler, GitHub "Releases" sayfasına kurulum dosyasını ve güncelleme
@@ -7,6 +7,7 @@
 # İsteğe bağlı depo değişkenleri (Settings → Secrets and variables → Actions → Variables):
 #   SUPABASE_URL       örn. https://abcdefgh.supabase.co   (hesap sistemi; boşsa uygulama girişsiz çalışır)
 #   SUPABASE_ANON_KEY  Supabase "anon public" ya da "publishable" anahtarı (herkese açık anahtardır)
+#   COUNTER_URL        çevrimiçi kişi sayacı adresi, örn. https://oyuncevirmen-sayac.hesap.workers.dev (bkz. sunucu/sayac)
 name: Sürüm yayınla
 
 on:
@@ -53,9 +54,23 @@ jobs:
           "-p:UpdateRepository=${{ github.server_url }}/${{ github.repository }}"
           "-p:SupabaseUrl=${{ vars.SUPABASE_URL }}"
           "-p:SupabaseAnonKey=${{ vars.SUPABASE_ANON_KEY }}"
+          "-p:CounterUrl=${{ vars.COUNTER_URL }}"
 
       - name: Velopack aracı
         run: dotnet tool restore
+
+      # Elle aynı numarayla yeniden yayınlanırsa (ör. 1.0.0) eski sürüm ve etiketi kaldırılır; vpk yenisini yükler.
+      - name: Aynı sürüm varsa kaldır
+        if: github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "v${{ steps.ver.outputs.version }}"
+          gh release view $tag --repo ${{ github.repository }} *> $null
+          if ($LASTEXITCODE -eq 0) { gh release delete $tag --repo ${{ github.repository }} --yes --cleanup-tag }
+          else { git push origin ":refs/tags/$tag" 2>$null }
+          exit 0
 
       - name: Önceki sürümü indir (fark güncellemesi için)
         continue-on-error: true

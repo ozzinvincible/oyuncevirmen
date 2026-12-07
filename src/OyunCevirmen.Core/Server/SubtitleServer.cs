@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Reflection;
@@ -51,8 +51,17 @@ public sealed class SubtitleHub
         lock (_lock) return new SharedState(_version, _mode, _items, _history.ToList());
     }
 
+    /// <summary>Yayın değişti (uygulama içindeki dinleyiciler için; çağıran iş parçacığında tetiklenir).</summary>
+    public event Action? Changed;
+
     /// <summary>mode: "ekran" (tam ekran, kutulu), "altyazi" (bölge takibi), "bos".</summary>
     public void Publish(string mode, IReadOnlyList<SharedItem> items)
+    {
+        PublishCore(mode, items);
+        Changed?.Invoke();
+    }
+
+    private void PublishCore(string mode, IReadOnlyList<SharedItem> items)
     {
         lock (_lock)
         {

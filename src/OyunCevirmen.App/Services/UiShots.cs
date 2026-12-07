@@ -17,6 +17,12 @@ public static class UiShots
         int i = Array.IndexOf(args, "--uishot");
         var dir = i + 1 < args.Length ? args[i + 1] : "uishots";
         Directory.CreateDirectory(dir);
+        // --scale 2: görüntüler iki kat çözünürlükte; --size 1400x950: ana pencere boyutu (site görselleri için).
+        int si = Array.IndexOf(args, "--scale");
+        if (si >= 0 && si + 1 < args.Length && double.TryParse(args[si + 1], System.Globalization.CultureInfo.InvariantCulture, out var sc)) Scale = sc;
+        int zi = Array.IndexOf(args, "--size");
+        (double W, double H)? size = null;
+        if (zi >= 0 && zi + 1 < args.Length && args[zi + 1].Split('x') is [var sw, var sh] && double.TryParse(sw, out var ww) && double.TryParse(sh, out var hh)) size = (ww, hh);
         var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
         app.Startup += async (_, _) =>
         {
@@ -24,18 +30,91 @@ public static class UiShots
             {
                 var c = new AppController(app.Dispatcher) { QuietStart = true };
                 c.Initialize();
+                UI.ThemeManager.Apply(OyunCevirmen.Core.Settings.Themes.All[0]);
                 AuthService.SessionPath = Path.Combine(Path.GetTempPath(), "oc-uishot.dat");
                 c.Access = new AccessManager(c, app.Dispatcher);
                 c.Settings.SetupWizardDone = true; // sihirbaz aşağıda ayrıca çekilir
+                // Örnek sahnedeki (docs/tasarim/sahne.png) diyalog kutusu: konuşan adı (MIRA) dahil tamamı okunan alanda.
+                // Yalnız bellekte; ayar dosyasına yazılmaz.
+                c.Settings.Region = new Core.Text.TextBox(0.125, 0.66, 0.875, 0.9);
+                c.Settings.ActiveProfile.Region = null;
                 var w = new MainWindow(c) { Left = -3000, Top = 0, ShowActivated = false };
+                if (size is { } z) { w.Width = z.W; w.Height = z.H; }
                 w.Show();
                 await Task.Delay(1500);
+                c.Counter.SetPreview(12, 57);
                 foreach (TabItem t in w.Tabs.Items)
                 {
                     w.Tabs.SelectedItem = t;
                     await Task.Delay(1100);
                     Save(w, Path.Combine(dir, $"sekme-{t.Tag}.png"));
                 }
+                // Kaynak sayfası: oyunun canlı görüntüsü üstünde okunacak alan (örnek kareyle).
+                int fi = Array.IndexOf(args, "--frame");
+                w.SelectTab("kaynak");
+                await Task.Delay(1100);
+                if (fi >= 0 && fi + 1 < args.Length)
+                {
+                    var frame = new BitmapImage(new Uri(Path.GetFullPath(args[fi + 1])));
+                    frame.Freeze();
+                    w.ShowPreviewFrame(frame, "PS Remote Play — 1920×1080");
+                }
+                w.RegionEdit.BringIntoView();
+                await Task.Delay(700);
+                Save(w, Path.Combine(dir, "kaynak-canli.png"));
+                // Ana sayfa: aynı kare önizlemede.
+                w.SelectTab("ana");
+                await Task.Delay(1100);
+                if (fi >= 0 && fi + 1 < args.Length)
+                {
+                    var frame = new BitmapImage(new Uri(Path.GetFullPath(args[fi + 1])));
+                    frame.Freeze();
+                    w.ShowPreviewFrame(frame, "PS Remote Play — 1920×1080");
+                }
+                await Task.Delay(700);
+                Save(w, Path.Combine(dir, "ana-canli.png"));
+                // Her temada ana sayfa ve tema sayfası (ayar dosyasına yazılmaz).
+                foreach (var theme in OyunCevirmen.Core.Settings.Themes.All)
+                {
+                    UI.ThemeManager.Apply(theme);
+                    await Task.Delay(500);
+                    File.AppendAllText(Path.Combine(dir, "tema-sekme.txt"), $"{theme.Id}: {(w.Tabs.SelectedItem as TabItem)?.Tag}" + Environment.NewLine);
+                    w.SelectTab("ana");
+                    await Task.Delay(900);
+                    Save(w, Path.Combine(dir, $"tema-{theme.Id}.png"));
+                }
+                w.SelectTab("tema");
+                await Task.Delay(1100);
+                Save(w, Path.Combine(dir, "tema-sayfa-codmw4.png"));
+                UI.ThemeManager.Apply(OyunCevirmen.Core.Settings.Themes.All[0]);
+                // Görüntü yokken: "Nerede oynuyorsun?"
+                w.SelectTab("ana");
+                await Task.Delay(900);
+                w.ShowPreviewEmpty();
+                await Task.Delay(500);
+                Save(w, Path.Combine(dir, "ana-bos.png"));
+                // "Nasıl çalışır?" penceresi: her yol açılabilmeli (dublaj anahtarı bunu açar).
+                foreach (var path in Enum.GetValues<OyunCevirmen.Core.Help.HelpPath>())
+                {
+                    var help = new HowItWorksWindow(w, path, "F10", "Ctrl+F10", "Ctrl+F9") { ShowActivated = false };
+                    help.Show();
+                    await Task.Delay(600);
+                    SaveOverlay(w, help, Path.Combine(dir, $"nasil-{path}.png"));
+                    if (path == OyunCevirmen.Core.Help.HelpPath.Ps5)
+                        for (int st = 1; st < 3; st++)
+                        {
+                            help.ShowStep(st);
+                            await Task.Delay(500);
+                            SaveOverlay(w, help, Path.Combine(dir, $"nasil-{path}-{st + 1}.png"));
+                        }
+                    help.Close();
+                }
+                // Görünüm sayfası: ekran haritası ve ayrı altyazı penceresi.
+                w.SelectTab("gorunum");
+                await Task.Delay(1100);
+                w.ScreenMap.BringIntoView();
+                await Task.Delay(600);
+                Save(w, Path.Combine(dir, "gorunum-ekranlar.png"));
                 // Görünüm sayfasının alt bölümleri ve hazır altyazı stilleri.
                 w.SelectTab("gorunum");
                 await Task.Delay(1100);
@@ -75,11 +154,135 @@ public static class UiShots
                 await Task.Delay(800);
                 Save(login, Path.Combine(dir, "giris.png"));
                 login.Close();
+                // PS5 için Sony giriş sayfası (WebView2): sayfa gerçekten yükleniyor mu.
+                var psn = new UI.PsnLoginWindow { Left = -3000, Top = 0, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual };
+                psn.Show();
+                await Task.Delay(9000);
+                Save(psn, Path.Combine(dir, "psn-pencere.png"));
+                File.WriteAllText(Path.Combine(dir, "psn-giris.txt"), await psn.SnapshotAsync(Path.Combine(dir, "psn-giris.png")));
+                psn.Close();
                 w.AllowClose();
                 w.Close();
                 c.Dispose();
             }
             catch (Exception e) { File.WriteAllText(Path.Combine(dir, "hata.txt"), e.ToString()); }
+            app.Shutdown();
+        };
+        return app.Run();
+    }
+
+    /// <summary>
+    /// PS5 gizli yayın denemesi: --rptest takmaAd ip klasör. Kurulu chiaki-ng'de kayıtlı konsola bağlanır, pencereyi
+    /// gizler, okuma kaynağı olarak çözülüp çözülmediğini ve görüntünün alınıp alınmadığını yazar, sonra kapatır.
+    /// </summary>
+    public static int RemotePlayTest(string[] args)
+    {
+        int i = Array.IndexOf(args, "--rptest");
+        string nick = args[i + 1], host = args[i + 2], dir = args[i + 3];
+        Directory.CreateDirectory(dir);
+        var log = new System.Text.StringBuilder();
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Startup += async (_, _) =>
+        {
+            try
+            {
+                var c = new AppController(app.Dispatcher) { QuietStart = true };
+                c.Initialize();
+                await c.RemotePlay.StartWithInstalledChiakiAsync(nick, host, CancellationToken.None);
+                log.AppendLine($"durum: {c.RemotePlay.Status} | akış: {c.RemotePlay.Streaming}");
+                var hwnd = c.RemotePlay.Window;
+                for (int k = 1; k <= 3; k++)
+                {
+                    await Task.Delay(4000);
+                    Native.Win32.GetWindowRect(hwnd, out var wr);
+                    var ex = Native.Win32.GetWindowLongPtr(hwnd, Native.Win32.GWL_EXSTYLE).ToInt64();
+                    var target = c.ResolveTarget(out var err);
+                    log.AppendLine($"[{k}] pencere {wr.Left},{wr.Top} {wr.Width}x{wr.Height} araç={(ex & Native.Win32.WS_EX_TOOLWINDOW) != 0} kaynak={target?.Name} {target?.Bounds.Width}x{target?.Bounds.Height} {err}");
+                    if (target is null) continue;
+                    var f = Capture.ScreenCapture.Capture(target);
+                    long sum = 0;
+                    for (int p = 0; p < f.Pixels.Length; p += 4096) sum += f.Pixels[p];
+                    log.AppendLine($"    kare {f.Width}x{f.Height} parlaklık örneği {sum}");
+                    var bmp = BitmapSource.Create(f.Width, f.Height, 96, 96, System.Windows.Media.PixelFormats.Bgr32, null, f.Pixels, f.Stride);
+                    var enc = new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(bmp));
+                    using var fs = File.Create(Path.Combine(dir, $"ps5-{k}.png"));
+                    enc.Save(fs);
+                }
+                // Canlı altyazı: gizli pencereden okunup çevriliyor ve altyazı merkezine (ayrı pencere) gidiyor mu.
+                c.Settings.Region = new Core.Text.TextBox(0.05, 0.40, 0.95, 0.80);
+                c.Settings.ActiveProfile.Region = null;
+                c.StartLive();
+                for (int k = 0; k < 20 && string.IsNullOrEmpty(c.LastTranslation); k++) await Task.Delay(1000);
+                log.AppendLine($"canlı: çalışıyor={c.LiveRunning} yol={c.LastCaptureMode} kaynak='{c.LastSource}' çeviri='{c.LastTranslation}'");
+                log.AppendLine($"altyazı merkezi: {System.Text.Json.JsonSerializer.Serialize(c.Hub.Snapshot())}");
+                c.StopLive();
+                var pids = System.Diagnostics.Process.GetProcessesByName("chiaki").Length;
+                c.RemotePlay.Stop();
+                await Task.Delay(3000);
+                log.AppendLine($"durdurma: chiaki süreç sayısı {pids} -> {System.Diagnostics.Process.GetProcessesByName("chiaki").Length}; {c.RemotePlay.Status}");
+                c.Dispose();
+            }
+            catch (Exception e) { log.AppendLine("HATA: " + e); }
+            File.WriteAllText(Path.Combine(dir, "sonuc.txt"), log.ToString());
+            app.Shutdown();
+        };
+        return app.Run();
+    }
+
+    /// <summary>
+    /// Ayrı altyazı penceresi denemesi: varsayılan yere (kasa ekranı / ikinci monitör) açılır mı, altyazıyı çizer mi,
+    /// başka DPI'lı ekrana taşınınca boyutu korunur mu. Sonuç klasördeki sonuc.txt ve PNG'lere yazılır.
+    /// </summary>
+    public static int SubtitleWindowTest(string[] args)
+    {
+        int i = Array.IndexOf(args, "--subwintest");
+        var dir = i + 1 < args.Length ? args[i + 1] : "subwintest";
+        Directory.CreateDirectory(dir);
+        // --scale 2: görüntüler iki kat çözünürlükte; --size 1400x950: ana pencere boyutu (site görselleri için).
+        int si = Array.IndexOf(args, "--scale");
+        if (si >= 0 && si + 1 < args.Length && double.TryParse(args[si + 1], System.Globalization.CultureInfo.InvariantCulture, out var sc)) Scale = sc;
+        int zi = Array.IndexOf(args, "--size");
+        (double W, double H)? size = null;
+        if (zi >= 0 && zi + 1 < args.Length && args[zi + 1].Split('x') is [var sw, var sh] && double.TryParse(sw, out var ww) && double.TryParse(sh, out var hh)) size = (ww, hh);
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Startup += async (_, _) =>
+        {
+            var log = new System.Text.StringBuilder();
+            try
+            {
+                var c = new AppController(app.Dispatcher) { QuietStart = true };
+                c.Initialize();
+                foreach (var m in Capture.ScreenCapture.Monitors()) log.AppendLine($"monitör: {m.Name} @ {m.Bounds}");
+                c.Settings.SubtitleWindow = new Core.Settings.SubtitleWindowSettings { Enabled = true };
+                c.ApplySubtitleWindow();
+                await Task.Delay(900);
+                var win = c.SubtitleWin!;
+                var hwnd = new System.Windows.Interop.WindowInteropHelper(win).Handle;
+                Native.Win32.GetWindowRect(hwnd, out var r1);
+                log.AppendLine($"varsayılan yer: {Overlay.SubtitleWindow.DefaultPlacement()}  pencere: {r1}");
+                c.Hub.Publish("altyazi", new[] { new Core.Server.SharedItem("Hold on, the sheriff is coming.", "Dayan, şerif geliyor. Atlara binin ve kasabadan hemen çıkın!", null, 0.035) });
+                await Task.Delay(500);
+                c.Hub.Publish("altyazi", new[] { new Core.Server.SharedItem("We ride at dawn.", "Şafakta yola çıkıyoruz.", null, 0.035) });
+                await Task.Delay(600);
+                Save(win, Path.Combine(dir, "altyazi-penceresi.png"));
+                // Ana ekranın altına taşı (farklı DPI): boyut korunmalı.
+                var p = Capture.ScreenCapture.Monitors()[0].Bounds;
+                var s = c.Settings.SubtitleWindow;
+                (s.X, s.Y, s.Width, s.Height) = (p.Left + p.Width / 5, p.Bottom - 300, p.Width * 3 / 5, 220);
+                win.ApplyPlacement();
+                await Task.Delay(900);
+                Native.Win32.GetWindowRect(hwnd, out var r2);
+                log.AppendLine($"ana ekrana taşındı: istenen {s.X},{s.Y} {s.Width}x{s.Height}  pencere: {r2}");
+                win.SetEditing(true);
+                await Task.Delay(500);
+                Save(win, Path.Combine(dir, "altyazi-penceresi-tasima.png"));
+                c.Hub.Clear();
+                await Task.Delay(300);
+                c.Dispose();
+            }
+            catch (Exception e) { log.AppendLine(e.ToString()); }
+            File.WriteAllText(Path.Combine(dir, "sonuc.txt"), log.ToString());
             app.Shutdown();
         };
         return app.Run();
@@ -182,12 +385,37 @@ public static class UiShots
         Stretch = Stretch.Fill,
     };
 
+    private static double Scale = 1;
+
+    /// <summary>Üstteki yarı saydam pencereyi (ör. "Nasıl çalışır?") alttaki ana pencerenin üstüne koyup tek görüntü yapar.</summary>
+    private static void SaveOverlay(Window under, Window over, string path)
+    {
+        var root = (FrameworkElement)under.Content;
+        int width = (int)Math.Ceiling(root.ActualWidth), height = (int)Math.Ceiling(root.ActualHeight);
+        var dpi = VisualTreeHelper.GetDpi(root);
+        double kx = dpi.DpiScaleX * Scale, ky = dpi.DpiScaleY * Scale;
+        var rtb = new RenderTargetBitmap((int)(width * kx), (int)(height * ky), 96 * kx, 96 * ky, PixelFormats.Pbgra32);
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(0x20, 0x20, 0x20)), null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(Brush(root, width, height), null, new Rect(0, 0, width, height));
+            dc.DrawRectangle(new VisualBrush(over) { Stretch = Stretch.Fill }, null, new Rect(0, 0, width, height));
+        }
+        rtb.Render(visual);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(rtb));
+        using var f = File.Create(path);
+        enc.Save(f);
+    }
+
     private static void Save(Window w, string path)
     {
         var root = (FrameworkElement)w.Content;
         int width = (int)Math.Ceiling(root.ActualWidth), height = (int)Math.Ceiling(root.ActualHeight);
         var dpi = VisualTreeHelper.GetDpi(root);
-        var rtb = new RenderTargetBitmap((int)(width * dpi.DpiScaleX), (int)(height * dpi.DpiScaleY), 96 * dpi.DpiScaleX, 96 * dpi.DpiScaleY, PixelFormats.Pbgra32);
+        double kx = dpi.DpiScaleX * Scale, ky = dpi.DpiScaleY * Scale;
+        var rtb = new RenderTargetBitmap((int)(width * kx), (int)(height * ky), 96 * kx, 96 * ky, PixelFormats.Pbgra32);
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
         {

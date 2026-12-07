@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
@@ -47,29 +47,72 @@ public sealed class SpringEase : EasingFunctionBase
     protected override Freezable CreateInstanceCore() => new SpringEase { Damping = Damping, Stiffness = Stiffness };
 }
 
+/// <summary>CSS cubic-bezier(x1, y1, x2, y2) eğrisi (Apple geçişlerinde kullanılan biçim).</summary>
+public sealed class BezierEase : EasingFunctionBase
+{
+    public double X1 { get; set; }
+    public double Y1 { get; set; }
+    public double X2 { get; set; }
+    public double Y2 { get; set; }
+
+    public BezierEase() { EasingMode = EasingMode.EaseIn; }
+    public BezierEase(double x1, double y1, double x2, double y2) : this() { X1 = x1; Y1 = y1; X2 = x2; Y2 = y2; }
+
+    private static double Bez(double t, double a, double b) => 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t;
+
+    protected override double EaseInCore(double x)
+    {
+        if (x <= 0) return 0;
+        if (x >= 1) return 1;
+        // x'e karşılık gelen t'yi ikiye bölerek bul, sonra y'yi hesapla.
+        double lo = 0, hi = 1, t = x;
+        for (int i = 0; i < 24; i++)
+        {
+            t = (lo + hi) / 2;
+            if (Bez(t, X1, X2) < x) lo = t; else hi = t;
+        }
+        return Bez(t, Y1, Y2);
+    }
+
+    protected override Freezable CreateInstanceCore() => new BezierEase(X1, Y1, X2, Y2);
+}
+
 /// <summary>Sayfa geçişi ve kayan menü vurgusu animasyonları.</summary>
 public static class Motion
 {
     private static readonly SpringEase Spring = new();
     private static readonly CubicEase EaseOut = new() { EasingMode = EasingMode.EaseOut };
+    /// <summary>iOS/macOS sayfa eğrisi.</summary>
+    public static readonly BezierEase Apple = new(0.32, 0.72, 0, 1);
 
-    /// <summary>Yeni sayfa aşağıdan hafifçe süzülür, belirir ve yerine oturur.</summary>
-    public static void PageIn(FrameworkElement host)
+    /// <summary>
+    /// Apple tarzı sayfa geçişi: yeni sayfa menüdeki yöne göre (aşağıdaki sekme alttan, yukarıdaki üstten) hafif bulanık
+    /// ve biraz küçük gelir; iOS eğrisiyle (0.32, 0.72, 0, 1) netleşip yerine oturur.
+    /// </summary>
+    public static void PageIn(FrameworkElement host, int direction = 1)
     {
         if (host.RenderTransform is not TransformGroup)
         {
-            host.RenderTransformOrigin = new Point(0.5, 0);
+            host.RenderTransformOrigin = new Point(0.5, 0.5);
             host.RenderTransform = new TransformGroup { Children = { new ScaleTransform(1, 1), new TranslateTransform() } };
         }
         var group = (TransformGroup)host.RenderTransform;
         var scale = (ScaleTransform)group.Children[0];
         var move = (TranslateTransform)group.Children[1];
+        var dur = TimeSpan.FromMilliseconds(460);
 
-        host.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)) { EasingFunction = EaseOut });
-        move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(16, 0, TimeSpan.FromMilliseconds(560)) { EasingFunction = Spring });
-        var grow = new DoubleAnimation(0.985, 1, TimeSpan.FromMilliseconds(560)) { EasingFunction = Spring };
+        host.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(240)) { EasingFunction = Apple });
+        move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(22 * Math.Sign(direction == 0 ? 1 : direction), 0, dur) { EasingFunction = Apple });
+        var grow = new DoubleAnimation(0.975, 1, dur) { EasingFunction = Apple };
         scale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
         scale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+
+        // Bulanıklık yalnız geçiş sırasında: bitince kaldırılır ki yazılar keskin kalsın.
+        var blur = new System.Windows.Media.Effects.BlurEffect { Radius = 10, RenderingBias = System.Windows.Media.Effects.RenderingBias.Performance };
+        host.Effect = blur;
+        var unblur = new DoubleAnimation(10, 0, TimeSpan.FromMilliseconds(300)) { EasingFunction = Apple };
+        unblur.Completed += (_, _) => { if (ReferenceEquals(host.Effect, blur)) host.Effect = null; };
+        blur.BeginAnimation(System.Windows.Media.Effects.BlurEffect.RadiusProperty, unblur);
     }
 
     /// <summary>Menüdeki seçim vurgusunu seçili öğenin üstüne kaydırır.</summary>

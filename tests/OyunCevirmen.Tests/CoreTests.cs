@@ -105,6 +105,16 @@ public class GameDetectionTests
     }
 
     [Fact]
+    public void Rgb_and_hardware_tools_are_not_games_even_fullscreen()
+    {
+        Assert.False(GameDetection.IsLikelyGame("SignalRgb", @"C:\Users\x\AppData\Local\VortxEngine\app-2.4\SignalRgb.exe", true));
+        Assert.False(GameDetection.IsLikelyGame("iCUE", null, true));
+        Assert.False(GameDetection.IsLikelyGame("lghub", null, true));
+        Assert.False(GameDetection.IsLikelyGame("MSIAfterburner", null, true));
+        Assert.False(GameDetection.IsLikelyGame("wallpaper64", null, true));
+    }
+
+    [Fact]
     public void Browsers_and_streaming_apps_are_not_games()
     {
         Assert.False(GameDetection.IsLikelyGame("chrome", @"C:\Program Files\Google\Chrome\Application\chrome.exe", true));
@@ -591,6 +601,50 @@ public class ParserTests
     }
 
     [Fact]
+    public void Subtitle_window_settings_survive_old_files_and_round_trip()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "oc-ayar-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            // Eski ayar dosyasında alan yok ya da null: varsayılan (kapalı) pencere ayarı gelmeli.
+            File.WriteAllText(path, """{ "Version": 2, "SubtitleWindow": null }""");
+            var s = SettingsStore.Load(path);
+            Assert.NotNull(s.SubtitleWindow);
+            Assert.False(s.SubtitleWindow.Enabled);
+
+            s.SubtitleWindow = new SubtitleWindowSettings { Enabled = true, X = 1020, Y = 2160, Width = 1920, Height = 480, FontSize = 70, ShowSource = true };
+            s.InstallId = "0123456789abcdef0123456789abcdef";
+            SettingsStore.Save(s, path);
+            var back = SettingsStore.Load(path);
+            Assert.True(back.SubtitleWindow.Enabled);
+            Assert.Equal((1020, 2160, 1920, 480), (back.SubtitleWindow.X, back.SubtitleWindow.Y, back.SubtitleWindow.Width, back.SubtitleWindow.Height));
+            Assert.Equal(70, back.SubtitleWindow.FontSize);
+            Assert.True(back.SubtitleWindow.ShowSource);
+            Assert.Equal(s.InstallId, back.InstallId);
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(path + ".bak");
+        }
+    }
+
+    [Fact]
+    public void Subtitle_hub_notifies_listeners_on_publish_and_clear()
+    {
+        var hub = new OyunCevirmen.Core.Server.SubtitleHub();
+        int calls = 0;
+        hub.Changed += () => calls++;
+        hub.Publish("altyazi", new[] { new OyunCevirmen.Core.Server.SharedItem("Hi.", "Selam.", null, 0.03) });
+        Assert.Equal(1, calls);
+        Assert.Equal("altyazi", hub.Snapshot().Mode);
+        hub.Clear();
+        Assert.Equal(2, calls);
+        Assert.Equal("bos", hub.Snapshot().Mode);
+        Assert.Equal("Selam.", Assert.Single(hub.Snapshot().History).Translation);
+    }
+
+    [Fact]
     public void Old_settings_get_new_screen_interval_unless_user_changed_it()
     {
         var path = Path.Combine(Path.GetTempPath(), "oc-ayar-" + Guid.NewGuid().ToString("N") + ".json");
@@ -607,6 +661,23 @@ public class ParserTests
             // Yeni sürümde kullanıcı 1200 seçtiyse dokunulmaz.
             File.WriteAllText(path, $$"""{ "Version": {{AppSettings.CurrentVersion}}, "LiveScreenIntervalMs": 1200 }""");
             Assert.Equal(1200, SettingsStore.Load(path).LiveScreenIntervalMs);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void Migration_turns_off_previous_line_once()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "oc-ayar-" + Guid.NewGuid().ToString("N") + ".json");
+        try
+        {
+            File.WriteAllText(path, """{ "Version": 2, "SubtitleWindow": { "ShowPrevious": true } }""");
+            Assert.False(SettingsStore.Load(path).SubtitleWindow.ShowPrevious);
+            Assert.False(new AppSettings().SubtitleWindow.ShowPrevious);
+
+            // Kullanıcı yeni sürümde açtıysa açık kalır.
+            File.WriteAllText(path, $$"""{ "Version": {{AppSettings.CurrentVersion}}, "SubtitleWindow": { "ShowPrevious": true } }""");
+            Assert.True(SettingsStore.Load(path).SubtitleWindow.ShowPrevious);
         }
         finally { File.Delete(path); }
     }
