@@ -218,8 +218,12 @@ public static class ScreenCapture
         var all = ListWindows();
         foreach (var hint in ConsoleWindowHints)
         {
-            var w = all.FirstOrDefault(x => x.Title.Contains(hint, StringComparison.OrdinalIgnoreCase)
-                                          || x.Process.Contains(hint.Replace(" ", ""), StringComparison.OrdinalIgnoreCase));
+            // Aynı programın birden çok penceresi olabilir (ör. chiaki-ng'de konsol listesi + yayın penceresi):
+            // oyun görüntüsü genelde en büyüğüdür.
+            var w = all.Where(x => x.Title.Contains(hint, StringComparison.OrdinalIgnoreCase)
+                                   || x.Process.Contains(hint.Replace(" ", ""), StringComparison.OrdinalIgnoreCase))
+                       .OrderByDescending(x => Win32.ClientRectOnScreen(x.Handle) is var r ? (long)r.Width * r.Height : 0)
+                       .FirstOrDefault();
             if (w is not null) return w;
         }
         return null;

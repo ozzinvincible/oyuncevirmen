@@ -515,11 +515,15 @@
                             <StackPanel>
                                 <TextBlock FontWeight="SemiBold" FontSize="15" Text="PS5 ile nasıl çalışır?" />
                                 <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap">
-                                    1) Bilgisayarda resmi <Bold>PS Remote Play</Bold> uygulamasıyla PS5'e bağlanın (kumanda TV'den kopmasın diye bilgisayarda ikinci bir PSN hesabı kullanın — Kurulum Rehberi'nde adım adım).<LineBreak />
-                                    2) Aşağıdaki düğmeyle Remote Play penceresini kaynak yapın.<LineBreak />
-                                    3) Çeviriyi nerede göreceğinizi seçin: monitörde Remote Play penceresinin üstünde (otomatik), telefonda/tablette/TV tarayıcısında (ikinci ekran) ya da yakalama kartı / ATEM ile TV'de oyun görüntüsünün üstünde (keyer çıkışı).
+                                    Yakalama kartı gerekmez. 1) Bilgisayarda resmi <Bold>PS Remote Play</Bold> ya da ücretsiz, açık kaynaklı <Bold>chiaki-ng</Bold> ile PS5'e bağlanın (kumanda TV'den kopmasın diye bilgisayarda ikinci bir PSN hesabı kullanın — Kurulum Rehberi'nde adım adım).<LineBreak />
+                                    2) Aşağıdaki düğmeyle Remote Play / chiaki-ng penceresini kaynak yapın.<LineBreak />
+                                    3) Çeviriyi nerede göreceğinizi seçin: monitörde pencerenin üstünde (otomatik; bilgisayarı HDMI ile TV'ye bağlayıp pencereyi tam ekran yaparsanız TV'de de oyunun üstünde), telefonda/tablette/TV tarayıcısında (ikinci ekran) ya da yakalama kartı / ATEM ile (keyer çıkışı).
                                 </TextBlock>
-                                <Button HorizontalAlignment="Left" Margin="0,6,0,0" Content="🎮 PS5 penceresini bul ve kaynak yap" Click="FindPs5_Click" />
+                                <WrapPanel Margin="0,6,0,0">
+                                    <Button Content="🎮 PS5 penceresini bul ve kaynak yap" Click="FindPs5_Click" />
+                                    <Button Margin="8,0,0,0" Content="PS Remote Play'i indir" Click="OpenRemotePlay_Click" />
+                                    <Button Margin="8,0,0,0" Content="chiaki-ng'yi indir" Click="OpenChiaki_Click" />
+                                </WrapPanel>
                             </StackPanel>
                         </Border>
 
@@ -632,7 +636,7 @@
                             <TextBlock TextWrapping="Wrap" LineHeight="22">
                                 <Bold>1.</Bold> PS5: Ayarlar › Sistem › Uzaktan Oynatma › <Bold>Uzaktan Oynatmayı Etkinleştir</Bold>. Ayarlar › Kullanıcılar ve Hesaplar › Diğer › Konsol Paylaşımı ve Çevrimdışı Oynatma › <Bold>Etkinleştir</Bold>.<LineBreak />
                                 <Bold>2.</Bold> PS5'e <Bold>ikinci bir kullanıcı</Bold> ekleyin (ücretsiz yeni PSN hesabı). Kendi hesabınızla TV'de oynarken bilgisayar bu ikinci hesapla bağlanır; böylece kumandanız TV'den kopmaz.<LineBreak />
-                                <Bold>3.</Bold> Bilgisayara <Bold>PS Remote Play</Bold> uygulamasını kurun (playstation.com/remote-play), ikinci hesapla giriş yapıp PS5'e bağlanın. Remote Play'in sesini Windows ses karıştırıcısından kapatın.<LineBreak />
+                                <Bold>3.</Bold> Bilgisayara <Bold>PS Remote Play</Bold> uygulamasını kurun (playstation.com/remote-play) ya da ücretsiz, açık kaynaklı <Bold>chiaki-ng</Bold>'yi kurun; ikinci hesapla PS5'e bağlanın. Remote Play'in sesini Windows ses karıştırıcısından kapatın.<LineBreak />
                                 <Bold>4.</Bold> <Bold>PS5 ve İkinci Ekran</Bold> sekmesinde "PS5 penceresini bul"a basın.<LineBreak />
                                 <Bold>5.</Bold> Çeviriyi görme yolu: <Bold>a)</Bold> İkinci ekranı açın, telefon/tableti TV'nin önüne koyun ya da TV'nin tarayıcısında adresi açın. <Bold>b)</Bold> Yakalama kartınız varsa PS5'i karta bağlayın, kartın görüntüsünü bilgisayarda tam ekran açıp kaynak olarak seçin; çeviri doğrudan oyun görüntüsünün üstünde görünür. <Bold>c)</Bold> ATEM gibi karıştırıcınız varsa Keyer çıkışını kullanın.<LineBreak />
                                 <Bold>6.</Bold> Ctrl+F9 ile Remote Play penceresinde altyazı alanını çizin, F10 ile canlı çeviriyi açın.

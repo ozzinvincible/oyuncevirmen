@@ -278,12 +278,16 @@ public partial class MainWindow : Window
 
     private void RefreshWindows_Click(object sender, RoutedEventArgs e) => RefreshWindowList();
 
+    private void OpenRemotePlay_Click(object sender, RoutedEventArgs e) => SystemCheck.Open("https://remoteplay.dl.playstation.net/remoteplay/");
+
+    private void OpenChiaki_Click(object sender, RoutedEventArgs e) => SystemCheck.Open("https://github.com/chiaki-ng/chiaki-ng/releases/latest");
+
     private void FindPs5_Click(object sender, RoutedEventArgs e)
     {
         var w = ScreenCapture.FindConsoleWindow();
         if (w is null)
         {
-            AddLog("PS5 Remote Play / chiaki / yakalama kartı penceresi bulunamadı. Önce uygulamayı açıp PS5'e bağlanın.");
+            AddLog("PS Remote Play / chiaki-ng / yakalama kartı penceresi bulunamadı. Önce uygulamayı açıp PS5'e bağlanın.");
             return;
         }
         _c.Settings.Source = CaptureSourceKind.Window;

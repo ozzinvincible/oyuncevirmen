@@ -98,7 +98,7 @@ Oyunun dosyalarına dokunmaz; yalnızca ekranda görüneni okur.</p>
   <div class="card"><b>Tek tuşla ekran çevirisi</b><span><kbd>F9</kbd> ekrandaki tüm yazıları çevirir; tekrar basınca kapanır.</span></div>
   <div class="card"><b>Canlı altyazı</b><span><kbd>F10</kbd> seçtiğiniz bölgeyi (ör. altyazı alanı) sürekli izler, yeni satır gelince çevirir.</span></div>
   <div class="card"><b>Ekran kartı gücü</b><span>NVIDIA kartınız varsa yapay zekâ çevirisi internetsiz, ücretsiz ve bilgisayarınızda çalışır.</span></div>
-  <div class="card"><b>PS5 desteği</b><span>PS Remote Play penceresini okur; çeviri monitörde, telefonda ya da TV'de gösterilebilir.</span></div>
+  <div class="card"><b>PS5 desteği</b><span>PS Remote Play ya da chiaki-ng penceresini okur, yakalama kartı gerekmez; çeviri monitörde, telefonda ya da TV'de gösterilebilir.</span></div>
 </div>
 
 <!-- ============================================================ -->
@@ -230,8 +230,14 @@ yapın. "Özel tam ekran" (Exclusive Fullscreen) modunda Windows başka pencerel
 
 <!-- ============================================================ -->
 <h2 id="ps5">PS5 ile kullanım</h2>
-<p>PS5'e başka bir program yüklenemez. Bu yüzden Oyun Çevirmen, PS5 görüntüsünü bilgisayardaki resmî
-<b>PS Remote Play</b> uygulamasının penceresinden (ya da bir yakalama kartından) okur.</p>
+<p>PS5'e başka bir program yüklenemez. Bu yüzden Oyun Çevirmen, PS5 görüntüsünü bilgisayardaki bir uzaktan oynatma
+programının penceresinden okur. <b>Yakalama kartı gerekmez.</b> İki seçenek var:</p>
+<ul>
+  <li><b>PS Remote Play</b>: Sony'nin resmî uygulaması. Kurması en kolay olanı.</li>
+  <li><b>chiaki-ng</b>: Ücretsiz ve açık kaynaklı uzaktan oynatma programı (PS4 ve PS5). Tam ekranı doldurma, ölçekleme
+      gibi daha çok görüntü ayarı sunar. Ekran kartının Vulkan 1.2 desteklemesi gerekir (yaklaşık son 8 yıldaki kartlar).</li>
+</ul>
+<p>Hangisini seçerseniz seçin Oyun Çevirmen pencereyi kendisi bulur. Yakalama kartınız varsa onun penceresi de okunur.</p>
 
 <h3>A. PS5'i hazırlayın (bir kez)</h3>
 <ol class="steps">
@@ -250,6 +256,21 @@ yapın. "Özel tam ekran" (Exclusive Fullscreen) modunda Windows başka pencerel
 devreder ve elinizdeki kumanda bağlantıyı kaybedebilir. İkinci hesapla bağlanınca bilgisayar yalnızca "izleyici" olur;
 siz TV'de kumandayla oynamaya devam edersiniz, bilgisayar aynı görüntüyü okuyup çevirir.</div>
 
+<h3>B (alternatif). chiaki-ng kurun</h3>
+<ol class="steps">
+  <li><a href="https://github.com/chiaki-ng/chiaki-ng/releases/latest">chiaki-ng sürümler sayfasından</a> Windows kurulum
+      dosyasını (ya da taşınabilir zip'i) indirip kurun. Komut satırını bilenler için:
+      <code>winget install --id=StreetPea.chiaki-ng -e</code></li>
+  <li>chiaki-ng'yi açın; PS5 aynı ağdaysa listede kendiliğinden görünür. Üstüne tıklayınca kayıt ekranı açılır.</li>
+  <li>Kayıt ekranı PSN hesap kimliğini ister. Kimliği almak için ekrandaki PSN ile giriş seçeneğini kullanın ve
+      <b>ikinci hesabınızla</b> giriş yapın.</li>
+  <li>PS5'te <span class="path">Ayarlar → Sistem → Uzaktan Oynatma → Cihazı Bağla</span> yolunu açın. Ekrandaki 8 haneli
+      kodu chiaki-ng'ye yazın.</li>
+  <li>Kayıttan sonra PS5'e çift tıklayıp bağlanın. Ayarlardan tam ekran ya da <b>Zoom</b> (ekranı doldur) seçebilirsiniz.</li>
+</ol>
+<div class="note"><b>Görüntü siyah mı?</b> chiaki-ng'nin Başlat menüsündeki <b>chiaki-ng (OpenGL)</b> kısayoluyla açmayı
+deneyin. Ekran kartı Vulkan'ı desteklemiyorsa ya da sürücüsü eskiyse bu yol çalışır.</div>
+
 <h3>C. Oyun Çevirmen'i bağlayın</h3>
 <ol class="steps">
   <li>Remote Play penceresi açıkken Oyun Çevirmen'de <b>PS5 ve İkinci Ekran</b> sekmesine gidin.</li>
@@ -267,6 +288,9 @@ siz TV'de kumandayla oynamaya devam edersiniz, bilgisayar aynı görüntüyü ok
   <tr><th>Yöntem</th><th>Ne gerekir?</th><th>Nasıl görünür?</th></tr>
   <tr><td><b>1. Bilgisayar monitörü</b> (en kolay)</td><td>Hiçbir şey</td>
       <td>Remote Play penceresinin üstünde, yazıların yerinde. Oyunu monitörde Remote Play ile oynarsanız ideal.</td></tr>
+  <tr><td><b>1b. TV'de, bilgisayar üzerinden</b> (kartsız)</td><td>Bilgisayarı TV'ye bağlayan bir HDMI kablosu</td>
+      <td>Bilgisayarın görüntüsü TV'ye gider. Remote Play / chiaki-ng penceresini tam ekran yapınca oyun TV'de görünür,
+      çeviri de yazıların üstüne biner. Kumandayı bilgisayara (USB ya da Bluetooth) bağlayıp oynarsınız.</td></tr>
   <tr><td><b>2. Telefon / tablet / TV tarayıcısı</b></td><td>Aynı Wi-Fi ağı</td>
       <td>Çeviriler ayrı bir ekranda altyazı gibi akar. Siz TV'de oynarken telefonu yanınıza koyarsınız.</td></tr>
   <tr><td><b>3. TV'de oyun görüntüsünün üstünde</b></td><td>Yakalama kartı (ör. Elgato) ya da ATEM Mini</td>
@@ -340,7 +364,7 @@ ekleyin ya da Ollama kurun.</p></details>
 <p>Tuş başka bir uygulama (ör. ekran kaydedici, Discord, Steam) tarafından kullanılıyor olabilir. <b>Kısayollar</b> sekmesinde başka bir tuş
 seçip <b>Uygula</b>'ya basın; çakışma varsa orada yazar.</p></details>
 <details><summary>PS5 penceresi bulunamıyor</summary>
-<p>Önce PS Remote Play'i açıp PS5'e bağlanın; pencere görünür olmalı (simge durumuna küçültülmüş pencere okunamaz, başka pencerelerin
+<p>Önce PS Remote Play'i ya da chiaki-ng'yi açıp PS5'e bağlanın; pencere görünür olmalı (simge durumuna küçültülmüş pencere okunamaz, başka pencerelerin
 arkasında kalması sorun değildir). Yakalama kartı kullanıyorsanız kartın önizleme penceresini açın. <b>Kaynak ve Okuma</b> sekmesinde
 pencereyi listeden elle de seçebilirsiniz.</p></details>
 <details><summary>Telefon ikinci ekrana bağlanamıyor</summary>
