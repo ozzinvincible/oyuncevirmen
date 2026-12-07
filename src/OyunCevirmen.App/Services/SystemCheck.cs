@@ -201,13 +201,20 @@ public static class SystemCheck
         return list;
     }
 
+    /// <summary>Sanal/USB ekran sürücülerini (uzak masaüstü, USB monitör vb.) eler.</summary>
+    internal static bool IsRealGpu(string name)
+    {
+        string[] skip = ["Basic Display", "Virtual", "USB", "Secondary Display", "Remote", "Parsec", "DisplayLink", "Mirage", "Indirect"];
+        return !skip.Any(k => name.Contains(k, StringComparison.OrdinalIgnoreCase));
+    }
+
     public static IReadOnlyList<string> GpuNames()
     {
         try
         {
             using var searcher = new ManagementObjectSearcher("SELECT Name FROM Win32_VideoController");
             return searcher.Get().Cast<ManagementObject>().Select(m => m["Name"]?.ToString() ?? "").Where(n => n.Length > 0)
-                .Where(n => !n.Contains("Basic Display", StringComparison.OrdinalIgnoreCase) && !n.Contains("Virtual", StringComparison.OrdinalIgnoreCase)).ToList();
+                .Where(IsRealGpu).ToList();
         }
         catch
         {

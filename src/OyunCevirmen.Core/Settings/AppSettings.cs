@@ -5,7 +5,7 @@ using OyunCevirmen.Core.Text;
 
 namespace OyunCevirmen.Core.Settings;
 
-public enum EngineKind { Gemini, Ollama, OpenAiCompatible, GoogleFree }
+public enum EngineKind { Gemini, Ollama, OpenAiCompatible, GoogleFree, MyMemory }
 
 public enum CaptureSourceKind { Screen, Window }
 
@@ -39,7 +39,7 @@ public sealed class AppSettings
     // --- Çeviri ---
     public EngineKind MainEngine { get; set; } = EngineKind.Gemini;
     public bool HybridEnabled { get; set; } = true;
-    public EngineKind FastEngine { get; set; } = EngineKind.GoogleFree;
+    public EngineKind FastEngine { get; set; } = EngineKind.MyMemory;
     public string SourceLanguage { get; set; } = "en";
     public string TargetLanguage { get; set; } = "tr";
     public bool UsePacks { get; set; } = true;
@@ -54,6 +54,8 @@ public sealed class AppSettings
 
     public string OpenAiUrl { get; set; } = "http://localhost:1234/v1";
     public string OpenAiModel { get; set; } = "";
+    /// <summary>İsteğe bağlı: MyMemory günlük ücretsiz sınırını 5.000'den 50.000 karaktere çıkarır.</summary>
+    public string MyMemoryEmail { get; set; } = "";
     public string OpenAiKeyProtected { get; set; } = "";
 
     // --- Yakalama ve okuma ---
@@ -70,7 +72,7 @@ public sealed class AppSettings
 
     // --- Görünüm ---
     public double FontScale { get; set; } = 1.0;
-    public int BackgroundOpacity { get; set; } = 82;
+    public int BackgroundOpacity { get; set; } = 90;
     public string TextColor { get; set; } = "#FFFFFF";
     public string BackgroundColor { get; set; } = "#0E1218";
     public string FontFamily { get; set; } = "Segoe UI";

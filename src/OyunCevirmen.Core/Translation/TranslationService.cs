@@ -123,7 +123,7 @@ public sealed class TranslationService
         list.Add(index);
     }
 
-    private static int QualityOf(ITranslator t) => t.Kind is EngineKind.GoogleFree ? 0 : 1;
+    private static int QualityOf(ITranslator t) => t.Kind is EngineKind.GoogleFree or EngineKind.MyMemory ? 0 : 1;
 
     private async Task RunAsync(ITranslator engine, Dictionary<string, List<int>> work, int quality, TranslationContext ctx,
         string profile, string?[] speakers, TranslationUpdate[] results, Action<TranslationUpdate>? onUpdate,
@@ -196,7 +196,7 @@ public sealed class TranslationService
         if (main is null || !main.IsConfigured)
         {
             var reason = main is null ? "" : $"{main.DisplayName} ayarlanmamış; ";
-            main = fast is { IsConfigured: true } ? fast : Engine(EngineKind.GoogleFree);
+            main = fast is { IsConfigured: true } ? fast : Engine(EngineKind.MyMemory) ?? Engine(EngineKind.GoogleFree);
             if (reason.Length > 0) Report(reason + $"{main?.DisplayName} kullanılıyor.");
             return (main, null, false);
         }
@@ -208,8 +208,8 @@ public sealed class TranslationService
     {
         var fast = Engine(s.FastEngine);
         if (fast is { IsConfigured: true } && fast.Kind != main.Kind) return fast;
-        var google = Engine(EngineKind.GoogleFree);
-        return google is not null && google.Kind != main.Kind ? google : null;
+        var free = Engine(EngineKind.MyMemory);
+        return free is not null && free.Kind != main.Kind ? free : null;
     }
 
     private void Report(string message)

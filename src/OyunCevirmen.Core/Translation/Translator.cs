@@ -24,6 +24,7 @@ public sealed record TranslatorOptions
     public string OpenAiUrl { get; init; } = "http://localhost:1234/v1";
     public string OpenAiModel { get; init; } = "";
     public string OpenAiKey { get; init; } = "";
+    public string MyMemoryEmail { get; init; } = "";
 }
 
 public interface ITranslator

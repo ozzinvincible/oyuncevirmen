@@ -300,9 +300,13 @@ public sealed class OverlayWindow : Window
         var tb = (TextBlock)border.Child;
         double fontSize = Math.Clamp(item.LineHeight * h * 0.78 * s.FontScale, 11, 72);
         tb.FontSize = fontSize;
-        double boxW = item.Box.Width * w;
-        double left = item.Box.Left * w, top = item.Box.Top * h;
+        // Kutu, orijinal yazıyı tamamen örtsün: OCR kutusu harflere sıkı oturur, biraz pay bırak.
+        double padX = 6, padY = Math.Max(3, item.LineHeight * h * 0.22);
+        double boxW = item.Box.Width * w + padX * 2;
+        double boxH = item.Box.Height * h + padY * 2;
+        double left = Math.Max(0, item.Box.Left * w - padX), top = Math.Max(0, item.Box.Top * h - padY);
         border.MinWidth = Math.Min(boxW, w - 8);
+        border.MinHeight = Math.Min(boxH, h - 8);
         border.MaxWidth = Math.Min(Math.Max(boxW * 1.6, 280), w - 8);
         border.Measure(new Size(w, h));
         var size = border.DesiredSize;

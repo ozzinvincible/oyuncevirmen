@@ -208,7 +208,8 @@
                                     <ComboBox x:Name="MainEngineBox" MinWidth="300" SelectedValuePath="Tag" SelectedValue="{Binding MainEngine, Converter={StaticResource EnumStr}}">
                                         <ComboBoxItem Tag="Gemini" Content="Google Gemini (en kaliteli, bağlamı anlar)" />
                                         <ComboBoxItem Tag="Ollama" Content="Ollama — yerel, NVIDIA ekran kartı (ücretsiz, internetsiz)" />
-                                        <ComboBoxItem Tag="GoogleFree" Content="Google Çeviri (ücretsiz, anahtarsız)" />
+                                        <ComboBoxItem Tag="MyMemory" Content="MyMemory (ücretsiz, anahtarsız)" />
+                                        <ComboBoxItem Tag="GoogleFree" Content="Google Çeviri (resmî olmayan uç, engellenebilir)" />
                                         <ComboBoxItem Tag="OpenAiCompatible" Content="OpenAI uyumlu sunucu (LM Studio vb.)" />
                                     </ComboBox>
                                 </StackPanel>
@@ -216,13 +217,19 @@
                                 <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                     <TextBlock Style="{StaticResource Field}" Text="Hızlı / yedek" Width="110" />
                                     <ComboBox MinWidth="300" SelectedValuePath="Tag" SelectedValue="{Binding FastEngine, Converter={StaticResource EnumStr}}">
-                                        <ComboBoxItem Tag="GoogleFree" Content="Google Çeviri (ücretsiz)" />
+                                        <ComboBoxItem Tag="MyMemory" Content="MyMemory (ücretsiz)" />
+                                        <ComboBoxItem Tag="GoogleFree" Content="Google Çeviri (resmî olmayan uç)" />
                                         <ComboBoxItem Tag="Ollama" Content="Ollama (yerel, ekran kartı)" />
                                         <ComboBoxItem Tag="Gemini" Content="Google Gemini" />
                                         <ComboBoxItem Tag="OpenAiCompatible" Content="OpenAI uyumlu sunucu" />
                                     </ComboBox>
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource Note}" Text="Ana motor çalışmazsa (kota, internet, anahtar) çeviri otomatik olarak yedek motorla sürer." />
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <TextBlock Style="{StaticResource Field}" Text="MyMemory e-posta" Width="110" />
+                                    <TextBox MinWidth="300" Text="{Binding MyMemoryEmail, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource Note}" Text="İsteğe bağlı. Anahtarsız ücretsiz çeviri (MyMemory) günde yaklaşık 5.000 karakterle sınırlıdır; geçerli bir e-posta yazarsanız sınır 50.000'e çıkar. E-posta yalnızca MyMemory'ye gönderilir." />
                             </StackPanel>
                         </Border>
 
@@ -611,7 +618,7 @@
                         <TextBlock Style="{StaticResource H2}" Text="Adım adım: PC oyunu" />
                         <Border Style="{StaticResource Card}">
                             <TextBlock TextWrapping="Wrap" LineHeight="22">
-                                <Bold>1.</Bold> Çeviri motoru seçin: <Bold>Çeviri</Bold> sekmesi. En kolay: Google Çeviri (hiçbir şey gerekmez). En kaliteli: Gemini (ücretsiz anahtar). İnternetsiz: Ollama.<LineBreak />
+                                <Bold>1.</Bold> Çeviri motoru seçin: <Bold>Çeviri</Bold> sekmesi. En kolay: MyMemory (hiçbir şey gerekmez, günlük sınırlı). En kaliteli: Gemini (ücretsiz anahtar). İnternetsiz: Ollama.<LineBreak />
                                 <Bold>2.</Bold> Oyunun grafik ayarlarında görüntü modunu <Bold>Kenarlıksız pencere (Borderless)</Bold> yapın. "Tam ekran (Exclusive)" modunda çeviri katmanı oyunun üstünde görünmez.<LineBreak />
                                 <Bold>3.</Bold> <Bold>Oyun Profilleri</Bold>nde oyun için profil açın, oyunu bir cümleyle anlatın (isteğe bağlı).<LineBreak />
                                 <Bold>4.</Bold> Oyunda <Bold>F9</Bold>: tüm ekran bir kez çevrilir (menüler, görevler, eşya açıklamaları). Tekrar F9 kapatır.<LineBreak />
@@ -663,7 +670,7 @@
                     </WrapPanel>
                     <TextBlock x:Name="UpdateInfo" Style="{StaticResource Note}" />
                     <TextBlock Style="{StaticResource H2}" Text="Teşekkürler ve lisanslar" />
-                    <TextBlock Style="{StaticResource Note}" Text="Kullanılan açık kaynak bileşenler: ONNX Runtime (MIT), PaddleOCR modelleri (Apache-2.0, RapidOCR dönüşümü), Velopack (MIT), QRCoder (MIT). Ollama, Google Gemini ve Google Çeviri ayrı hizmetlerdir ve kendi kullanım koşulları geçerlidir. Fikir ilhamı: GameTranslator (Sefflex). Hazır çeviri paketleri kendi sahiplerinin koşullarına tabidir." />
+                    <TextBlock Style="{StaticResource Note}" Text="Kullanılan açık kaynak bileşenler: ONNX Runtime (MIT), PaddleOCR modelleri (Apache-2.0, RapidOCR dönüşümü), Velopack (MIT), QRCoder (MIT). Ollama, Google Gemini, MyMemory ve Google Çeviri ayrı hizmetlerdir ve kendi kullanım koşulları geçerlidir. Fikir ilhamı: GameTranslator (Sefflex). Hazır çeviri paketleri kendi sahiplerinin koşullarına tabidir." />
                 </StackPanel>
             </TabItem>
         </TabControl>

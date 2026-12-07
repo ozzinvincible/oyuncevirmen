@@ -75,7 +75,7 @@ public sealed class AppController : IDisposable
         Cache = new TranslationCache();
         Gemini = new GeminiTranslator(() => _options);
         Ollama = new OllamaTranslator(() => _options);
-        var engines = new ITranslator[] { Gemini, Ollama, new OpenAiCompatibleTranslator(() => _options), new GoogleFreeTranslator() };
+        var engines = new ITranslator[] { Gemini, Ollama, new OpenAiCompatibleTranslator(() => _options), new GoogleFreeTranslator(), new MyMemoryTranslator(() => _options) };
         Translation = new TranslationService(() => Settings, engines, Cache, Packs);
         Translation.Status += msg => Status(msg, overlaySeconds: 5);
         Server = new SubtitleServer(Hub);
@@ -115,6 +115,7 @@ public sealed class AppController : IDisposable
             OllamaModel = s.OllamaModel,
             OpenAiUrl = s.OpenAiUrl,
             OpenAiModel = s.OpenAiModel,
+            MyMemoryEmail = s.MyMemoryEmail,
             OpenAiKey = Secrets.Unprotect(s.OpenAiKeyProtected),
         };
     }

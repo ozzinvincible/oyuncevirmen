@@ -94,9 +94,9 @@ public static class SelfTest
         var groups = ScreenGrouper.Group(reading);
         sb.AppendLine($"Gruplar: {groups.Count}");
 
-        var engineName = arg("--engine", "google").ToLowerInvariant();
+        var engineName = arg("--engine", "mymemory").ToLowerInvariant();
         var settings = SettingsStore.Load();
-        settings.MainEngine = engineName switch { "gemini" => EngineKind.Gemini, "ollama" => EngineKind.Ollama, _ => EngineKind.GoogleFree };
+        settings.MainEngine = engineName switch { "gemini" => EngineKind.Gemini, "ollama" => EngineKind.Ollama, "google" => EngineKind.GoogleFree, _ => EngineKind.MyMemory };
         settings.HybridEnabled = false;
         var options = new TranslatorOptions
         {
@@ -105,7 +105,7 @@ public static class SelfTest
             OllamaUrl = settings.OllamaUrl,
             OllamaModel = arg("--model", settings.OllamaModel),
         };
-        var engines = new ITranslator[] { new GeminiTranslator(() => options), new OllamaTranslator(() => options), new GoogleFreeTranslator() };
+        var engines = new ITranslator[] { new GeminiTranslator(() => options), new OllamaTranslator(() => options), new GoogleFreeTranslator(), new MyMemoryTranslator(() => options) };
         var service = new TranslationService(() => settings, engines, new TranslationCache(persist: false), new PackLibrary());
         service.Status += s => sb.AppendLine("DURUM: " + s);
         var flat = groups.SelectMany(g => g.Paragraphs).ToList();
