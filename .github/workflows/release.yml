@@ -8,6 +8,8 @@
 #   SUPABASE_URL       örn. https://abcdefgh.supabase.co   (hesap sistemi; boşsa uygulama girişsiz çalışır)
 #   SUPABASE_ANON_KEY  Supabase "anon public" ya da "publishable" anahtarı (herkese açık anahtardır)
 #   COUNTER_URL        çevrimiçi kişi sayacı adresi, örn. https://oyuncevirmen-sayac.hesap.workers.dev (bkz. sunucu/sayac)
+#   SIGNPATH_ORGANIZATION_ID  SignPath Foundation onayından sonra; boşsa imzalama adımları atlanır
+# Gizli değer (Secrets): SIGNPATH_API_TOKEN (SignPath'teki CI kullanıcısının API anahtarı)
 name: Sürüm yayınla
 
 on:
@@ -56,6 +58,28 @@ jobs:
           "-p:SupabaseAnonKey=${{ vars.SUPABASE_ANON_KEY }}"
           "-p:CounterUrl=${{ vars.COUNTER_URL }}"
 
+      # SignPath (ücretsiz açık kaynak imzası): uygulama dosyaları paketlenmeden önce imzalanır.
+      - name: İmzasız uygulama dosyalarını yükle
+        id: imzasiz
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: imzasiz-uygulama
+          path: publish/
+
+      - name: Uygulamayı SignPath ile imzala
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: oyuncevirmen
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: uygulama
+          github-artifact-id: ${{ steps.imzasiz.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: publish
+
       - name: Velopack aracı
         run: dotnet tool restore
 
@@ -81,6 +105,27 @@ jobs:
           dotnet vpk pack --packId OyunCevirmen --packVersion ${{ steps.ver.outputs.version }}
           --packDir publish --mainExe OyunCevirmen.exe --packTitle "Oyun Çevirmen"
           --icon src/OyunCevirmen.App/Assets/app.ico -o releases
+
+      - name: İmzasız kurulum dosyasını yükle
+        id: imzasiz-kurulum
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: imzasiz-kurulum
+          path: releases/OyunCevirmen-win-Setup.exe
+
+      - name: Kurulum dosyasını SignPath ile imzala
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: oyuncevirmen
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: kurulum
+          github-artifact-id: ${{ steps.imzasiz-kurulum.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: releases
 
       - name: GitHub sürümüne yükle
         run: >

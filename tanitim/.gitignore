@@ -1,0 +1,7 @@
+renders/
+.hyperframes/
+.media/
+.thumbnails/
+.waveform-cache/
+node_modules/
+assets/voice/seslendirme-ham.mp3

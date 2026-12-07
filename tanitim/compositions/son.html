@@ -1,0 +1,56 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: #0b0f14; font-family: "Inter", sans-serif; color: #f3f6f9; }
+    #s-ground { position: absolute; inset: 0; background: #0b0f14; }
+
+    #s-claim { position: absolute; left: 0; right: 0; top: 170px; text-align: center; }
+    #s-100 { display: inline-block; font-size: 330px; font-weight: 900; letter-spacing: -0.06em; line-height: .9; color: #2fd3a8; }
+    #s-free { font-size: 130px; font-weight: 900; letter-spacing: -0.045em; line-height: 1; margin-top: 10px; }
+    #s-sub { margin-top: 40px; font-size: 48px; font-weight: 600; color: #b9c3cf; letter-spacing: -0.015em; }
+
+    #s-lock { position: absolute; left: 0; right: 0; top: 300px; display: flex; justify-content: center; align-items: center; gap: 40px; }
+    #s-logo { width: 210px; height: 210px; display: block; }
+    #s-word { font-size: 120px; font-weight: 900; letter-spacing: -0.045em; line-height: 1; }
+    #s-btn { position: absolute; left: 50%; top: 610px; width: 820px; margin-left: -410px; height: 112px; border-radius: 26px; display: flex; align-items: center; justify-content: center; gap: 22px;
+      background: linear-gradient(90deg, #63f5d2, #2fd3a8); color: #06120f; font-size: 46px; font-weight: 800; letter-spacing: -0.015em; }
+    #s-btn svg { width: 46px; height: 46px; }
+    #s-url { position: absolute; left: 0; right: 0; top: 780px; text-align: center; font-size: 64px; font-weight: 800; letter-spacing: -0.02em; }
+  </style>
+  <div id="root" data-composition-id="son" data-width="1920" data-height="1080">
+    <div id="s-ground" class="clip" data-start="0" data-duration="6.4" data-track-index="1"></div>
+
+    <div id="s-claimw" class="clip" data-start="0" data-duration="2.4" data-track-index="2">
+      <div id="s-claim">
+        <div id="s-100">%100</div>
+        <div id="s-free">ücretsiz.</div>
+        <div id="s-sub">Reklam yok. Abonelik yok.</div>
+      </div>
+    </div>
+
+    <div id="s-endw" class="clip" data-start="2.4" data-duration="4.0" data-track-index="2">
+      <div id="s-lock">
+        <img id="s-logo" src="assets/img/logo.png" alt="Oyun Çevirmen">
+        <div id="s-word">Oyun Çevirmen</div>
+      </div>
+      <div id="s-btn"><svg viewBox="0 0 24 24"><path fill="#06120f" d="M3 5.5 10.5 4.4v7H3zm0 13 7.5 1.1v-7.1H3zm8.4 1.2L21 21v-8.6h-9.6zm0-15.4v7.1H21V3z"/></svg>Windows için ücretsiz indir</div>
+      <div id="s-url">oyuncevirmen.com</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#s-100", { opacity: 0, scale: 1.35 }, { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(1.5)" }, 0.08);
+      tl.fromTo("#s-free", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 0.4);
+      tl.fromTo("#s-sub", { opacity: 0, color: "#4a5360" }, { opacity: 1, color: "#b9c3cf", duration: 0.25, ease: "power2.out" }, 0.45);
+      tl.to("#s-claim", { opacity: 0, filter: "blur(12px)", scale: 0.96, duration: 0.22, ease: "power3.in" }, 2.15);
+
+      // Logo dönerek oturur, ad yanından silinerek açılır
+      tl.fromTo("#s-logo", { opacity: 0, scale: 0.3, rotation: -14 }, { opacity: 1, scale: 1, rotation: 0, duration: 0.6, ease: "back.out(1.7)" }, 2.42);
+      tl.fromTo("#s-word", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 0.45, ease: "power3.out" }, 3.1);
+      tl.fromTo("#s-btn", { opacity: 0, y: 30, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.3, ease: "expo.out" }, 3.55);
+      tl.fromTo("#s-url", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.2, ease: "power4.out" }, 3.8);
+
+      window.__timelines["son"] = tl;
+    })();
+  </script>
+</template>

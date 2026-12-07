@@ -1,0 +1,99 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: #0b0f14; font-family: "Inter", sans-serif; color: #f3f6f9; }
+    #d-prev { position: absolute; left: 0; top: -38px; width: 1920px; height: 1157px; display: block; }
+    #d-flood { position: absolute; inset: 0; background: #1c1240; }
+
+    #d-q { position: absolute; left: 0; right: 0; top: 270px; text-align: center; font-size: 96px; font-weight: 900; letter-spacing: -0.035em; }
+    #d-q span { display: inline-block; }
+
+    #d-card { position: absolute; left: 275px; top: 500px; width: 1370px; height: 190px; border-radius: 30px; overflow: hidden;
+      box-shadow: 0 40px 90px -20px rgba(0, 0, 0, .7); }
+    #d-card img { width: 1370px; height: 190px; display: block; }
+    #d-off { position: absolute; left: 1174px; top: 48px; width: 156px; height: 92px; background: #23223a; }
+    #d-off i { position: absolute; left: 6px; top: 6px; width: 144px; height: 80px; border-radius: 40px; background: #454a57; }
+    #d-off b { position: absolute; left: 16px; top: 16px; width: 60px; height: 60px; border-radius: 50%; background: #e8ebf0; }
+    #d-cursor { position: absolute; left: 0; top: 0; width: 66px; height: 84px; }
+
+    #d-h { position: absolute; left: 0; right: 0; top: 300px; text-align: center; font-size: 150px; font-weight: 900; letter-spacing: -0.045em; line-height: 1; }
+    #d-h b { color: #63f5d2; font-weight: 900; }
+
+    #d-row { position: absolute; left: 0; right: 0; top: 540px; display: flex; justify-content: center; align-items: center; gap: 56px; }
+    #d-bubble { padding: 26px 34px; border-radius: 30px 30px 30px 8px; background: #0d0a1c; border: 2px solid #8b5cf6; max-width: 760px; }
+    #d-bubble em { display: block; font-style: normal; font-weight: 900; font-size: 30px; letter-spacing: .08em; color: #f5b83d; }
+    #d-bubble span { display: block; margin-top: 6px; font-size: 48px; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; }
+    #d-wave { display: flex; align-items: center; gap: 9px; height: 170px; }
+    #d-wave i { width: 12px; height: 170px; border-radius: 8px; background: linear-gradient(180deg, #a78bfa, #63f5d2); }
+
+    .d-sub { position: absolute; left: 0; right: 0; top: 820px; text-align: center; font-size: 50px; font-weight: 700; color: #d7dcf5; letter-spacing: -0.02em; }
+  </style>
+  <div id="root" data-composition-id="dublaj" data-width="1920" data-height="1080">
+    <div id="d-bg" class="clip" data-start="0" data-duration="6.6" data-track-index="1" data-layout-allow-overflow>
+      <img id="d-prev" src="assets/img/tema-codmw4.png" alt="">
+      <div id="d-flood"></div>
+    </div>
+
+    <h2 id="d-q" class="clip" data-start="0.45" data-duration="1.8" data-track-index="2"><span>Türkçe</span> <span>altyazı</span> <span>yetmedi</span> <span>mi?</span></h2>
+
+    <div id="d-cardw" class="clip" data-start="0.6" data-duration="2.0" data-track-index="2">
+      <div id="d-card"><img src="assets/img/dublaj-kart.png" alt=""><div id="d-off"><i></i><b></b></div></div>
+      <svg id="d-cursor" viewBox="0 0 22 28"><path d="M2 2 L2 23 L7.5 18 L11.2 26.5 L14.6 25 L11 16.8 L18.5 16.8 Z" fill="#fff" stroke="#0b0f14" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    </div>
+
+    <div id="d-hw" class="clip" data-start="2.4" data-duration="4.2" data-track-index="3"><h1 id="d-h">O zaman <b>bedava</b><br>Türkçe dublaj!</h1></div>
+
+    <div id="d-roww" class="clip" data-start="2.95" data-duration="3.65" data-track-index="2">
+      <div id="d-row">
+        <div id="d-bubble"><em>MIRA</em><span>“Köprü geçen kış çöktü.”</span></div>
+        <div id="d-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </div>
+
+    <div id="d-s1w" class="clip" data-start="3.4" data-duration="1.55" data-track-index="4"><p id="d-s1" class="d-sub">Karakterler Türkçe konuşur.</p></div>
+    <div id="d-s2w" class="clip" data-start="4.95" data-duration="1.65" data-track-index="4"><p id="d-s2" class="d-sub">Okumaya üşenenlere özel.</p></div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      // Renk taşkını: menekşe zemin ortadan açılır
+      tl.fromTo("#d-flood", { clipPath: "circle(0% at 50% 55%)" }, { clipPath: "circle(75% at 50% 55%)", duration: 0.45, ease: "power2.inOut" }, 0);
+
+      tl.fromTo("#d-q span", { opacity: 0, color: "#6b6390" }, { opacity: 1, color: "#f3f6f9", duration: 0.12, stagger: 0.09, ease: "power2.out" }, 0.47);
+      tl.to("#d-q span", { opacity: 0, filter: "blur(8px)", duration: 0.14, stagger: 0.03, ease: "power2.in" }, 2.05);
+
+      // Gerçek dublaj kartı; imleç düğmeyi açar
+      tl.fromTo("#d-card", { opacity: 0, y: 40, filter: "blur(10px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.35, ease: "expo.out" }, 0.62);
+      tl.fromTo("#d-cursor", { x: 1900, y: 1060 }, { x: 1495, y: 590, duration: 0.65, ease: "power3.out" }, 1.2);
+      tl.to("#d-cursor", { scale: 0.86, duration: 0.06, ease: "power2.in", transformOrigin: "10% 8%" }, 1.96);
+      tl.to("#d-cursor", { scale: 1, duration: 0.1, ease: "power2.out" }, 2.02);
+      tl.to("#d-off b", { x: 64, duration: 0.14, ease: "power3.out" }, 2.0);
+      tl.to("#d-off", { opacity: 0, duration: 0.12, ease: "none" }, 2.06);
+      tl.to("#d-card", { opacity: 0, scale: 0.9, filter: "blur(10px)", duration: 0.2, ease: "power3.in" }, 2.28);
+      tl.to("#d-cursor", { opacity: 0, duration: 0.12 }, 2.28);
+
+      // Asıl cümle
+      tl.fromTo("#d-h", { opacity: 0, scale: 1.08, filter: "blur(14px)" }, { opacity: 1, scale: 1, filter: "blur(0px)", duration: 0.2, ease: "power4.out" }, 2.42);
+      tl.to("#d-h", { y: -130, scale: 0.78, duration: 0.5, ease: "power3.inOut" }, 2.85);
+
+      tl.fromTo("#d-row", { opacity: 0, y: 30, filter: "blur(10px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.3, ease: "expo.out" }, 2.97);
+      // Ses dalgası: zaman çizelgesinin zamanına bağlı, her karede aynı
+      const bars = Array.from(document.querySelectorAll("#d-wave i"));
+      const p = { t: 0 };
+      const draw = () => bars.forEach((b, i) => {
+        const t = p.t;
+        const v = 0.22 + 0.78 * Math.abs(Math.sin(t * 7.3 + i * 0.62) * 0.6 + Math.sin(t * 12.9 + i * 1.37) * 0.4);
+        b.style.transform = "scaleY(" + v.toFixed(3) + ")";
+      });
+      tl.fromTo(p, { t: 0 }, { t: 3.6, duration: 3.6, ease: "none", onUpdate: draw }, 2.97);
+
+      tl.fromTo("#d-s1", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, ease: "power4.out" }, 3.42);
+      tl.to("#d-s1", { opacity: 0, filter: "blur(8px)", duration: 0.13, ease: "power2.in" }, 4.8);
+      tl.fromTo("#d-s2", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, ease: "power4.out" }, 4.97);
+
+      // Çıkış
+      tl.to(["#d-h", "#d-row", "#d-s2"], { opacity: 0, filter: "blur(10px)", duration: 0.2, ease: "power2.in", stagger: 0.03 }, 6.32);
+
+      window.__timelines["dublaj"] = tl;
+    })();
+  </script>
+</template>

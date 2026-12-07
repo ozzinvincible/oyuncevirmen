@@ -15,6 +15,12 @@ Bilgisayar oyunlarında ve (PS Remote Play / yakalama kartı üzerinden) PlaySta
 
 ![Oyun Çevirmen ana ekranı](docs/img/uygulama-canli.webp)
 
+<p align="center">
+  <a href="https://oyuncevirmen.com/#video"><img src="docs/img/tanitim-kapak.webp" width="640" alt="Tanıtım videosunu izle"></a>
+  <br>
+  <sub>▶️ <a href="https://oyuncevirmen.com/#video">34 saniyelik tanıtım videosunu izle</a> · <a href="docs/video/tanitim.mp4">MP4 indir</a></sub>
+</p>
+
 > ### 🎙️ Türkçe altyazı yetmedi mi? O zaman sizin için **bedava Türkçe dublaj!**
 > Kapışma kızıştı, diyalog akıp gidiyor, altyazıya bakacak vaktin yok mu? Tek tuşla dublajı aç; karakterler
 > Türkçe konuşsun, sen gözünü oyundan ayırma. Altyazıyla birlikte ya da tek başına, okumaya üşenenlere özel. 😄
@@ -142,11 +148,31 @@ sunucu/sayac/            Ana ekrandaki "şu an kaç kişi kullanıyor" sayacın�
 .github/workflows/       Etiket itilince otomatik sürüm yayınlama
 ```
 
+## Code signing policy / Kod imzalama politikası
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+
+Windows kurulum dosyası ve uygulama, yalnızca bu depodaki kaynak koddan GitHub Actions ile otomatik derlenen
+sürümler için imzalanır. Her imzalama isteği elle onaylanır.
+
+- **Committers and reviewers / Geliştirici ve gözden geçiren:** [ozzinvincible](https://github.com/ozzinvincible)
+- **Approvers / İmza onaylayan:** [ozzinvincible](https://github.com/ozzinvincible)
+
+**Privacy / Gizlilik:** [Privacy policy / Gizlilik politikası](https://oyuncevirmen.com/gizlilik.html). Uygulama
+hesap girişi (Supabase), anonim kullanıcı sayacı ve yalnızca kullanıcı seçerse çevrimiçi çeviri ve Türkçe dublaj
+hizmetleri için ağa bağlanır; ekran görüntüleri bilgisayardan çıkmaz. Hangi bilginin nereye gittiği politikada yazılıdır.
+
 ## Lisans
 
 Oyun Çevirmen, **GNU Affero Genel Kamu Lisansı 3.0** (AGPL-3.0) ile dağıtılır; tam metin [LICENSE](LICENSE) dosyasında.
 Uygulamayı değiştirip dağıtan ya da ağ üzerinden hizmet olarak sunan herkes kaynak kodunu da aynı lisansla
 paylaşmak zorundadır.
+
+### Tanıtım videosu
+
+`tanitim/` klasöründeki video [HyperFrames](https://hyperframes.heygen.com) ile yapıldı. Seslendirme ElevenLabs ile üretildi.
+Kullanılan ses efektlerinden "Pop, High, A (H1).wav" InspectorJ'nin eseridir; [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) lisanslıdır ([kaynak](https://freesound.org/people/InspectorJ/sounds/411642)).
+Diğer efektler CC0'dır.
 
 ### Üçüncü taraf kod
 

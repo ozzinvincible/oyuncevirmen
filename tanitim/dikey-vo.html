@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { margin: 0; width: 1080px; height: 1920px; overflow: hidden; background: #0b0f14; }
+      #root { width: 100%; height: 100%; font-family: "Inter", sans-serif; color: #f3f6f9; position: relative; overflow: hidden;
+        background: radial-gradient(900px 700px at 15% 18%, rgba(99, 245, 210, .16), transparent 60%),
+                    radial-gradient(900px 800px at 90% 88%, rgba(139, 92, 246, .22), transparent 60%), #0b0f14; }
+      #ust { position: absolute; left: 0; right: 0; top: 300px; display: flex; justify-content: center; align-items: center; gap: 26px; }
+      #ust img { width: 104px; height: 104px; display: block; }
+      #ust span { font-size: 70px; font-weight: 900; letter-spacing: -0.04em; }
+      #ust-alt { position: absolute; left: 0; right: 0; top: 432px; text-align: center; font-size: 36px; font-weight: 600; color: #9fb0c2; letter-spacing: -0.01em; }
+      #sahne { position: absolute; left: 0; top: 560px; width: 1080px; height: 608px; overflow: hidden; border-top: 2px solid rgba(99,245,210,.35); border-bottom: 2px solid rgba(99,245,210,.35); }
+      #sahne-ic { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform: scale(0.5625); transform-origin: 0 0; }
+      .alt { position: absolute; left: 70px; right: 70px; top: 1250px; text-align: center; font-size: 78px; font-weight: 900; line-height: 1.08; letter-spacing: -0.035em;
+        text-shadow: 0 6px 30px rgba(0,0,0,.6); }
+      .alt b { color: #63f5d2; font-weight: 900; }
+      .alt i { font-style: normal; }
+      .alt .en { color: #ffb36b; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="34" data-width="1080" data-height="1920">
+      <div id="ust"><img src="assets/img/logo.png" alt=""><span>Oyun Çevirmen</span></div>
+      <div id="ust-alt">Oyunlar için anında Türkçe çeviri</div>
+      <div id="sahne"><div id="sahne-ic">
+      <div id="oyun" data-composition-id="oyun" data-composition-src="compositions/oyun.html" data-start="0" data-duration="14.5" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="kanit" data-composition-id="kanit" data-composition-src="compositions/kanit.html" data-start="14.5" data-duration="6.5" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="dublaj" data-composition-id="dublaj" data-composition-src="compositions/dublaj.html" data-start="21" data-duration="6.6" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="son" data-composition-id="son" data-composition-src="compositions/son.html" data-start="27.6" data-duration="6.4" data-track-index="1" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      </div></div>
+
+      <!-- Alt yazılar -->
+      <div id="a01" class="clip" data-start="0.4" data-duration="3.4" data-track-index="6"><p id="ap01" class="alt">Oyun harika… ama hepsi <i class="en">İngilizce</i>.</p></div>
+      <div id="a02" class="clip" data-start="4.1" data-duration="2.4" data-track-index="6"><p id="ap02" class="alt"><b>Oyun Çevirmen</b> ekrandaki yazıyı okur.</p></div>
+      <div id="a03" class="clip" data-start="6.6" data-duration="2.4" data-track-index="6"><p id="ap03" class="alt">Alanı seç, <b>F10</b>’a bas.</p></div>
+      <div id="a04" class="clip" data-start="10.5" data-duration="3.8" data-track-index="6"><p id="ap04" class="alt">Ve <b>Türkçesi</b> anında ekranda!</p></div>
+      <div id="a05" class="clip" data-start="14.6" data-duration="2.0" data-track-index="6"><p id="ap05" class="alt"><b>PS5’te</b> de çalışır.</p></div>
+      <div id="a06" class="clip" data-start="16.75" data-duration="2.1" data-track-index="6"><p id="ap06" class="alt">Altyazıyı <b>istediğin ekranda</b> oku.</p></div>
+      <div id="a07" class="clip" data-start="18.95" data-duration="2.0" data-track-index="6"><p id="ap07" class="alt">Temanı <b>sen seç</b>.</p></div>
+      <div id="a08" class="clip" data-start="21.4" data-duration="1.85" data-track-index="6"><p id="ap08" class="alt">Türkçe altyazı yetmedi mi?</p></div>
+      <div id="a09" class="clip" data-start="23.35" data-duration="2.05" data-track-index="6"><p id="ap09" class="alt">O zaman <b>bedava Türkçe dublaj!</b></p></div>
+      <div id="a10" class="clip" data-start="25.45" data-duration="2.05" data-track-index="6"><p id="ap10" class="alt">Karakterler Türkçe konuşsun.</p></div>
+      <div id="a11" class="clip" data-start="27.62" data-duration="2.98" data-track-index="6"><p id="ap11" class="alt"><b>%100 ücretsiz.</b> Reklam yok, abonelik yok.</p></div>
+      <div id="a12" class="clip" data-start="30.72" data-duration="3.28" data-track-index="6"><p id="ap12" class="alt">Hemen indir: <b>oyuncevirmen.com</b></p></div>
+
+      <!-- Müzik -->
+      <audio id="muzik" class="clip" src="assets/bgm/track.mp3" data-start="0" data-duration="33.9" data-media-start="1" data-track-index="2" data-volume="0.32" data-fade-out="1.2"></audio>
+
+      <!-- Ses efektleri: her biri resmin vuruşundan bir kare sonra tepe yapar -->
+      <audio id="sfx-geri" class="clip" src="assets/sfx/whoosh.mp3" data-start="3.9" data-duration="1.6" data-track-index="3" data-volume="0.45"></audio>
+      <audio id="sfx-f10" class="clip" src="assets/sfx/keyboard-key-press.mp3" data-start="8.13" data-duration="0.4" data-track-index="3" data-volume="0.9"></audio>
+      <audio id="sfx-dal" class="clip" src="assets/sfx/swoosh-transition.mp3" data-start="8.5" data-duration="1.4" data-media-start="0.05" data-track-index="4" data-volume="0.5"></audio>
+      <audio id="sfx-kirbac" class="clip" src="assets/sfx/whoosh.mp3" data-start="14.0" data-duration="0.9" data-media-start="0.4" data-track-index="3" data-volume="0.4"></audio>
+      <audio id="sfx-tik1" class="clip" src="assets/sfx/mouse-click.mp3" data-start="16.07" data-duration="0.25" data-media-start="1.75" data-track-index="3" data-volume="0.8"></audio>
+      <audio id="sfx-tema" class="clip" src="assets/sfx/swoosh-transition.mp3" data-start="18.75" data-duration="1.0" data-media-start="0.3" data-track-index="3" data-volume="0.35"></audio>
+      <audio id="sfx-yukselis" class="clip" src="assets/sfx/riser.mp3" data-start="21.46" data-duration="2.0" data-track-index="4" data-volume="0.55"></audio>
+      <audio id="sfx-tik2" class="clip" src="assets/sfx/mouse-click.mp3" data-start="22.94" data-duration="0.25" data-media-start="1.75" data-track-index="3" data-volume="0.8"></audio>
+      <audio id="sfx-pop" class="clip" src="assets/sfx/pop.mp3" data-start="27.69" data-duration="0.45" data-track-index="3" data-volume="0.8"></audio>
+      <audio id="sfx-acilis" class="clip" src="assets/sfx/acilis.wav" data-start="29.9" data-duration="3.0" data-track-index="4" data-volume="1"></audio>
+      <!-- Seslendirme (ElevenLabs) -->
+      <audio id="seslendirme" class="clip" src="assets/voice/seslendirme.wav" data-start="0" data-duration="34" data-track-index="5" data-volume="1"></audio>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#ap01", { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 0.42);
+      tl.to("#ap01", { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 3.64);
+      tl.fromTo("#ap02", { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 4.12);
+      tl.to("#ap02", { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 6.34);
+      tl.fromTo("#ap03", { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 6.62);
+      tl.to("#ap03", { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 8.84);
+      tl.fromTo("#ap04", { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 10.52);
+      tl.to("#ap04", { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 14.14);
+      tl.fromTo("#ap05", { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 14.62);
+      tl.to("#ap05", { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 16.44);
+      tl.fromTo("#ap06", { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 16.77);
+      tl.to("#ap06", { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 18.69);
+      tl.fromTo("#ap07", { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 18.97);
+      tl.to("#ap07", { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 20.79);
+      tl.fromTo("#ap08", { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 21.42);
+      tl.to("#ap08", { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 23.09);
+      tl.fromTo("#ap09", { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 23.37);
+      tl.to("#ap09", { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 25.24);
+      tl.fromTo("#ap10", { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 25.47);
+      tl.to("#ap10", { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 27.34);
+      tl.fromTo("#ap11", { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 27.64);
+      tl.to("#ap11", { opacity: 0, filter: "blur(6px)", duration: 0.14, ease: "power2.in" }, 30.44);
+      tl.fromTo("#ap12", { opacity: 0, y: 26, filter: "blur(8px)" }, { opacity: 1, y: 0, filter: "blur(0px)", duration: 0.22, ease: "power3.out" }, 30.74);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

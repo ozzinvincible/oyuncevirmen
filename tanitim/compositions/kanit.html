@@ -1,0 +1,96 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: #0b0f14; font-family: "Inter", sans-serif; color: #f3f6f9; }
+    .k-world { position: absolute; inset: 0; overflow: hidden; }
+    .k-whip { position: absolute; inset: 0; }
+    .k-cam { position: absolute; left: 0; top: 0; width: 2373px; height: 1430px; transform-origin: 0 0; }
+    .k-cam img { position: absolute; left: 0; top: 0; width: 2373px; height: 1430px; display: block; }
+    #k-press { position: absolute; left: 1932px; top: 710px; width: 318px; height: 60px; border-radius: 12px; background: #000; opacity: 0; }
+
+    .k-plate { position: absolute; left: 90px; bottom: 86px; max-width: 1020px; padding: 30px 40px 34px; border-radius: 26px;
+      background: rgba(9, 12, 17, .95); border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .7); }
+    .k-plate h2 { font-size: 78px; font-weight: 900; letter-spacing: -0.035em; line-height: 1.02; }
+    .k-plate h2 b { color: #63f5d2; font-weight: 900; }
+    .k-plate p { margin-top: 14px; font-size: 36px; font-weight: 500; color: #b9c3cf; letter-spacing: -0.01em; }
+
+    #k-cursor { position: absolute; left: 0; top: 0; width: 66px; height: 84px; }
+  </style>
+  <div id="root" data-composition-id="kanit" data-width="1920" data-height="1080">
+    <!-- 1) PS5 -->
+    <div id="k-w1" class="k-world clip" data-start="0" data-duration="2.3" data-track-index="1" data-layout-allow-overflow>
+      <div id="k-whip1" class="k-whip">
+        <div id="k-cam1" class="k-cam"><img src="assets/img/sekme-ps5.png" alt=""><div id="k-press"></div></div>
+      </div>
+    </div>
+    <div id="k-p1w" class="clip" data-start="0.12" data-duration="2.05" data-track-index="2">
+      <div id="k-p1" class="k-plate"><h2><b>PS5'te</b> de çalışır.</h2><p>Uygulamanın içinden bağlan, kumandan TV'de kalsın.</p></div>
+    </div>
+    <div id="k-curw" class="clip" data-start="0.8" data-duration="1.45" data-track-index="3">
+      <svg id="k-cursor" viewBox="0 0 22 28"><path d="M2 2 L2 23 L7.5 18 L11.2 26.5 L14.6 25 L11 16.8 L18.5 16.8 Z" fill="#fff" stroke="#0b0f14" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    </div>
+
+    <!-- 2) İkinci ekran -->
+    <div id="k-w2" class="k-world clip" data-start="2.2" data-duration="2.25" data-track-index="1" data-layout-allow-overflow>
+      <div id="k-whip2" class="k-whip">
+        <div id="k-cam2" class="k-cam"><img src="assets/img/gorunum-ekranlar.png" alt=""></div>
+      </div>
+    </div>
+    <div id="k-p2w" class="clip" data-start="2.3" data-duration="2.05" data-track-index="2">
+      <div id="k-p2" class="k-plate"><h2>Altyazıyı <b>istediğin ekranda</b> oku.</h2><p>İkinci monitör, kasa ekranı ya da telefon.</p></div>
+    </div>
+
+    <!-- 3) Temalar: hızlı kurgu -->
+    <div id="k-w3" class="k-world clip" data-start="4.4" data-duration="2.1" data-track-index="1" data-layout-allow-overflow>
+      <div id="k-cam3" class="k-cam">
+        <img id="k-t1" src="assets/img/tema-siyah.png" alt="">
+        <img id="k-t2" src="assets/img/tema-beyaz.png" alt="">
+        <img id="k-t3" src="assets/img/tema-gta6.png" alt="">
+        <img id="k-t4" src="assets/img/tema-cyberpunk.png" alt="">
+        <img id="k-t5" src="assets/img/tema-codmw4.png" alt="">
+      </div>
+    </div>
+    <div id="k-p3w" class="clip" data-start="4.5" data-duration="2.0" data-track-index="2">
+      <div id="k-p3" class="k-plate"><h2>Sana <b>göre tema.</b></h2><p>Siyah, Beyaz, GTA 6, Cyberpunk, COD MW4.</p></div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      const plateIn = (sel, at) => {
+        tl.fromTo(sel, { opacity: 0, x: 70, filter: "blur(10px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: 0.32, ease: "expo.out" }, at);
+      };
+      const plateOut = (sel, at) => tl.to(sel, { opacity: 0, x: -60, filter: "blur(8px)", duration: 0.18, ease: "power3.in" }, at);
+
+      // 1) PS5: kırbaçla gelir, karta oturur, sonra "Görüntüyü aktar"a yaklaşır
+      tl.fromTo("#k-whip1", { x: 300, filter: "blur(18px)" }, { x: 0, filter: "blur(0px)", duration: 0.32, ease: "expo.out" }, 0);
+      tl.set("#k-cam1", { scale: 1.064, x: -537, y: -109 }, 0);
+      tl.to("#k-cam1", { scale: 1.3, x: -1237, y: -400.7, duration: 0.6, ease: "power3.inOut" }, 0.75);
+      plateIn("#k-p1", 0.14);
+      tl.fromTo("#k-cursor", { x: 1820, y: 1000 }, { x: 1470, y: 552, duration: 0.6, ease: "power3.out" }, 0.82);
+      tl.to("#k-cursor", { scale: 0.86, duration: 0.06, ease: "power2.in", transformOrigin: "10% 8%" }, 1.62);
+      tl.to("#k-cursor", { scale: 1, duration: 0.1, ease: "power2.out" }, 1.68);
+      tl.to("#k-press", { opacity: 0.28, duration: 0.06 }, 1.63);
+      tl.to("#k-press", { opacity: 0, duration: 0.2 }, 1.72);
+      plateOut("#k-p1", 2.0);
+      tl.to("#k-whip1", { x: -320, filter: "blur(18px)", duration: 0.22, ease: "power3.in" }, 2.04);
+
+      // 2) İkinci ekran haritası, sonra kasa ekranındaki TR altyazı kutusuna yaklaş
+      tl.fromTo("#k-whip2", { x: 320, filter: "blur(18px)" }, { x: 0, filter: "blur(0px)", duration: 0.3, ease: "expo.out" }, 2.2);
+      tl.set("#k-cam2", { scale: 1.106, x: -597, y: -374 }, 2.2);
+      tl.to("#k-cam2", { scale: 1.7, x: -1565.6, y: -996.7, duration: 1.1, ease: "power2.inOut" }, 2.75);
+      plateIn("#k-p2", 2.32);
+      plateOut("#k-p2", 4.17);
+
+      // 3) Temalar: her biri 0,38 sn, sert kesme
+      tl.set("#k-cam3", { scale: 0.8091, x: 0, y: -38 }, 4.4);
+      ["#k-t2", "#k-t3", "#k-t4", "#k-t5"].forEach((id) => tl.set(id, { opacity: 0 }, 4.4));
+      tl.set("#k-t2", { opacity: 1 }, 4.78);
+      tl.set("#k-t3", { opacity: 1 }, 5.16);
+      tl.set("#k-t4", { opacity: 1 }, 5.54);
+      tl.set("#k-t5", { opacity: 1 }, 5.92);
+      plateIn("#k-p3", 4.52);
+
+      window.__timelines["kanit"] = tl;
+    })();
+  </script>
+</template>

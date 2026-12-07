@@ -1,0 +1,10 @@
+{
+  "lines": [
+    { "id": "click", "text": "", "sfx": ["mouse click"] },
+    { "id": "whoosh", "text": "", "sfx": ["whoosh", "swoosh transition"] },
+    { "id": "key", "text": "", "sfx": ["keyboard key press"] },
+    { "id": "pop", "text": "", "sfx": ["pop"] },
+    { "id": "riser", "text": "", "sfx": ["riser"] }
+  ],
+  "bgm": { "mode": "retrieve", "query": "energetic electronic gaming trailer, driving beat, bright synths, 120 bpm" }
+}

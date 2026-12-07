@@ -1,0 +1,97 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: #0b0f14; font-family: "Inter", sans-serif; color: #f3f6f9; }
+    /* Kamera: uygulamanın gerçek ekran görüntüsü, içindeki canlı önizlemeye oyun sahnesi birebir oturur */
+    #oy-whip { position: absolute; inset: 0; }
+    #oy-cam { position: absolute; left: 0; top: 0; width: 2373px; height: 1430px; transform-origin: 0 0; }
+    #oy-cam img { position: absolute; display: block; }
+    #oy-app { left: 0; top: 0; width: 2373px; height: 1430px; }
+    .oy-scene { left: 694px; top: 402px; width: 1427px; height: 803px; }
+    #oy-scan { position: absolute; left: 694px; top: 402px; width: 5px; height: 803px; background: #63f5d2; opacity: 0; }
+
+    .oy-title { position: absolute; left: 0; right: 0; text-align: center; font-weight: 900; letter-spacing: -0.035em; line-height: 1.02;
+      text-shadow: 0 4px 28px rgba(6, 8, 14, .75), 0 2px 6px rgba(6, 8, 14, .6); }
+    .oy-title span { display: inline-block; }
+    #oy-t1, #oy-t2 { top: 330px; font-size: 112px; }
+    #oy-t3 { top: 320px; font-size: 104px; }
+    .en { color: #ffb36b; }
+    .tr { color: #63f5d2; }
+
+    #oy-cap { position: absolute; left: 186px; top: 700px; display: flex; align-items: center; gap: 28px; padding: 22px 30px; border-radius: 22px;
+      background: rgba(9, 12, 17, .94); border: 1px solid rgba(99, 245, 210, .35); }
+    #oy-cap p { font-size: 48px; font-weight: 700; letter-spacing: -0.02em; }
+    #oy-key { width: 128px; height: 108px; border-radius: 18px; display: grid; place-items: center; font-size: 46px; font-weight: 900; color: #0b0f14;
+      background: linear-gradient(180deg, #f3f6f9, #c9d2dc); box-shadow: 0 10px 0 #7d8896, 0 18px 30px rgba(0,0,0,.45); }
+  </style>
+  <div id="root" data-composition-id="oyun" data-width="1920" data-height="1080">
+    <div id="oy-world" class="clip" data-start="0" data-duration="14.5" data-track-index="1" data-layout-allow-overflow>
+      <div id="oy-whip"><div id="oy-cam">
+        <img id="oy-app" src="assets/img/ana-canli.png" alt="">
+        <img id="oy-en" class="oy-scene" src="assets/img/sahne.png" alt="">
+        <img id="oy-tr" class="oy-scene" src="assets/img/sahne-tr.png" alt="">
+        <div id="oy-scan"></div>
+      </div></div>
+    </div>
+
+    <h1 id="oy-t1" class="oy-title clip" data-start="0.3" data-duration="1.75" data-track-index="2"><span>Oyun</span> <span>harika.</span></h1>
+    <h1 id="oy-t2" class="oy-title clip" data-start="2.05" data-duration="1.95" data-track-index="2"><span>Ama</span> <span>hepsi</span> <span class="en">İngilizce.</span></h1>
+
+    <div id="oy-capwrap" class="clip" data-start="7.05" data-duration="1.5" data-track-index="2">
+      <div id="oy-cap"><p>Alanı seç, F10'a bas</p><div id="oy-key">F10</div></div>
+    </div>
+
+    <h1 id="oy-t3" class="oy-title clip" data-start="10.55" data-duration="3.8" data-track-index="2"><span class="tr">Türkçesi</span> <span>anında</span> <span>ekranda.</span></h1>
+  </div>
+  <script>
+    (function () {
+      const tl = gsap.timeline({ paused: true });
+      // Kamera durumları (ekran görüntüsü pikselleri)
+      const A0 = { scale: 1.34548, x: -933.76, y: -540.88 };   // oyun sahnesi tam ekran
+      const A0p = { scale: 1.41275, x: -1028.4, y: -610.1 };   // diyaloğa doğru hafif yaklaşma
+      const A1 = { scale: 0.8091, x: 0, y: -38 };               // uygulamanın tamamı
+      const A2 = { scale: 1.66957, x: -33.4, y: -33.4 };        // logo ve ad
+      const A3 = { scale: 1.45, x: -1080.2, y: -1019.2 };       // okunan alan
+
+      tl.set("#oy-cam", A0, 0);
+      tl.set("#oy-tr", { clipPath: "inset(0 100% 0 0)" }, 0);
+      tl.to("#oy-cam", { ...A0p, duration: 3.9, ease: "power1.inOut" }, 0);
+
+      const wordsIn = (sel, at) => tl.fromTo(sel + " span", { opacity: 0, filter: "blur(10px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.16, ease: "power4.out", stagger: 0.08 }, at);
+      const wordsOut = (sel, at) => tl.to(sel + " span", { opacity: 0, filter: "blur(8px)", duration: 0.14, ease: "power2.in", stagger: 0.03 }, at);
+      wordsIn("#oy-t1", 0.32); wordsOut("#oy-t1", 1.86);
+      wordsIn("#oy-t2", 2.07); wordsOut("#oy-t2", 3.78);
+
+      // Geri çekil: oyun sahnesi uygulamanın canlı önizlemesine dönüşür
+      tl.to("#oy-cam", { ...A1, duration: 1.2, ease: "power2.inOut" }, 3.9);
+      tl.to("#oy-en", { opacity: 0, duration: 0.5, ease: "none" }, 4.25);
+      // Uygulamanın kendi başlığı: Oyun Çevirmen
+      tl.to("#oy-cam", { ...A2, duration: 0.6, ease: "power3.inOut" }, 5.3);
+      // Okunan alana in
+      tl.to("#oy-cam", { ...A3, duration: 0.6, ease: "power3.inOut" }, 6.9);
+
+      tl.fromTo("#oy-cap", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.18, ease: "power4.out" }, 7.07);
+      tl.fromTo("#oy-key", { scale: 1.35, y: -30 }, { scale: 1, y: 0, duration: 0.3, ease: "back.out(1.6)" }, 7.3);
+      tl.to("#oy-key", { y: 9, boxShadow: "0 1px 0 #7d8896, 0 6px 14px rgba(0,0,0,.45)", duration: 0.07, ease: "power2.in" }, 8.1);
+      tl.to("#oy-key", { y: 0, boxShadow: "0 10px 0 #7d8896, 0 18px 30px rgba(0,0,0,.45)", duration: 0.12, ease: "power2.out" }, 8.2);
+      tl.to("#oy-cap", { opacity: 0, filter: "blur(8px)", duration: 0.15, ease: "power2.in" }, 8.36);
+
+      // Okunan alanın içinden oyuna dal
+      tl.to("#oy-cam", { ...A0, duration: 0.8, ease: "power3.in" }, 8.4);
+      tl.to("#oy-en", { opacity: 1, duration: 0.35, ease: "none" }, 8.6);
+
+      // Tarama çizgisi geçer, sahne Türkçeye döner
+      tl.to("#oy-scan", { opacity: 1, duration: 0.08 }, 9.35);
+      tl.fromTo("#oy-scan", { x: 0 }, { x: 1422, duration: 1.0, ease: "power2.inOut" }, 9.4);
+      tl.to("#oy-tr", { clipPath: "inset(0 0% 0 0)", duration: 1.0, ease: "power2.inOut" }, 9.4);
+      tl.to("#oy-scan", { opacity: 0, duration: 0.15 }, 10.4);
+
+      wordsIn("#oy-t3", 10.57);
+      wordsOut("#oy-t3", 14.0);
+
+      // Kırbaç çıkışı
+      tl.to("#oy-whip", { x: -260, filter: "blur(16px)", opacity: 0.2, duration: 0.3, ease: "power3.in" }, 14.18);
+
+      window.__timelines["oyun"] = tl;
+    })();
+  </script>
+</template>
