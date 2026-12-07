@@ -61,6 +61,7 @@ public sealed class TranslationService
         var needQuality = new Dictionary<string, List<int>>();
         var speakers = new string?[sources.Count];
 
+        LastError = "";
         var (main, fast, hybrid) = PickEngines(s);
 
         for (int i = 0; i < sources.Count; i++)
@@ -197,7 +198,7 @@ public sealed class TranslationService
         {
             var reason = main is null ? "" : $"{main.DisplayName} ayarlanmamış; ";
             main = fast is { IsConfigured: true } ? fast : Engine(EngineKind.MyMemory) ?? Engine(EngineKind.GoogleFree);
-            if (reason.Length > 0) Report(reason + $"{main?.DisplayName} kullanılıyor.");
+            if (reason.Length > 0) Notice(reason + $"{main?.DisplayName} kullanılıyor.");
             return (main, null, false);
         }
         bool hybrid = s.HybridEnabled && fast is { IsConfigured: true } && fast.Kind != main.Kind;
@@ -210,6 +211,16 @@ public sealed class TranslationService
         if (fast is { IsConfigured: true } && fast.Kind != main.Kind) return fast;
         var free = Engine(EngineKind.MyMemory);
         return free is not null && free.Kind != main.Kind ? free : null;
+    }
+
+    private string _lastNotice = "";
+
+    /// <summary>Hata değil, bilgi (ör. "Gemini ayarlanmamış, yedek motor kullanılıyor"): aynı bilgi bir kez gösterilir.</summary>
+    private void Notice(string message)
+    {
+        if (message == _lastNotice) return;
+        _lastNotice = message;
+        Status?.Invoke(message);
     }
 
     private void Report(string message)

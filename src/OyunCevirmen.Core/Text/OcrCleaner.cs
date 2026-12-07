@@ -41,7 +41,8 @@ public static partial class OcrCleaner
         if (kept.Count >= 3 && LeadingNumber().IsMatch(kept[0]) && kept[1].Length > 0 && char.IsUpper(kept[1][0]))
             kept.RemoveAt(0);
 
-        return string.Join(' ', kept).Trim();
+        // Kesme işareti "l" / "1" okunmuşsa düzelt ("Welve" → "We've", "donlt" → "don't"); yalnız bilinen kökler.
+        return Contraction().Replace(string.Join(' ', kept).Trim(), m => m.Groups["a"].Value + "'" + m.Groups["b"].Value);
     }
 
     /// <summary>En az iki harfli bir sözcüğü olan satır yazıdır; geri kalanı sayı, simge, gösterge.</summary>
@@ -98,4 +99,8 @@ public static partial class OcrCleaner
 
     [GeneratedRegex(@"^[\[\(<]?\s*(?:[A-Z0-9]|LB|RB|LT|RT|L1|L2|R1|R2|L3|R3|ESC|TAB|SHIFT|CTRL|ALT|SPACE|ENTER)\s*[\]\)>]?$")]
     private static partial Regex ButtonOnly();
+
+    // Her kök yalnız anlamlı ekleriyle: "Held", "Weld", "Helm", "Ill", "Well" gibi gerçek sözcüklere dokunmaz.
+    [GeneratedRegex(@"\b(?:(?<a>I)[l1](?<b>m|ve|ll|d)|(?<a>[Yy]ou|[Tt]hey)[l1](?<b>ve|ll|re|d)|(?<a>[Ww]e)[l1](?<b>ve|ll|re)|(?<a>[Hh]e|[Ss]he)[l1](?<b>ll|s)|(?<a>[Ii]t|[Tt]hat|[Tt]here|[Ww]ho|[Ww]hat|[Ww]here|[Ll]et)[l1](?<b>s|ll)|(?<a>[Dd]on|[Cc]an|[Ww]on|[Ii]sn|[Aa]ren|[Dd]idn|[Dd]oesn|[Ww]asn|[Ww]eren|[Cc]ouldn|[Ww]ouldn|[Ss]houldn|[Hh]aven|[Hh]asn)[l1](?<b>t))\b")]
+    private static partial Regex Contraction();
 }

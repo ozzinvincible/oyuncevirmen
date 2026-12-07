@@ -20,6 +20,10 @@ public static class Program
 #if DEBUG
         if (args.Contains("--uishot"))
             return UiShots.Run(args);
+        if (args.Contains("--livetest"))
+            return LiveTest.Run(args);
+        if (args.Contains("--fakegame"))
+            return LiveTest.FakeGame();
 #endif
         if (args.Contains("--authtest"))
             return AuthSelfTest.Run(args);

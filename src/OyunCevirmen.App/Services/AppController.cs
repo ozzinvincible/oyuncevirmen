@@ -564,6 +564,11 @@ public sealed class AppController : IDisposable
         string shownText = "";
         bool clearPending = false;
         string lastError = "";
+        // Son okumanın sonucu. Görüntü değişmediği için okuma atlanan karelerde de sabitleyiciye bu verilir:
+        // böylece noktalamasız bir satır ikinci karede çevrilir, altyazı kalkınca da çeviri ekrandan silinir.
+        string lastText = "";
+        TextBox? lastBox = null;
+        double lastLh = 0.035;
 
         while (!ct.IsCancellationRequested)
         {
@@ -590,17 +595,20 @@ public sealed class AppController : IDisposable
                         .Where(l => OcrCleaner.IsWords(l.Text) && !OcrCleaner.IsButtonPrompt(l.Text))
                         .OrderBy(l => l.Box.Top)
                         .ToList();
-                    var text = string.Join("\n", ScreenGrouper.Paragraphs(lines.Select(l => l.Text)));
-                    TextBox? textBox = null;
-                    double lh = 0.035;
+                    lastText = string.Join("\n", ScreenGrouper.Paragraphs(lines.Select(l => l.Text)));
+                    lastBox = null;
                     if (lines.Count > 0)
                     {
                         var local = lines.Skip(1).Aggregate(lines[0].Box, (a, l) => a.Union(l.Box));
-                        textBox = local.Within(region);
-                        lh = lines.Select(l => l.Box.Height).OrderBy(h => h).ElementAt(lines.Count / 2) * region.Height;
+                        lastBox = local.Within(region);
+                        lastLh = lines.Select(l => l.Box.Height).OrderBy(h => h).ElementAt(lines.Count / 2) * region.Height;
                     }
+                }
 
-                    var action = stabilizer.Feed(text);
+                {
+                    var textBox = lastBox;
+                    double lh = lastLh;
+                    var action = stabilizer.Feed(lastText);
                     if (action.Kind == StabilizerKind.Translate)
                     {
                         long mySeq = ++seq;

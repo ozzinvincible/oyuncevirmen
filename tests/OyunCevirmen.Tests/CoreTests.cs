@@ -66,6 +66,16 @@ public class OcrCleanerTests
         Assert.Equal("Hello there!", OcrCleaner.CleanLine("Hello there! ~|"));
     }
 
+    [Theory]
+    [InlineData("Hold on, partner. Welve got company.", "Hold on, partner. We've got company.")]
+    [InlineData("Ilm not going. You donlt understand.", "I'm not going. You don't understand.")]
+    [InlineData("Itls over, Theylre gone.", "It's over, They're gone.")]
+    // Gerçek sözcüklere dokunulmaz.
+    [InlineData("He held the helm and fixed the weld.", "He held the helm and fixed the weld.")]
+    [InlineData("Well, I feel ill. Solve it.", "Well, I feel ill. Solve it.")]
+    public void Fixes_apostrophes_read_as_l(string input, string expected) =>
+        Assert.Equal(expected, OcrCleaner.CleanLine(input));
+
     [Fact]
     public void Detects_words_and_button_prompts()
     {
