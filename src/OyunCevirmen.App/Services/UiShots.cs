@@ -261,10 +261,12 @@ public static class UiShots
                 var hwnd = new System.Windows.Interop.WindowInteropHelper(win).Handle;
                 Native.Win32.GetWindowRect(hwnd, out var r1);
                 log.AppendLine($"varsayılan yer: {Overlay.SubtitleWindow.DefaultPlacement()}  pencere: {r1}");
+                log.AppendLine($"çeviri kapalıyken görünür mü: {win.ContentVisible} (beklenen False)");
                 c.Hub.Publish("altyazi", new[] { new Core.Server.SharedItem("Hold on, the sheriff is coming.", "Dayan, şerif geliyor. Atlara binin ve kasabadan hemen çıkın!", null, 0.035) });
                 await Task.Delay(500);
                 c.Hub.Publish("altyazi", new[] { new Core.Server.SharedItem("We ride at dawn.", "Şafakta yola çıkıyoruz.", null, 0.035) });
                 await Task.Delay(600);
+                log.AppendLine($"altyazı gelince görünür mü: {win.ContentVisible} (beklenen True)");
                 Save(win, Path.Combine(dir, "altyazi-penceresi.png"));
                 // Ana ekranın altına taşı (farklı DPI): boyut korunmalı.
                 var p = Capture.ScreenCapture.Monitors()[0].Bounds;
@@ -278,7 +280,13 @@ public static class UiShots
                 await Task.Delay(500);
                 Save(win, Path.Combine(dir, "altyazi-penceresi-tasima.png"));
                 c.Hub.Clear();
+                win.SetEditing(false);
                 await Task.Delay(300);
+                log.AppendLine($"altyazı bitip kilitlenince görünür mü: {win.ContentVisible} (beklenen False)");
+                win.ShowSample("Örnek", "Sample", TimeSpan.FromSeconds(1));
+                log.AppendLine($"örnek gösterilince görünür mü: {win.ContentVisible} (beklenen True)");
+                await Task.Delay(1400);
+                log.AppendLine($"örnek bitince görünür mü: {win.ContentVisible} (beklenen False)");
                 c.Dispose();
             }
             catch (Exception e) { log.AppendLine(e.ToString()); }

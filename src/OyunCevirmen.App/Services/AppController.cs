@@ -202,6 +202,8 @@ public sealed class AppController : IDisposable
     public event Action? SubtitleWindowPlaced;
 
     /// <summary>Ayara göre altyazı penceresini açar, kapatır ya da görünümünü yeniler.</summary>
+    private bool _subtitleStateHooked;
+
     public void ApplySubtitleWindow()
     {
         if (!Settings.SubtitleWindow.Enabled)
@@ -214,7 +216,13 @@ public sealed class AppController : IDisposable
         }
         if (SubtitleWin is null)
         {
-            SubtitleWin = new SubtitleWindow(() => Settings, Hub);
+            SubtitleWin = new SubtitleWindow(() => Settings, Hub, () => IsActive);
+            if (!_subtitleStateHooked)
+            {
+                // Çeviri açılıp kapandıkça pencere görünür/görünmez olsun.
+                _subtitleStateHooked = true;
+                StateChanged += () => { if (SubtitleWin is { } w) w.Dispatcher.InvokeAsync(w.Update); };
+            }
             SubtitleWin.Placed += () =>
             {
                 try { SettingsStore.Save(Settings); }

@@ -25,6 +25,7 @@ public sealed class SubtitleWindow : Window
 
     private readonly Func<AppSettings> _settings;
     private readonly SubtitleHub _hub;
+    private readonly Func<bool> _isActive;
     private readonly Border _panel;
     private readonly StackPanel _stack;
     private readonly TextBlock _prev, _main, _source, _hint;
@@ -41,10 +42,16 @@ public sealed class SubtitleWindow : Window
 
     public bool Editing => _editing;
 
-    public SubtitleWindow(Func<AppSettings> settings, SubtitleHub hub)
+    /// <summary>Zemin ve yazı şu an ekranda mı (çeviri kapalıyken görünmez).</summary>
+    public bool ContentVisible => _panel.Visibility == Visibility.Visible;
+
+    /// <param name="isActive">Bir çeviri modu çalışıyor mu. Çalışmıyorsa pencere (zemini dahil) görünmez; yalnızca
+    /// yerleştirme kipinde ve örnek altyazı gösterilirken görünür.</param>
+    public SubtitleWindow(Func<AppSettings> settings, SubtitleHub hub, Func<bool>? isActive = null)
     {
         _settings = settings;
         _hub = hub;
+        _isActive = isActive ?? (() => true);
         Title = "Oyun Çevirmen — altyazı penceresi";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -255,6 +262,9 @@ public sealed class SubtitleWindow : Window
         // yeniden yakmak titreme yapar. Yalnızca yeni bir cümle gelince (ya da boş ekrandan sonra) yumuşak geçiş yapılır.
         bool changed = main != _shownMain;
         bool newLine = changed && (source != _shownSource || _shownMain.Length == 0);
+        // Çeviri kapalıyken bilgisayar ekranında boş zemin ya da eski altyazı kalmasın.
+        bool hasLive = state.Mode == "altyazi" && state.Items.Count > 0;
+        _panel.Visibility = _editing || _sample is not null || hasLive || _isActive() ? Visibility.Visible : Visibility.Hidden;
         _main.Text = main;
         _shownMain = main;
         _shownSource = source;
