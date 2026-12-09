@@ -104,8 +104,17 @@ public partial class MainWindow
             CardScreenSub.Text = CardScreenValue.Text + " · hazır yama";
             CardScreenValue.Text = game;
             CardScreen.ToolTip = $"Oyun: {game}. Hazır çeviri kullanılıyor; yerel çeviri yalnız yamada olmayan satırlarda.";
+            if (_c.CurrentPackTag() is { } tag)
+            {
+                CardScreenGame.Background = new System.Windows.Media.ImageBrush(Overlay.GameIcons.For(tag)) { Stretch = System.Windows.Media.Stretch.UniformToFill };
+                CardScreenGame.Visibility = Visibility.Visible;
+            }
         }
-        else CardScreen.ToolTip = null;
+        else
+        {
+            CardScreen.ToolTip = null;
+            CardScreenGame.Visibility = Visibility.Collapsed;
+        }
 
         HomeLiveDot.Fill = _c.LiveRunning || full ? Teal : Idle;
         RefreshHomeSub();

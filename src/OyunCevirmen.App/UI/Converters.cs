@@ -31,3 +31,12 @@ public sealed class PackStatusConverter : IValueConverter
 
     public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
 }
+
+/// <summary>Hazır yama satırındaki oyun ikonu.</summary>
+public sealed class PackIconConverter : IValueConverter
+{
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture) =>
+        value is Core.Translation.PackEntry p ? Overlay.GameIcons.For(new Overlay.PackTag(p.IsPool ? p.Id[5..] : p.Id, p.GameTitle)) : null;
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}

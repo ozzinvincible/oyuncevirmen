@@ -7,6 +7,7 @@
     <Window.Resources>
         <ui:EnumStringConverter x:Key="EnumStr" />
         <ui:PackStatusConverter x:Key="PackStatus" />
+        <ui:PackIconConverter x:Key="PackIcon" />
         <BooleanToVisibilityConverter x:Key="BoolVis" />
         <!-- Instagram simgesi (24 birim): renk geçişli kare, beyaz çerçeve, mercek ve flaş noktası. -->
         <DrawingImage x:Key="InstagramLogo">
@@ -690,9 +691,12 @@
                                     <Button x:Name="CardScreen" Style="{StaticResource PressButton}" ui:Nav.Radius="16" Margin="5" Padding="13,12" Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}"
                                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" Click="GoRegion_Click">
                                         <DockPanel>
-                                            <Border Width="38" Height="38" CornerRadius="11" Background="#223B82F6" DockPanel.Dock="Left" VerticalAlignment="Top">
-                                                <TextBlock Style="{StaticResource Glyph}" FontSize="17" Foreground="#93C5FD" Text="&#xE7F4;" />
-                                            </Border>
+                                            <Grid DockPanel.Dock="Left" VerticalAlignment="Top">
+                                                <Border Width="38" Height="38" CornerRadius="11" Background="#223B82F6">
+                                                    <TextBlock Style="{StaticResource Glyph}" FontSize="17" Foreground="#93C5FD" Text="&#xE7F4;" />
+                                                </Border>
+                                                <Border x:Name="CardScreenGame" Width="38" Height="38" CornerRadius="11" Visibility="Collapsed" />
+                                            </Grid>
                                             <StackPanel Margin="11,0,0,0">
                                                 <StackPanel Orientation="Horizontal">
                                                     <TextBlock Text="Kaynak" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" />
@@ -1161,9 +1165,10 @@
                                                 <ColumnDefinition Width="Auto" />
                                                 <ColumnDefinition Width="*" />
                                             </Grid.ColumnDefinitions>
-                                            <Border Width="32" Height="32" CornerRadius="9" Background="{DynamicResource ThemeAccent1A}" VerticalAlignment="Center">
-                                                <TextBlock Text="&#xE7FC;" FontFamily="Segoe Fluent Icons" FontSize="16" Foreground="{DynamicResource ThemeAccent}"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <Border Width="32" Height="32" CornerRadius="9" VerticalAlignment="Center">
+                                                <Border.Background>
+                                                    <ImageBrush ImageSource="{Binding Converter={StaticResource PackIcon}}" Stretch="UniformToFill" />
+                                                </Border.Background>
                                             </Border>
                                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding GameTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />

@@ -9,7 +9,7 @@ public sealed class LiveTiming
     private readonly TimeSpan _interval;
     private readonly List<double> _reads = new();
     private readonly List<double> _translated = new();
-    private int _cached;
+    private int _cached, _packed;
     private DateTime _since;
 
     public LiveTiming(TimeSpan? interval = null, DateTime? start = null)
@@ -24,12 +24,13 @@ public sealed class LiveTiming
     }
 
     /// <summary>Bir satırın çevirisi ekrana geldi (fromCache: önbellekten ya da hazır yamadan).</summary>
-    public void AddTranslation(TimeSpan elapsed, bool fromCache)
+    public void AddTranslation(TimeSpan elapsed, bool fromCache, bool fromPack = false)
     {
         lock (_reads)
         {
             _translated.Add(elapsed.TotalMilliseconds);
             if (fromCache) _cached++;
+            if (fromPack) _packed++;
         }
     }
 
@@ -43,10 +44,11 @@ public sealed class LiveTiming
             if (_reads.Count == 0 && _translated.Count == 0) return null;
             var text = $"okuma {_reads.Count} kez, ort. {Avg(_reads)} ms (en çok {Max(_reads)} ms); " +
                        $"{_translated.Count} satır çevrildi, ekrana ort. {Avg(_translated)} ms (en çok {Max(_translated)} ms), " +
-                       $"{_cached} önbellekten";
+                       $"{_cached} önbellekten ({_packed} hazır yamadan)";
             _reads.Clear();
             _translated.Clear();
             _cached = 0;
+            _packed = 0;
             return text;
         }
     }

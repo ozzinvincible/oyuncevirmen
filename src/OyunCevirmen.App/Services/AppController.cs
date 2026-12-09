@@ -1254,7 +1254,7 @@ public sealed class AppController : IDisposable
                         void Show(TranslationUpdate u)
                         {
                             if (Interlocked.Exchange(ref timed, 1) == 0)
-                                timing.AddTranslation(translateClock.Elapsed, u.Origin is TranslationOrigin.Cache or TranslationOrigin.Pack);
+                                timing.AddTranslation(translateClock.Elapsed, u.Origin is TranslationOrigin.Cache or TranslationOrigin.Pack, u.Origin == TranslationOrigin.Pack);
                             ShowOnUi(u);
                         }
                         void ShowOnUi(TranslationUpdate u) => _ui.InvokeAsync(() =>
