@@ -893,6 +893,13 @@ public sealed class AppController : IDisposable
     {
         public string Key { get; } = key;
         public CancellationTokenSource Cts { get; } = cts;
+
+        /// <summary>İşi iptal eder. İş bitmişse anahtarı çoktan bırakılmıştır (Dispose): o zaman yapılacak bir şey yok.</summary>
+        public void Cancel()
+        {
+            try { Cts.Cancel(); }
+            catch (ObjectDisposedException) { }
+        }
         public Task<IReadOnlyList<TranslationUpdate>>? Task;
         public readonly object Lock = new();
         /// <summary>Önden gelen son sonuç (henüz onaylanmadıysa gösterilmemiştir).</summary>
@@ -993,7 +1000,7 @@ public sealed class AppController : IDisposable
                         });
                         // Önceki karede önden çevrilmeye başlanan altyazı buysa o iş kullanılır (çeviri belki çoktan hazır).
                         var reuse = spec is not null && spec.Key == TextMatch.Normalize(source) ? spec : null;
-                        if (reuse is null) spec?.Cts.Cancel();
+                        if (reuse is null) spec?.Cancel();
                         spec = null;
                         var translateClock = System.Diagnostics.Stopwatch.StartNew();
                         _ = Task.Run(async () =>
@@ -1038,7 +1045,7 @@ public sealed class AppController : IDisposable
                     else if (action.Kind == StabilizerKind.Clear)
                     {
                         clearPending = true;
-                        spec?.Cts.Cancel();
+                        spec?.Cancel();
                         spec = null;
                     }
                     else if (stabilizer.Pending is { } pending && CanTranslateAhead())
@@ -1048,7 +1055,7 @@ public sealed class AppController : IDisposable
                         var key = TextMatch.Normalize(pending);
                         if (spec?.Key != key)
                         {
-                            spec?.Cts.Cancel();
+                            spec?.Cancel();
                             var sp = new Speculation(key, CancellationTokenSource.CreateLinkedTokenSource(ct));
                             sp.Task = Task.Run(() => Translation.TranslateAsync(new[] { pending }, u =>
                             {
