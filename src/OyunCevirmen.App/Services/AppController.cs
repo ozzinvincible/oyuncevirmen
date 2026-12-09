@@ -1381,7 +1381,7 @@ public sealed class AppController : IDisposable
                                 coverExposed = DateTime.UtcNow - started + halfPeriod;
                             }
                         }
-                        else if (localBox is null && cover.Gone())
+                        else if (localBox is null && cover.Gone(started))
                         {
                             // Türkçe gelmeden altyazı kalktı: boş örtü ekranda kalmasın.
                             await _ui.InvokeAsync(() => ForEachOverlay(o => o.ClearCover()));
@@ -1509,6 +1509,10 @@ public sealed class AppController : IDisposable
                         // Eski Türkçenin süresi doldu ama yeni altyazı çoktan örtüldü: örtü yerinde kalsın.
                         clearPending = false;
                         shownText = "";
+                    }
+                    else if (CoverMode && CoverLifecycle.SeenRecently(started, lastSubtitleSeen))
+                    {
+                        // Yazı az önce okundu; birkaç karelik okuma kaçağı yüzünden Türkçe silinip İngilizce açılmasın.
                     }
                     else if (DateTime.UtcNow - shownAt >= minShow)
                     {

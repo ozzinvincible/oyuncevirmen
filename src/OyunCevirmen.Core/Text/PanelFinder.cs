@@ -67,10 +67,12 @@ public static class PanelFinder
 
     private static PanelResult Fallback(int x0, int y0, int x1, int y1, int lx0, int ly0, int lx1, int ly1, int width, int height)
     {
-        int pad = Math.Max(2, Math.Min((y1 - y0) / 4, 10));
+        // Pay yazı yüksekliğiyle ölçeklenir (4K'da kenar ışıması ve harf tepeleri 10 px'i aşar), ekranla sınırlanır.
+        int pad = Math.Max(2, Math.Min((y1 - y0) / 4, Math.Max(10, height / 60)));
+        int padX = Math.Max(2, Math.Min(pad * 3 / 2, Math.Max(10, width / 60)));
         var box = new TextBox(
-            Math.Max(lx0, x0 - pad) / (double)width, Math.Max(ly0, y0 - pad) / (double)height,
-            Math.Min(lx1, x1 + pad) / (double)width, Math.Min(ly1, y1 + pad) / (double)height);
+            Math.Max(lx0, x0 - padX) / (double)width, Math.Max(ly0, y0 - pad) / (double)height,
+            Math.Min(lx1, x1 + padX) / (double)width, Math.Min(ly1, y1 + pad) / (double)height);
         return new PanelResult(box, 0xFF0E1218, false);
     }
 

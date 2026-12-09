@@ -85,6 +85,26 @@ public class PanelFinderTests
     }
 
     [Fact]
+    public void Text_over_scene_at_4k_gets_pad_for_glyph_edges()
+    {
+        // Videodaki hata: 4K'da sahne üstündeki iki satırlık yazıya en çok 10 px pay kalıyor, harf tepeleri açıkta.
+        const int w = 3840, h = 2160;
+        var px = new byte[w * h * 4];
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int i = (y * w + x) * 4;
+                px[i] = (byte)((x / 9 + y / 7) % 2 * 120); px[i + 1] = (byte)(y % 251); px[i + 2] = (byte)(x % 241); px[i + 3] = 255;
+            }
+        var text = new TextBox(1000 / (double)w, 1800 / (double)h, 2800 / (double)w, 1910 / (double)h);
+        var r = PanelFinder.Find(px, w, h, text, All);
+        Assert.False(r.Found);
+        Assert.True((text.Top - r.Panel.Top) * h >= 24, $"üst pay {(text.Top - r.Panel.Top) * h:0} px");
+        Assert.True((r.Panel.Bottom - text.Bottom) * h >= 24);
+        Assert.True((text.Left - r.Panel.Left) * w >= 24);
+    }
+
+    [Fact]
     public void Never_exceeds_limit()
     {
         var img = Img((20, 100, 380, 290), 0x101418, new[] { (60, 200, 300, 248) });
@@ -323,12 +343,45 @@ public class CoverLifecycleTests
     }
 
     [Fact]
-    public void Gone_before_translation_clears_now()
+    public void Gone_before_translation_clears_after_short_absence()
     {
         var c = new CoverLifecycle();
         c.Seen("We need to get to the wagon.", T0);
-        Assert.True(c.Gone());
+        Assert.False(c.Gone(T0.AddMilliseconds(125)));   // tek karelik okuma kaçağı: örtü kalır
+        Assert.True(c.Gone(T0.AddMilliseconds(600)));
         Assert.Equal(CoverStep.Show, c.Seen("We need to get to the wagon.", T0.AddSeconds(1)));
+    }
+
+    [Fact]
+    public void Single_missed_read_keeps_same_subtitle()
+    {
+        // Videodaki hata: OCR bir karede yazıyı kaçırınca örtü kalkıyor, sonra "…" ile yeniden çiziliyordu.
+        var c = new CoverLifecycle();
+        c.Seen("Something made you smile earlier, when we passed the florist.", T0);
+        c.Translated(T0.AddMilliseconds(500));
+        Assert.False(c.Gone(T0.AddMilliseconds(625)));
+        Assert.Equal(CoverStep.Grow, c.Seen("Something made you smile earlier, when we passed the florist.", T0.AddMilliseconds(750)));
+    }
+
+    [Fact]
+    public void Cover_is_kept_while_text_was_seen_recently()
+    {
+        // Videodaki hata: sahne üstündeki yazı art arda 3 kare okunamayınca Türkçe silinip İngilizce açığa çıkıyordu.
+        Assert.True(CoverLifecycle.SeenRecently(T0.AddMilliseconds(900), T0));
+        Assert.False(CoverLifecycle.SeenRecently(T0.AddMilliseconds(1600), T0));
+    }
+
+    [Theory]
+    [InlineData("Something made you smile earlier, when we passed th florist.")]
+    [InlineData("Something made you smiie earlier, when we passed the")]
+    [InlineData("florist.")]
+    [InlineData("Somethinq made vou smile earlier when we passed the florist")]
+    public void Ocr_noise_is_same_subtitle(string noisy)
+    {
+        // Hareketli sahne üstündeki yazı her karede biraz farklı okunur: Türkçe silinip "…" gelmemeli.
+        var c = new CoverLifecycle();
+        c.Seen("Something made you smile earlier, when we passed the florist.", T0);
+        Assert.Equal(CoverStep.Grow, c.Seen(noisy, T0.AddMilliseconds(125)));
     }
 
     [Fact]
@@ -337,7 +390,7 @@ public class CoverLifecycleTests
         var c = new CoverLifecycle();
         c.Seen("We need to get to the wagon.", T0);
         Assert.Equal(TimeSpan.FromMilliseconds(400), c.Translated(T0.AddMilliseconds(400)));
-        Assert.False(c.Gone());
+        Assert.False(c.Gone(T0.AddSeconds(2)));
         Assert.Null(c.Translated(T0.AddSeconds(1))); // aynı altyazının ikinci çevirisi ölçülmez
     }
 
