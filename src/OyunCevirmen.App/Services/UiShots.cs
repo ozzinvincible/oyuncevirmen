@@ -234,6 +234,37 @@ public static class UiShots
     /// Ortalama denemesi: OyunCevirmen.exe --centertest sonuc.txt. Ana pencereyi, rehber kutusunu ve giriş penceresini
     /// bilerek başka ekrana / kenara konmuş olarak açar; her biri ana ekranın ortasına (rehber: tamamına) geldi mi yazar.
     /// </summary>
+    /// <summary>--updatecardtest klasör: ana sayfadaki güncelleme kartı (indiriliyor / hazır) ekran görüntüleri.</summary>
+    public static int UpdateCardTest(string[] args)
+    {
+        int i = Array.IndexOf(args, "--updatecardtest");
+        var dir = i + 1 < args.Length ? args[i + 1] : "updatecard";
+        Directory.CreateDirectory(dir);
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Startup += async (_, _) =>
+        {
+            try
+            {
+                var c = new AppController(app.Dispatcher) { QuietStart = true };
+                c.Initialize();
+                AuthService.SessionPath = Path.Combine(Path.GetTempPath(), "oc-uishot.dat");
+                c.Access = new AccessManager(c, app.Dispatcher);
+                var w = new MainWindow(c) { Left = -3000, Top = 0, ShowActivated = false, Width = 1400, Height = 950 };
+                w.Show();
+                await Task.Delay(1500);
+                c.Updater.PreviewForTest("1.0.4", 42);
+                await Task.Delay(500);
+                Save(w, Path.Combine(dir, "indiriliyor.png"));
+                c.Updater.PreviewForTest("1.0.4", null);
+                await Task.Delay(500);
+                Save(w, Path.Combine(dir, "hazir.png"));
+            }
+            catch (Exception e) { File.WriteAllText(Path.Combine(dir, "hata.txt"), e.ToString()); }
+            app.Shutdown();
+        };
+        return app.Run();
+    }
+
     public static int CenterTest(string[] args)
     {
         int i = Array.IndexOf(args, "--centertest");

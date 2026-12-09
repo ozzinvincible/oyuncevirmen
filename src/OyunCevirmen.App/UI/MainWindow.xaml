@@ -644,6 +644,31 @@
 
                             <!-- ===== Sağ: durum, güncelleme, sayaçlar, son çeviri ===== -->
                             <StackPanel x:Name="HomeSide" Grid.Column="2">
+                                <!-- Güncelleme -->
+                                <Border x:Name="UpdateCard" Margin="0,0,0,12" Cursor="Hand" MouseLeftButtonUp="UpdateCard_Click" Padding="16" CornerRadius="16" BorderBrush="#55F5B83D" BorderThickness="1" Visibility="Collapsed" Background="{DynamicResource ThemeUpdateBrush}">
+                                    <StackPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Glyph}" FontSize="15" Foreground="#F8CD6B" Text="&#xE896;" />
+                                            <TextBlock x:Name="UpdateTitle" Margin="10,0,0,0" FontSize="14.5" FontWeight="Bold" Foreground="#F8CD6B" />
+                                        </StackPanel>
+                                        <TextBlock Margin="0,6,0,12" FontSize="12.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap"
+                                                   x:Name="UpdateText" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button Style="{StaticResource PressButton}" ui:Nav.Radius="10" Padding="16,9" Background="#F5B83D" Foreground="#1D1503" BorderThickness="0"
+                                                    FontWeight="Bold" Content="Şimdi güncelle" Click="ApplyUpdate_Click" x:Name="UpdateNowButton" />
+                                            <Button x:Name="UpdateNotesButton" Style="{StaticResource PressButton}" ui:Nav.Radius="10" Padding="10,9" Margin="8,0,0,0" Background="Transparent"
+                                                    BorderThickness="0" Foreground="{DynamicResource ThemeText}" Click="UpdateNotes_Click">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock x:Name="UpdateNotesGlyph" Style="{StaticResource Glyph}" FontSize="10" Text="&#xE70D;" />
+                                                    <TextBlock Text="Neler değişti?" Margin="7,0,0,0" FontSize="12.5" />
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                        <ProgressBar x:Name="UpdateProgress" Height="4" Margin="0,0,0,12" Minimum="0" Maximum="100" Foreground="#F5B83D" Background="#33F5B83D" BorderThickness="0" Visibility="Collapsed" />
+                                        <TextBlock x:Name="UpdateNotes" Margin="0,10,0,0" FontSize="12.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap" Visibility="Collapsed" />
+                                    </StackPanel>
+                                </Border>
+
                                 <UniformGrid x:Name="HomeCards" Columns="2" Margin="-5,-5,-5,7">
                                     <Button x:Name="CardPs5" Style="{StaticResource PressButton}" ui:Nav.Radius="16" Margin="5" Padding="13,12" Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}"
                                             HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" Click="CardPs5_Click">
@@ -707,30 +732,6 @@
                                         </DockPanel>
                                     </Button>
                                 </UniformGrid>
-
-                                <!-- Güncelleme -->
-                                <Border x:Name="UpdateCard" Margin="0,0,0,12" Padding="16" CornerRadius="16" BorderBrush="#55F5B83D" BorderThickness="1" Visibility="Collapsed" Background="{DynamicResource ThemeUpdateBrush}">
-                                    <StackPanel>
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Style="{StaticResource Glyph}" FontSize="15" Foreground="#F8CD6B" Text="&#xE896;" />
-                                            <TextBlock x:Name="UpdateTitle" Margin="10,0,0,0" FontSize="14.5" FontWeight="Bold" Foreground="#F8CD6B" />
-                                        </StackPanel>
-                                        <TextBlock Margin="0,6,0,12" FontSize="12.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap"
-                                                   Text="Arka planda indirildi. Çeviri kullanılmadığında kendiliğinden kurulur ve uygulama yeniden açılır; ayarların korunur." />
-                                        <StackPanel Orientation="Horizontal">
-                                            <Button Style="{StaticResource PressButton}" ui:Nav.Radius="10" Padding="16,9" Background="#F5B83D" Foreground="#1D1503" BorderThickness="0"
-                                                    FontWeight="Bold" Content="Şimdi güncelle" Click="ApplyUpdate_Click" />
-                                            <Button x:Name="UpdateNotesButton" Style="{StaticResource PressButton}" ui:Nav.Radius="10" Padding="10,9" Margin="8,0,0,0" Background="Transparent"
-                                                    BorderThickness="0" Foreground="{DynamicResource ThemeText}" Click="UpdateNotes_Click">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <TextBlock x:Name="UpdateNotesGlyph" Style="{StaticResource Glyph}" FontSize="10" Text="&#xE70D;" />
-                                                    <TextBlock Text="Neler değişti?" Margin="7,0,0,0" FontSize="12.5" />
-                                                </StackPanel>
-                                            </Button>
-                                        </StackPanel>
-                                        <TextBlock x:Name="UpdateNotes" Margin="0,10,0,0" FontSize="12.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap" Visibility="Collapsed" />
-                                    </StackPanel>
-                                </Border>
 
                                 <!-- Canlı akış -->
                                 <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,15">

@@ -94,8 +94,23 @@ public sealed class Updater
         }
     }
 
-    public bool UpdateReady => _downloaded && _pending is not null;
-    public string? PendingVersion => _pending?.TargetFullRelease.Version.ToString();
+    public bool UpdateReady => _downloaded && _pending is not null || _previewReady;
+    /// <summary>Yeni sürüm bulundu (indiriliyor ya da hazır).</summary>
+    public bool UpdateFound => _pending is not null || _previewVersion is not null;
+    /// <summary>İndirme yüzdesi (0-100); indirme sürmüyorsa null.</summary>
+    public int? DownloadProgress { get; private set; }
+
+    /// <summary>Yalnız ekran görüntüsü testleri için: kartın durumlarını gerçek indirme olmadan gösterir.</summary>
+    internal void PreviewForTest(string version, int? progress)
+    {
+        _previewVersion = version;
+        DownloadProgress = progress;
+        _previewReady = progress is null;
+        Changed?.Invoke();
+    }
+    private string? _previewVersion;
+    private bool _previewReady;
+    public string? PendingVersion => _pending?.TargetFullRelease.Version.ToString() ?? _previewVersion;
     /// <summary>Hazır güncellemenin sürüm notları (GitHub sürüm açıklaması); yoksa boş.</summary>
     public string PendingNotes => _pending?.TargetFullRelease.NotesMarkdown?.Trim() ?? "";
     /// <summary>Güncelleme indirilip kurulmaya hazır olunca (arka plan iş parçacığından) tetiklenir.</summary>
@@ -120,13 +135,25 @@ public sealed class Updater
         {
             _pending = await m.CheckForUpdatesAsync();
             if (_pending is null) return $"Güncel sürümü kullanıyorsunuz ({CurrentVersion}).";
-            await m.DownloadUpdatesAsync(_pending);
+            // Bulunur bulunmaz ana sayfada görünsün; indirme ilerledikçe yüzde güncellenir.
+            DownloadProgress = 0;
+            Changed?.Invoke();
+            int lastShown = 0;
+            await m.DownloadUpdatesAsync(_pending, p =>
+            {
+                DownloadProgress = p;
+                if (p - lastShown >= 5) { lastShown = p; Changed?.Invoke(); }
+            });
+            DownloadProgress = null;
             _downloaded = true;
             Changed?.Invoke();
             return $"Yeni sürüm hazır: {PendingVersion}. Yeniden başlatınca kurulacak.";
         }
         catch (Exception e)
         {
+            DownloadProgress = null;
+            if (!_downloaded) _pending = null;
+            Changed?.Invoke();
             Log.Error("Güncelleme", e);
             return "Güncelleme denetlenemedi: " + e.Message;
         }

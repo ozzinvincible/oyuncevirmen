@@ -22,6 +22,8 @@ public static class Program
             return UiShots.Run(args);
         if (args.Contains("--rptest"))
             return UiShots.RemotePlayTest(args);
+        if (args.Contains("--updatecardtest"))
+            return UiShots.UpdateCardTest(args);
         if (args.Contains("--centertest"))
             return UiShots.CenterTest(args);
         if (args.Contains("--subwintest"))

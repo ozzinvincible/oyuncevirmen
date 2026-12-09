@@ -205,16 +205,39 @@ public partial class MainWindow
     private void RefreshUpdateCard()
     {
         var u = _c.Updater;
-        if (!u.UpdateReady)
+        if (!u.UpdateFound)
         {
             UpdateCard.Visibility = Visibility.Collapsed;
             return;
         }
-        UpdateTitle.Text = $"Yeni sürüm hazır: {u.PendingVersion}";
+        bool ready = u.UpdateReady;
+        UpdateTitle.Text = ready ? $"Güncelleme var: {u.PendingVersion}" : $"Güncelleme indiriliyor: {u.PendingVersion}";
+        UpdateText.Text = ready
+            ? "Kurmak için dokun. Dokunmazsan çeviri kapalıyken kendiliğinden kurulur; uygulama birkaç saniyede yeniden açılır, ayarların korunur."
+            : $"Arka planda indiriliyor (%{u.DownloadProgress ?? 0}). Bitince buradan kurabilirsin; çeviri kapalıysa kendiliğinden kurulur.";
+        UpdateProgress.Value = u.DownloadProgress ?? 100;
+        UpdateProgress.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        UpdateNowButton.IsEnabled = ready;
+        UpdateNowButton.Content = ready ? "Şimdi güncelle" : "İndiriliyor…";
+        UpdateCard.Cursor = ready ? System.Windows.Input.Cursors.Hand : null;
         string notes = u.PendingNotes;
         UpdateNotes.Text = notes;
         UpdateNotesButton.Visibility = notes.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateCard.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>Kartın herhangi bir yerine dokunmak da (düğmeler hariç) güncellemeyi kurar.</summary>
+    private void UpdateCard_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject d && FindParent<Button>(d) is not null) return;
+        if (_c.Updater.UpdateReady) ApplyUpdate_Click(sender, e);
+    }
+
+    private static T? FindParent<T>(DependencyObject d) where T : DependencyObject
+    {
+        for (var x = d; x is not null; x = x is Visual or System.Windows.Media.Media3D.Visual3D ? System.Windows.Media.VisualTreeHelper.GetParent(x) : LogicalTreeHelper.GetParent(x))
+            if (x is T t) return t;
+        return null;
     }
 
     private void UpdateNotes_Click(object sender, RoutedEventArgs e)
