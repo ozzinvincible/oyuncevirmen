@@ -113,6 +113,21 @@ public static class PackCatalog
         return Regex.Replace(t, @"[^a-z0-9]", "");
     }
 
+    /// <summary>
+    /// Profilde kayıtlı yama yolu: listede aynen varsa o; yoksa (yama başka klasöre taşındı, ör. eski GameTranslator
+    /// klasöründen bizim klasöre) aynı dosya adlı yama; o da yoksa dosya hâlâ duruyorsa kendisi; yoksa null.
+    /// </summary>
+    public static string? ResolvePath(string? savedPath, IReadOnlyList<PackEntry> packs)
+    {
+        if (string.IsNullOrWhiteSpace(savedPath)) return null;
+        var exact = packs.FirstOrDefault(p => string.Equals(p.Path, savedPath, StringComparison.OrdinalIgnoreCase));
+        if (exact is not null) return exact.Path;
+        var name = System.IO.Path.GetFileName(savedPath);
+        var moved = packs.FirstOrDefault(p => string.Equals(System.IO.Path.GetFileName(p.Path), name, StringComparison.OrdinalIgnoreCase));
+        if (moved is not null) return moved.Path;
+        return File.Exists(savedPath) ? savedPath : null;
+    }
+
     /// <summary>Algılanan oyuna uyan ana yama (havuzlar hariç); yoksa null.</summary>
     /// <param name="gameName">Ürün adı ya da profil adı (ör. "Red Dead Redemption 2").</param>
     /// <param name="process">Program adı (ör. "RDR2").</param>
