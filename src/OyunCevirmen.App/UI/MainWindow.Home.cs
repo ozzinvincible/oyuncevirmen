@@ -180,13 +180,70 @@ public partial class MainWindow
     /// <summary>Önizlemenin üstündeki çeviri balonu: yalnız çeviri açıkken son Türkçe satır.</summary>
     private void RefreshHomeBubble()
     {
-        bool show = (_c.LiveRunning || _c.LiveScreenRunning) && !string.IsNullOrWhiteSpace(_c.LastTranslation);
+        ApplyHomePreviewHidden();
+        bool show = !_c.Settings.HideHomePreview && (_c.LiveRunning || _c.LiveScreenRunning) && !string.IsNullOrWhiteSpace(_c.LastTranslation);
         HomeBubble.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (show) HomeBubbleText.Text = _c.LastTranslation;
     }
 
+    private void HomeHidePreview_Click(object sender, RoutedEventArgs e)
+    {
+        bool hide = !_c.Settings.HideHomePreview;
+        _c.Settings.HideHomePreview = hide;
+        _c.SaveSettings();
+        UpdatePreviewActive();
+        RefreshHomeBubble();
+    }
+
+    /// <summary>Görüntü gizliyse önizleme yerine son diyaloglar (en yenisi altta, kendiliğinden kayar).</summary>
+    private void ApplyHomePreviewHidden()
+    {
+        bool hide = _c.Settings.HideHomePreview;
+        HomePreview.Visibility = hide ? Visibility.Hidden : Visibility.Visible;
+        HomeDialogs.Visibility = hide ? Visibility.Visible : Visibility.Collapsed;
+        HomeHideText.Text = hide ? "Görüntüyü göster" : "Görüntüyü gizle";
+        HomeHideGlyph.Text = hide ? "\uE7B3" : "\uED1A";
+        if (!hide) return;
+        HomeWhere.Visibility = Visibility.Collapsed;
+        HomeResBadge.Visibility = Visibility.Collapsed;
+        HomeSourceText.Text = _c.LiveRunning || _c.LiveScreenRunning ? "DİYALOGLAR · ÇEVİRİ AÇIK" : "DİYALOGLAR · GÖRÜNTÜ GİZLİ";
+
+        // Aynı satırın önce hızlı sonra iyileştirilmiş çevirisi geçmişe iki kez düşer: her İngilizce satırın en yenisi kalır.
+        var lines = new List<Core.Server.HistoryLine>();
+        var seen = new HashSet<string>();
+        foreach (var h in _c.Hub.Snapshot().History)
+            if (seen.Add(h.Source)) lines.Add(h);
+        lines.Reverse();
+        if (lines.Count > 25) lines = lines.Skip(lines.Count - 25).ToList();
+        string key = string.Join("|", lines.Select(l => l.Translation));
+        if (key == _homeDialogsKey) return;
+        _homeDialogsKey = key;
+        HomeDialogsEmpty.Visibility = lines.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        HomeDialogsList.Children.Clear();
+        for (int i = 0; i < lines.Count; i++)
+        {
+            bool latest = i == lines.Count - 1;
+            var item = new StackPanel { Margin = new Thickness(0, 0, 0, 14), Opacity = latest ? 1 : 0.72 };
+            item.Children.Add(new TextBlock
+            {
+                Text = lines[i].Translation, TextWrapping = TextWrapping.Wrap, FontSize = latest ? 19 : 16,
+                FontWeight = latest ? FontWeights.SemiBold : FontWeights.Normal, LineHeight = latest ? 26 : 22,
+            });
+            item.Children.Add(new TextBlock
+            {
+                Text = lines[i].Source, TextWrapping = TextWrapping.Wrap, FontSize = 12, Margin = new Thickness(0, 3, 0, 0),
+                Foreground = (Brush)FindResource("ThemeMuted"),
+            });
+            HomeDialogsList.Children.Add(item);
+        }
+        HomeDialogsScroll.ScrollToEnd();
+    }
+
+    private string _homeDialogsKey = "\0";
+
     private void SetHomePreviewState(bool live, string title, string? source)
     {
+        if (_c.Settings.HideHomePreview) { ApplyHomePreviewHidden(); return; }
         HomeSourceText.Text = live && (_c.LiveRunning || _c.LiveScreenRunning) ? "CANLI · ÇEVİRİ AÇIK" : title;
         HomeLiveDot.Fill = live ? Teal : Idle;
         // Görüntü yokken kocaman "Görüntü yok" yerine nerede oynandığı sorulur.

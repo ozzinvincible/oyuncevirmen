@@ -259,6 +259,33 @@ public static class UiShots
                     typeof(MainWindow).GetMethod("RefreshHome", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, null);
                     await Task.Delay(300);
                 }
+                if (args.Contains("--gizli"))
+                {
+                    // Ayar kaydedilmez: yalnız bu pencerede görüntü gizlenir.
+                    c.Settings.HideHomePreview = true;
+                    var hide = typeof(MainWindow).GetMethod("ApplyHomePreviewHidden", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
+                    hide.Invoke(w, null);
+                    await Task.Delay(400);
+                    Save(w, Path.Combine(dir, "gizli-bos.png"));
+                    var lines = new[]
+                    {
+                        ("Jason, where the hell have you been?", "Jason, nerelerdeydin be?"),
+                        ("I had to take care of something downtown.", "Şehir merkezinde bir işi halletmem gerekti."),
+                        ("Lucia: We need to get out of here before the cops show up.", "Lucia: Polisler gelmeden buradan çıkmamız lazım."),
+                        ("Lucia: We need to get out of here before the cops show up.", "Lucia: Polisler gelmeden buradan gitmemiz lazım."),
+                        ("Grab the bag and meet me at the car.", "Çantayı al ve arabada buluşalım."),
+                    };
+                    foreach (var (en, tr) in lines)
+                    {
+                        c.Hub.Publish("altyazi", new[] { new Core.Server.SharedItem(en, tr, null, 0.035) });
+                        hide.Invoke(w, null);
+                        await Task.Delay(150);
+                    }
+                    await Task.Delay(400);
+                    Save(w, Path.Combine(dir, "gizli-diyalog.png"));
+                    app.Shutdown();
+                    return;
+                }
                 if (args.Contains("--yamalar"))
                 {
                     await c.SyncPacksAsync(manual: true);

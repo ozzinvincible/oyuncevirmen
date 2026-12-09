@@ -599,7 +599,7 @@ public partial class MainWindow : Window
 
     private bool PreviewWanted =>
         !_previewPaused && IsVisible && WindowState != WindowState.Minimized
-        && Tabs.SelectedItem is TabItem { Tag: "kaynak" or "ana" };
+        && (Tabs.SelectedItem is TabItem { Tag: "kaynak" } || Tabs.SelectedItem is TabItem { Tag: "ana" } && !_c.Settings.HideHomePreview);
 
     /// <summary>Kareler hangi önizlemeye gitsin: ana sayfadaysa oradaki salt okunur görünüme.</summary>
     private RegionEditor ActivePreview => Tabs.SelectedItem is TabItem { Tag: "ana" } ? HomePreview : RegionEdit;

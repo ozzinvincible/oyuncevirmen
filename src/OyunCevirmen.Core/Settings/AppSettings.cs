@@ -200,6 +200,9 @@ public sealed class AppSettings
     /// <summary>Oyun algılanınca bilgisayardaki hazır yamalardan uygun olanı o oyuna bağla.</summary>
     public bool AutoSelectPack { get; set; } = true;
 
+    /// <summary>Ana sayfada oyun görüntüsü yerine son diyaloglar gösterilsin (çeviri ve okuma bölgesi etkilenmez).</summary>
+    public bool HideHomePreview { get; set; }
+
     /// <summary>
     /// Hazır yamada olmayan diyalog satırlarını (yalnız İngilizce metin ve oyunun kimliği) topluluk havuzuna gönder;
     /// her gün çevrilip oyunun ek satır yamasına eklenir.
