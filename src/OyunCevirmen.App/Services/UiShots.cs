@@ -565,6 +565,57 @@ public static class UiShots
         return code;
     }
 
+    /// <summary>
+    /// --covertest resim.png çıktı.png "Türkçe metin": görüntüdeki en alt yazı grubunu altyazı sayar ve çeviri kutusunu
+    /// canlı altyazıdaki gibi onun üstüne yapıştırıp resmin üstüne çizer.
+    /// </summary>
+    public static int CoverTest(string[] args)
+    {
+        int i = Array.IndexOf(args, "--covertest");
+        var image = args[i + 1];
+        var output = args[i + 2];
+        var text = i + 3 < args.Length ? args[i + 3] : "MIRA: Köprü geçen kış çöktü. Karşıya geçmek istiyorsak sığ dönemeçten nehrin içinden yürümemiz gerekecek.";
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        int code = 0;
+        app.Startup += async (_, _) =>
+        {
+            try
+            {
+                var bmp = new BitmapImage(new Uri(Path.GetFullPath(image)));
+                var src = new FormatConvertedBitmap(bmp, PixelFormats.Bgra32, null, 0);
+                var pixels = new byte[src.PixelWidth * src.PixelHeight * 4];
+                src.CopyPixels(pixels, src.PixelWidth * 4, 0);
+                var frame = new Capture.Frame(src.PixelWidth, src.PixelHeight, pixels);
+                var ocr = Ocr.WindowsOcr.Create("") ?? throw new InvalidOperationException("OCR yok");
+                var reading = await ocr.ReadAsync(frame, CancellationToken.None);
+                var g = Core.Text.ScreenGrouper.Group(reading, int.MaxValue).OrderByDescending(x => string.Join(" ", x.Paragraphs).Length).First();
+                var s = new Core.Settings.AppSettings { Placement = Core.Settings.SubtitlePlacement.CoverRegion };
+                s.Subtitle.BackgroundOpacity = 0; // kullanıcının saydam stili: kutu yine de dolu çizilmeli
+                s.Subtitle.FadeMs = 0;
+                var o = new Overlay.OverlayWindow(() => s) { ShowActivated = false };
+                o.Show();
+                o.SetTarget(new Native.RECT(-30000, 0, -30000 + frame.Width, frame.Height));
+                await Task.Delay(400);
+                o.ShowSubtitle(text, string.Join(" ", g.Paragraphs), g.Box, g.LineHeight);
+                await Task.Delay(500);
+                var root = (FrameworkElement)o.Content;
+                var dv = new DrawingVisual();
+                using (var dc = dv.RenderOpen()) dc.DrawImage(bmp, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+                var rtb = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(dv);
+                rtb.Render(root);
+                var enc = new PngBitmapEncoder();
+                enc.Frames.Add(BitmapFrame.Create(rtb));
+                using (var fs = File.Create(output)) enc.Save(fs);
+                o.Close();
+            }
+            catch (Exception e) { File.WriteAllText(output + ".hata.txt", e.ToString()); code = 1; }
+            app.Shutdown(code);
+        };
+        app.Run();
+        return code;
+    }
+
     public static int WebPageTest(string[] args)
     {
         int i = Array.IndexOf(args, "--webtest");

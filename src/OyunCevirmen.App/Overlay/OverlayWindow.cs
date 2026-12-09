@@ -138,6 +138,9 @@ public sealed class OverlayWindow : Window
         return $"hwnd={r.Left},{r.Top},{r.Width}x{r.Height} wpf={ActualWidth:0}x{ActualHeight:0} dpi={dpi.DpiScaleX:0.##} görünür={IsVisible} durum={WindowState} öğe={_items.Count} bant={(_bar is not null)}";
     }
 
+    /// <summary>Katmanın şu an kapladığı alan (oyun penceresi ya da ekranı; fiziksel piksel).</summary>
+    public RECT Target => _target;
+
     /// <summary>Katmanın kaplayacağı alan (fiziksel piksel, ekran koordinatı).</summary>
     public void SetTarget(RECT rect)
     {
@@ -273,10 +276,19 @@ public sealed class OverlayWindow : Window
         _lastSubtitle = (text, source, textBox, lineHeight, pack);
         var s = _settings();
         // Altyazı ayrı pencerede (ikinci monitör / kasa ekranı) gösteriliyor: oyunun üstüne çizme (istenmedikçe).
-        if (!_keyer && s.SubtitleWindow is { Enabled: true, AlsoOnGame: false }) return;
         var st = s.Subtitle ?? new SubtitleStyle();
         double w = Math.Max(1, ActualWidth), h = Math.Max(1, ActualHeight);
         var placement = textBox is null ? SubtitlePlacement.BottomBar : s.Placement;
+        // Oyundaki altyazı bulunduysa çeviri her zaman onun üstüne yapışık kutuda çizilir (ayrı pencere açık olsa da;
+        // o pencere başka ekrandaysa orada da görünür). Ayrı pencere açıkken oyunun altına ayrıca bant çizilmez.
+        if (!_keyer && placement == SubtitlePlacement.BottomBar && s.SubtitleWindow is { Enabled: true, AlsoOnGame: false }
+            && !SubtitleWindow.OnGame(s.SubtitleWindow, _target)) return;
+        // Altyazının üstüne yapışan kutu İngilizce yazıyı gizlemeli: stil saydam olsa da zemin en az %97 dolu çizilir.
+        if (placement == SubtitlePlacement.CoverRegion && st.BackgroundOpacity < 97)
+        {
+            st = st.Clone();
+            st.BackgroundOpacity = 97;
+        }
         double scale = Math.Clamp(st.Scale, SubtitleStyle.MinScale, SubtitleStyle.MaxScale);
 
         double fontSize = placement == SubtitlePlacement.BottomBar
@@ -293,8 +305,16 @@ public sealed class OverlayWindow : Window
         _bar = SubtitleVisual.Build(st, text, s.ShowSourceInBar ? source : null, fontSize, maxWidth, pack);
         _canvas.Children.Add(_bar);
         _bar.Measure(new Size(w, h));
-        // Üstünü örterken İngilizce yazının tamamı kapansın (arka plan varsa).
-        if (placement != SubtitlePlacement.BottomBar && st.BackgroundOpacity > 0)
+        // Üstünü örterken İngilizce altyazının tamamı kapansın: kutu altyazı ne kadar genişse o kadar geniş, ne kadar
+        // yüksekse o kadar yüksek olur ve tam üstüne oturur (arka plan varsa).
+        if (placement == SubtitlePlacement.CoverRegion && st.BackgroundOpacity > 0)
+        {
+            double pad = Math.Max(6, fontSize * 0.3);
+            _bar.MinWidth = Math.Min(textBox!.Value.Width * w + pad * 2, w - 16);
+            _bar.MinHeight = Math.Min(textBox.Value.Height * h + pad * 1.4, h - 16);
+            if (_bar.Child is FrameworkElement inner) inner.VerticalAlignment = VerticalAlignment.Center;
+        }
+        else if (placement != SubtitlePlacement.BottomBar && st.BackgroundOpacity > 0)
             _bar.MinWidth = Math.Min(textBox!.Value.Width * w, w - 16);
         _bar.Measure(new Size(w, h));
         var size = _bar.DesiredSize;

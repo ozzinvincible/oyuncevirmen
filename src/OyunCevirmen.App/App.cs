@@ -26,6 +26,8 @@ public static class Program
             return UiShots.UpdateCardTest(args);
         if (args.Contains("--packsynctest"))
             return UiShots.PackSyncTest(args);
+        if (args.Contains("--covertest"))
+            return UiShots.CoverTest(args);
         if (args.Contains("--storytest"))
             return UiShots.StoryFilterTest(args);
         if (args.Contains("--webtest"))

@@ -26,6 +26,7 @@ public sealed class SubtitleWindow : Window
     private readonly Func<AppSettings> _settings;
     private readonly SubtitleHub _hub;
     private readonly Func<bool> _isActive;
+    private readonly Func<RECT?> _game;
     private readonly SubtitleBoard _panel;
     private readonly TextBlock _hint;
     private readonly Rectangle _frame;
@@ -46,11 +47,14 @@ public sealed class SubtitleWindow : Window
 
     /// <param name="isActive">Bir çeviri modu çalışıyor mu. Çalışmıyorsa pencere (zemini dahil) görünmez; yalnızca
     /// yerleştirme kipinde ve örnek altyazı gösterilirken görünür.</param>
-    public SubtitleWindow(Func<AppSettings> settings, SubtitleHub hub, Func<bool>? isActive = null)
+    /// <param name="game">Çevirinin okunduğu oyun ekranı (yoksa null). Pencere oyunun üstündeyse kendisi görünmez;
+    /// çeviri oyundaki altyazının üstüne yapışan kutuda gösterilir.</param>
+    public SubtitleWindow(Func<AppSettings> settings, SubtitleHub hub, Func<bool>? isActive = null, Func<RECT?>? game = null)
     {
         _settings = settings;
         _hub = hub;
         _isActive = isActive ?? (() => true);
+        _game = game ?? (() => null);
         Title = "Oyun Çevirmen — altyazı penceresi";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -149,6 +153,16 @@ public sealed class SubtitleWindow : Window
         int w = (int)(p.Width * 0.6), h = (int)(p.Height * 0.16);
         int x = p.Left + (p.Width - w) / 2, y = p.Bottom - h - (int)(p.Height * 0.04);
         return new RECT(x, y, x + w, y + h);
+    }
+
+    /// <summary>Altyazı penceresi oyun ekranının üstünde mi (alanının yarıdan çoğu oyunun içinde).</summary>
+    public static bool OnGame(SubtitleWindowSettings s, RECT game)
+    {
+        if (game.IsEmpty || s.Width <= 0 || s.Height <= 0) return false;
+        long iw = Math.Min(s.X + s.Width, game.Right) - Math.Max(s.X, game.Left);
+        long ih = Math.Min(s.Y + s.Height, game.Bottom) - Math.Max(s.Y, game.Top);
+        if (iw <= 0 || ih <= 0) return false;
+        return iw * ih * 2 > (long)s.Width * s.Height;
     }
 
     /// <summary>Kayıtlı yer bugünkü monitörlerden hiçbirine düşmüyorsa (ekran çıkarıldı) varsayılana döner.</summary>
@@ -258,9 +272,11 @@ public sealed class SubtitleWindow : Window
         // yeniden yakmak titreme yapar. Yalnızca yeni bir cümle gelince (ya da boş ekrandan sonra) yumuşak geçiş yapılır.
         bool changed = main != _shownMain;
         bool newLine = changed && (source != _shownSource || _shownMain.Length == 0);
-        // Çeviri kapalıyken bilgisayar ekranında boş zemin ya da eski altyazı kalmasın.
-        bool hasLive = state.Mode == "altyazi" && state.Items.Count > 0;
-        _panel.Visibility = _editing || _sample is not null || hasLive || _isActive() ? Visibility.Visible : Visibility.Hidden;
+        // Zemin yalnızca ekranda altyazı varken görünür: altyazı yokken boş siyah şerit kalmasın. Pencere oyunun üstüne
+        // konmuşsa çeviri zaten oyundaki altyazının üstüne yapışık kutuda gösterilir; pencere ikinci kez göstermez.
+        bool onGame = _game() is { } g && OnGame(w, g);
+        bool show = _editing || _sample is not null || main.Length > 0 && _isActive() && !onGame;
+        _panel.Visibility = show ? Visibility.Visible : Visibility.Hidden;
         _panel.SetText(prev, main, w.ShowSource ? source : "", main.Length > 0 ? pack : null);
         _shownMain = main;
         _shownSource = source;

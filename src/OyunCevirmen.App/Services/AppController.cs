@@ -414,7 +414,7 @@ public sealed class AppController : IDisposable
         }
         if (SubtitleWin is null)
         {
-            SubtitleWin = new SubtitleWindow(() => Settings, Hub, () => IsActive);
+            SubtitleWin = new SubtitleWindow(() => Settings, Hub, () => IsActive || LiveRunning, () => IsActive || LiveRunning ? Overlay?.Target : null);
             if (!_subtitleStateHooked)
             {
                 // Çeviri açılıp kapandıkça pencere görünür/görünmez olsun.
