@@ -375,7 +375,7 @@ public sealed class AppController : IDisposable
     public static IEnumerable<(string Folder, string Origin)> PackFolders =>
     [
         (OwnPackFolder, "Oyun Çevirmen"),
-        (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "packs"), "GameTranslator"),
+        (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "packs"), "Bilgisayarda"),
     ];
 
     public IReadOnlyList<PackEntry> AvailablePacks { get; private set; } = Array.Empty<PackEntry>();

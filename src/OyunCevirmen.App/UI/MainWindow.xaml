@@ -1156,7 +1156,7 @@
                                             <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding GameTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                 <TextBlock Opacity="0.6" FontSize="11.5">
-                                                    <Run Text="{Binding Origin, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding SizeText, Mode=OneWay}" />
+                                                    <Run Text="{Binding SizeText, Mode=OneWay}" />
                                                 </TextBlock>
                                             </StackPanel>
                                         </Grid>

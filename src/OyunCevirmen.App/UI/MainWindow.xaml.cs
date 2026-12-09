@@ -1175,7 +1175,7 @@ public partial class MainWindow : Window
         bool active = p.Id == _c.Settings.ActiveProfileId;
         if (!File.Exists(path)) PackInfo.Text = "Yama dosyası bulunamadı: " + path;
         else if (active && string.Equals(_c.Packs.LoadedPath, path, StringComparison.OrdinalIgnoreCase) && _c.Packs.Count > 0)
-            PackInfo.Text = $"Yüklü ve kullanımda · {_c.Packs.Count:N0} satır" + (_c.Packs.ExtraCount > 0 ? $" ({_c.Packs.ExtraCount:N0} ek satır dahil)" : "") + (entry is null ? "" : $" · {entry.Origin}");
+            PackInfo.Text = $"Yüklü ve kullanımda · {_c.Packs.Count:N0} satır" + (_c.Packs.ExtraCount > 0 ? $" ({_c.Packs.ExtraCount:N0} ek satır dahil)" : "");
         else if (active) PackInfo.Text = "Yükleniyor…";
         else PackInfo.Text = "Bu oyun açılınca (ya da 'Bu oyunu şimdi kullan'a basınca) yüklenecek.";
         if (entry is not null && PackList.Items.Contains(entry)) { PackList.SelectedItem = entry; PackList.ScrollIntoView(entry); }
