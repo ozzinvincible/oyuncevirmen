@@ -33,7 +33,7 @@ public sealed class SubtitleBoard : Border
         _stack.Children.Add(_source);
         _packLabel = new TextBlock
         {
-            Text = "✓ Hazır yama",
+            Text = "✓ Hazır çeviri",
             FontWeight = FontWeights.SemiBold,
             Foreground = new SolidColorBrush(Color.FromRgb(0x5E, 0xEA, 0xD4)),
             Margin = new Thickness(0, 6, 0, 0),
@@ -101,7 +101,7 @@ public sealed class SubtitleBoard : Border
             if (_stack.DesiredSize.Height <= height || size <= 12) break;
             size *= 0.9;
         }
-        // Sağ üst köşede oyunun ikonu (hazır yamadan gelen çeviride).
-        _badgeHost.Child = _pack is null ? null : GameIcons.Badge(_pack, Math.Clamp(size * 1.1, 24, 72));
+        // Oyun ikonu gösterilmez: hazır çeviri yalnız alttaki "Hazır çeviri" yazısıyla belirtilir.
+        _badgeHost.Child = null;
     }
 }

@@ -590,6 +590,8 @@ public sealed class AppController : IDisposable
     {
         var s = Settings;
         if (!s.UsePacks || !s.AutoSelectPack || _packIndex is not { } index) return;
+        // Oyun exe'den tanındıysa altyazı tahmini başka oyunun yamasını bağlamasın (Tomb Raider'a GTA 6 yaması).
+        if (!GameDetection.MayGuessPackFromText(s.ActiveProfile)) return;
         try
         {
             var hits = index.Find(text);

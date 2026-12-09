@@ -187,11 +187,11 @@ public static partial class SubtitleVisual
         UIElement child = panel;
         if (pack is not null)
         {
-            // Hazır yamadan gelen çeviri: altında "Hazır yama" yazar, sağ üst köşede oyunun ikonu durur.
+            // Hazır yamadan gelen çeviri: altında yalnız "Hazır çeviri" yazar (oyun ikonu gösterilmez).
             var tagColor = Color.FromRgb(0x5E, 0xEA, 0xD4);
             panel.Children.Add(new SubtitleText
             {
-                Text = "✓ Hazır yama",
+                Text = "✓ Hazır çeviri",
                 TextSize = Math.Max(10, fontSize * 0.45),
                 Family = family,
                 Weight = FontWeights.SemiBold,
@@ -203,16 +203,6 @@ public static partial class SubtitleVisual
                 HorizontalAlignment = hAlign,
                 Margin = new Thickness(0, fontSize * 0.14, 0, 0),
             });
-            double icon = Math.Clamp(fontSize * 1.25, 22, 96);
-            var badge = GameIcons.Badge(pack, icon);
-            badge.HorizontalAlignment = HorizontalAlignment.Right;
-            badge.VerticalAlignment = VerticalAlignment.Top;
-            // Kutunun köşesine yarı yarıya taşar (yazının üstüne binmez).
-            badge.Margin = new Thickness(0, -padding.Top - icon * 0.5, -padding.Right - icon * 0.5, 0);
-            var grid = new Grid();
-            grid.Children.Add(panel);
-            grid.Children.Add(badge);
-            child = grid;
         }
 
         return new Border

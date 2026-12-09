@@ -105,6 +105,31 @@ public class GameDetectionTests
     }
 
     [Fact]
+    public void Epic_install_without_space_in_folder_name_is_game()
+    {
+        // Kullanıcının Epic kütüphanesi D:\epicgames\ (boşluksuz): Tomb Raider oyun sayılmıyordu.
+        Assert.True(GameDetection.IsLikelyGame("SOTTR", @"D:\epicgames\ShadowoftheTombRaider\SOTTR.exe", false));
+    }
+
+    [Fact]
+    public void Store_marker_next_to_exe_means_game_in_any_folder()
+    {
+        // Mağaza klasör adı tutmasa da Epic (.egstore) ya da Steam (steam_api64.dll) işareti oyunu ele verir.
+        bool Exists(string p) => p.Equals(@"E:\Oyunlarim\TR\.egstore", StringComparison.OrdinalIgnoreCase);
+        Assert.True(GameDetection.IsLikelyGame("SOTTR", @"E:\Oyunlarim\TR\bin\SOTTR.exe", false, Exists));
+        Assert.False(GameDetection.IsLikelyGame("Notes", @"C:\Program Files\Notes\Notes.exe", false, _ => false));
+    }
+
+    [Fact]
+    public void Subtitle_guess_does_not_pick_pack_for_a_known_pc_game()
+    {
+        // Oyun exe'den tanındıysa altyazı tahmini başka oyunun (GTA 6) yamasını bağlamasın.
+        Assert.False(GameDetection.MayGuessPackFromText(new GameProfile { Name = "Shadow of the Tomb Raider", Processes = { "SOTTR" } }));
+        Assert.True(GameDetection.MayGuessPackFromText(new GameProfile { Id = GameDetection.ConsoleProfileId, Name = "PS5" }));
+        Assert.True(GameDetection.MayGuessPackFromText(new GameProfile { Id = "genel", Name = "Genel" }));
+    }
+
+    [Fact]
     public void Rgb_and_hardware_tools_are_not_games_even_fullscreen()
     {
         Assert.False(GameDetection.IsLikelyGame("SignalRgb", @"C:\Users\x\AppData\Local\VortxEngine\app-2.4\SignalRgb.exe", true));

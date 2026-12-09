@@ -31,10 +31,46 @@ public static class GameDetection
     /// <summary>Oyun mağazalarının kurulum klasörleri: buradan çalışan program büyük olasılıkla oyundur.</summary>
     private static readonly string[] GameFolders =
     [
-        @"\steamapps\common\", @"\epic games\", @"\gog galaxy\games\", @"\gog games\", @"\xboxgames\", @"\windowsapps\",
+        @"\steamapps\common\", @"\steamlibrary\", @"\epic games\", @"\epicgames\", @"\gog galaxy\games\", @"\gog games\", @"\xboxgames\", @"\windowsapps\",
         @"\ubisoft game launcher\games\", @"\ea games\", @"\origin games\", @"\riot games\", @"\battle.net\",
         @"\amazon games\library\", @"\rockstar games\", @"\games\",
     ];
+
+    /// <summary>
+    /// Oyun mağazalarının oyun klasörüne bıraktığı işaretler: Epic (.egstore), Steam (steam_api), GOG (goggame-*.info yerine
+    /// Galaxy dll'i), Epic Online Services. Klasör adı ne olursa olsun bunlardan biri exe'nin yanında ya da üstünde varsa oyundur.
+    /// </summary>
+    private static readonly string[] StoreMarkers =
+        [".egstore", "steam_api64.dll", "steam_api.dll", "steam_appid.txt", "EOSSDK-Win64-Shipping.dll", "Galaxy64.dll"];
+
+    /// <summary>Exe'nin klasöründe ya da en çok üç üst klasöründe mağaza işareti var mı?</summary>
+    private static readonly char[] Sep = ['\\', '/'];
+
+    public static bool HasStoreMarker(string? exePath, Func<string, bool>? exists = null)
+    {
+        if (string.IsNullOrWhiteSpace(exePath)) return false;
+        exists ??= p => Directory.Exists(p) || File.Exists(p);
+        try
+        {
+            var dir = Path.GetDirectoryName(exePath);
+            for (int up = 0; up < 4 && !string.IsNullOrEmpty(dir); up++)
+            {
+                if (Path.GetPathRoot(dir)?.TrimEnd(Sep).Length >= dir.TrimEnd(Sep).Length) break; // sürücü kökü
+                foreach (var m in StoreMarkers)
+                    if (exists(Path.Combine(dir, m))) return true;
+                dir = Path.GetDirectoryName(dir);
+            }
+        }
+        catch { }
+        return false;
+    }
+
+    /// <summary>
+    /// Altyazıdan oyun tahmini (yama dizininde cümle arama) bu profile yama bağlayabilir mi? Yalnız oyunu program adından
+    /// bilinmeyen profillerde (PS5, Genel, programsız): exe'den tanınan bir PC oyununa başka oyunun yaması bağlanmasın.
+    /// </summary>
+    public static bool MayGuessPackFromText(GameProfile profile) =>
+        profile.Id is ConsoleProfileId or "genel" || profile.Processes.Count == 0 || profile.Processes.All(IsConsoleStreamer);
 
     /// <summary>Bu program hiçbir zaman oyun sayılmaz mı?</summary>
     public static bool IsNotGame(string process) => NotGames.Contains(process);
@@ -70,14 +106,15 @@ public static class GameDetection
     /// <param name="process">Program adı (".exe" olmadan).</param>
     /// <param name="exePath">Programın tam yolu (anti-cheat yüzünden okunamamışsa null).</param>
     /// <param name="fullscreen">Penceresi bulunduğu monitörü tamamen kaplıyor mu?</param>
-    public static bool IsLikelyGame(string process, string? exePath, bool fullscreen)
+    /// <param name="exists">Dosya/klasör var mı (testler için; varsayılan diskten bakar).</param>
+    public static bool IsLikelyGame(string process, string? exePath, bool fullscreen, Func<string, bool>? exists = null)
     {
         if (string.IsNullOrWhiteSpace(process) || NotGames.Contains(process)) return false;
         var path = (exePath ?? "").Replace('/', '\\').ToLowerInvariant();
         if (path.StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.Windows).ToLowerInvariant() + "\\")) return false;
         // WindowsApps klasörü oyun dışındaki mağaza uygulamalarını da barındırır: orada yalnız tam ekran olan sayılır.
         bool inGameFolder = GameFolders.Any(f => f != @"\windowsapps\" && path.Contains(f));
-        return inGameFolder || fullscreen;
+        return inGameFolder || fullscreen || HasStoreMarker(exePath, exists);
     }
 
     /// <summary>Profil adı: ürün adı > pencere başlığı > program adı.</summary>
