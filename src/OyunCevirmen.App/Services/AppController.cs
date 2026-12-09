@@ -1289,7 +1289,9 @@ public sealed class AppController : IDisposable
     }
 
     /// <summary>Örtü kullanılsın mı: altyazı oyundaki yerinin üstüne yapıştırılıyorsa.</summary>
-    private bool CoverMode => Settings.Placement == SubtitlePlacement.CoverRegion;
+    // Anında örtü (1.0.15–1.0.16) gerçek oyunda tutarsız çıktı: kapalı. Türkçe kutu 1.0.14'teki gibi çeviri gelince
+    // altyazının üstüne yapışır. Kod yerinde duruyor; yeniden denemek için burayı aç.
+    private const bool CoverMode = false;
 
     private async Task LiveLoopAsync(CancellationToken ct)
     {
