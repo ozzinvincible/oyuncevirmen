@@ -259,9 +259,17 @@ public static class UiShots
                     typeof(MainWindow).GetMethod("RefreshHome", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, null);
                     await Task.Delay(300);
                 }
+                if (args.Contains("--gizlisifirla"))
+                {
+                    c.Settings.HideHomePreview = false;
+                    c.SaveSettings();
+                    app.Shutdown();
+                    return;
+                }
                 if (args.Contains("--gizli"))
                 {
-                    // Ayar kaydedilmez: yalnız bu pencerede görüntü gizlenir.
+                    // Ayarın eski hâli sonunda geri yazılır (pencerede bir yer ayarları kaydedebilir).
+                    bool was = c.Settings.HideHomePreview;
                     c.Settings.HideHomePreview = true;
                     var hide = typeof(MainWindow).GetMethod("ApplyHomePreviewHidden", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
                     hide.Invoke(w, null);
@@ -274,7 +282,7 @@ public static class UiShots
                         ("Lucia: We need to get out of here before the cops show up.", "Lucia: Polisler gelmeden buradan çıkmamız lazım."),
                         ("Lucia: We need to get out of here before the cops show up.", "Lucia: Polisler gelmeden buradan gitmemiz lazım."),
                         ("Grab the bag and meet me at the car.", "Çantayı al ve arabada buluşalım."),
-                    };
+                    }.Concat(Enumerable.Range(1, 14).Select(k => ($"Line number {k} of a long conversation in the car.", $"Arabadaki uzun konuşmanın {k}. satırı."))).ToArray();
                     foreach (var (en, tr) in lines)
                     {
                         c.Hub.Publish("altyazi", new[] { new Core.Server.SharedItem(en, tr, null, 0.035) });
@@ -283,6 +291,8 @@ public static class UiShots
                     }
                     await Task.Delay(400);
                     Save(w, Path.Combine(dir, "gizli-diyalog.png"));
+                    c.Settings.HideHomePreview = was;
+                    c.SaveSettings();
                     app.Shutdown();
                     return;
                 }

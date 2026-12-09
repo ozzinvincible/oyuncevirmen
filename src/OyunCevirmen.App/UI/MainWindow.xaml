@@ -451,7 +451,7 @@
                                 <Grid>
                                     <ui:RegionEditor x:Name="HomePreview" ReadOnly="True" CornerRadius="18" MaxHeight="430" />
                                     <!-- Görüntü gizliyken: aynı yerde son diyaloglar -->
-                                    <Border x:Name="HomeDialogs" CornerRadius="18" Visibility="Collapsed" MinHeight="360" Background="{DynamicResource ThemeWhereBg}"
+                                    <Border x:Name="HomeDialogs" CornerRadius="18" Visibility="Collapsed" MinHeight="360" VerticalAlignment="Top" Height="{Binding ActualHeight, ElementName=HomePreview}" Background="{DynamicResource ThemeWhereBg}"
                                             BorderBrush="{DynamicResource ThemeTint1A}" BorderThickness="1">
                                         <Grid>
                                             <ScrollViewer x:Name="HomeDialogsScroll" Margin="0,48,0,52" VerticalScrollBarVisibility="Auto" Padding="22,0,22,0">
@@ -515,10 +515,10 @@
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
                                         <Button x:Name="HomeHidePreview" Margin="0,0,8,0" Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="11,6"
                                                 Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" Click="HomeHidePreview_Click"
-                                                ToolTip="Oyun görüntüsünü ana sayfada gizler; yerine son diyaloglar gelir. Okuma ve çeviri aynen sürer.">
+                                                ToolTip="Ana sayfada oyun görüntüsü yerine son diyalogları gösterir. Okuma ve çeviri aynen sürer.">
                                             <StackPanel Orientation="Horizontal">
-                                                <TextBlock x:Name="HomeHideGlyph" Style="{StaticResource Glyph}" FontSize="13" Text="&#xED1A;" />
-                                                <TextBlock x:Name="HomeHideText" Text="Görüntüyü gizle" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" />
+                                                <TextBlock x:Name="HomeHideGlyph" Style="{StaticResource Glyph}" FontSize="13" Text="&#xED1E;" />
+                                                <TextBlock x:Name="HomeHideText" Text="Altyazıyı göster" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" />
                                             </StackPanel>
                                         </Button>
                                         <Button Style="{StaticResource PressButton}" ui:Nav.Radius="9"

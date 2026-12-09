@@ -201,8 +201,8 @@ public partial class MainWindow
         bool hide = _c.Settings.HideHomePreview;
         HomePreview.Visibility = hide ? Visibility.Hidden : Visibility.Visible;
         HomeDialogs.Visibility = hide ? Visibility.Visible : Visibility.Collapsed;
-        HomeHideText.Text = hide ? "Görüntüyü göster" : "Görüntüyü gizle";
-        HomeHideGlyph.Text = hide ? "\uE7B3" : "\uED1A";
+        HomeHideText.Text = hide ? "Görüntüyü göster" : "Altyazıyı göster";
+        HomeHideGlyph.Text = hide ? "\uE7B3" : "\uED1E";
         if (!hide) return;
         HomeWhere.Visibility = Visibility.Collapsed;
         HomeResBadge.Visibility = Visibility.Collapsed;
