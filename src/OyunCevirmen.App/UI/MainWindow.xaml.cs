@@ -801,6 +801,7 @@ public partial class MainWindow : Window
             RefreshScreenMap();
             RefreshSubtitlePreview();
             RefreshHomeSub();
+            RefreshShowOn();
         });
     }
 

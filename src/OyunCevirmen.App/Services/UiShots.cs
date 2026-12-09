@@ -109,6 +109,15 @@ public static class UiShots
                         }
                     help.Close();
                 }
+                // Telefonda / TV'de göster penceresi (örnek adreslerle; sunucu açılmaz).
+                foreach (var tv in new[] { false, true })
+                {
+                    var dev = new UI.ShowOnDeviceWindow(w, tv, new[] { "http://192.168.1.34:8787/ekran", "http://10.0.0.5:8787/ekran" }, null, () => { }, () => { }) { ShowActivated = false };
+                    dev.Show();
+                    await Task.Delay(500);
+                    SaveOverlay(w, dev, Path.Combine(dir, tv ? "goster-tv.png" : "goster-telefon.png"));
+                    dev.Close();
+                }
                 // Görünüm sayfası: ekran haritası ve ayrı altyazı penceresi.
                 w.SelectTab("gorunum");
                 await Task.Delay(1100);

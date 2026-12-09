@@ -531,6 +531,40 @@
                                     </StackPanel>
                                 </Grid>
 
+                                <!-- Altyazıyı nerede göstereyim: PC'de ayrı pencere, TV tarayıcısı, telefon (QR) -->
+                                <DockPanel Margin="0,12,0,0">
+                                    <TextBlock DockPanel.Dock="Left" Text="Altyazıyı göster" VerticalAlignment="Center" Margin="2,0,8,0" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource ThemeMuted}" />
+                                    <UniformGrid Rows="1" Margin="0,0,-4,0">
+                                    <Button x:Name="ShowOnPc" Style="{StaticResource PressButton}" ui:Nav.Radius="11" Padding="12,9" Margin="4,0" Background="{DynamicResource ThemeSurfaceAlt}" BorderBrush="{DynamicResource ThemeBorder}" Click="ShowOnPc_Click" HorizontalContentAlignment="Stretch">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" FontSize="17" Foreground="{DynamicResource ThemeAccent}" Text="&#xE977;" VerticalAlignment="Center" />
+                                            <StackPanel Margin="10,0,0,0">
+                                                <TextBlock x:Name="ShowOnPcTitle" Text="PC'de göster" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="ShowOnPcSub" Text="Ayrı pencere · ikinci monitör" FontSize="11" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                    <Button x:Name="ShowOnTv" Style="{StaticResource PressButton}" ui:Nav.Radius="11" Padding="12,9" Margin="4,0" Background="{DynamicResource ThemeSurfaceAlt}" BorderBrush="{DynamicResource ThemeBorder}" Click="ShowOnTv_Click" HorizontalContentAlignment="Stretch">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" FontSize="17" Foreground="{DynamicResource ThemeAccent}" Text="&#xE7F4;" VerticalAlignment="Center" />
+                                            <StackPanel Margin="10,0,0,0">
+                                                <TextBlock x:Name="ShowOnTvTitle" Text="TV'de göster" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="ShowOnTvSub" Text="TV'nin tarayıcısında" FontSize="11" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                    <Button x:Name="ShowOnPhone" Style="{StaticResource PressButton}" ui:Nav.Radius="11" Padding="12,9" Margin="4,0" Background="{DynamicResource ThemeSurfaceAlt}" BorderBrush="{DynamicResource ThemeBorder}" Click="ShowOnPhone_Click" HorizontalContentAlignment="Stretch">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Glyph}" FontSize="17" Foreground="{DynamicResource ThemeAccent}" Text="&#xE8EA;" VerticalAlignment="Center" />
+                                            <StackPanel Margin="10,0,0,0">
+                                                <TextBlock x:Name="ShowOnPhoneTitle" Text="Telefonda göster" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock x:Name="ShowOnPhoneSub" Text="QR kodu okut" FontSize="11" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Button>
+                                    </UniformGrid>
+                                </DockPanel>
+
                                 <!-- Başlatma -->
                                 <Grid Margin="0,14,0,0">
                                     <Grid.ColumnDefinitions>

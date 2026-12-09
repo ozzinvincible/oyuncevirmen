@@ -62,6 +62,7 @@ public partial class MainWindow
     private void RefreshHome()
     {
         if (_statsTimer is null) return; // ana sayfa henüz kurulmadı
+        RefreshShowOn();
         var s = _c.Settings;
         var rp = s.RemotePlay;
         var svc = _c.RemotePlay;
@@ -508,6 +509,48 @@ public partial class MainWindow
                 case HelpPath.Dubbing: RemotePlayService.OpenDubbingSite(); break;
             }
         };
+        w.ShowDialog();
+    }
+
+    // ===================== Altyazıyı nerede göster: PC (ayrı pencere), TV, telefon =====================
+
+    private void RefreshShowOn()
+    {
+        bool on = _c.Settings.SubtitleWindow.Enabled;
+        ShowOnPcTitle.Text = on ? "PC'de gösteriliyor" : "PC'de göster";
+        ShowOnPcSub.Text = on ? "Ayrı pencere açık · kapatmak için tıkla" : "Ayrı pencere · ikinci monitör";
+        ShowOnPc.BorderBrush = on ? Teal : (TryFindResource("ThemeBorder") as Brush ?? Brushes.Gray);
+        bool srv = _c.Server.IsRunning;
+        ShowOnPhoneSub.Text = srv ? "Açık · QR kodu göster" : "QR kodu okut";
+        ShowOnTvSub.Text = srv ? "Açık · adresi göster" : "TV'nin tarayıcısında";
+    }
+
+    /// <summary>Ayrı altyazı penceresini açar/kapatır (ikinci monitör, kasa ekranı). Yeri Görünüm sekmesinden ayarlanır.</summary>
+    private void ShowOnPc_Click(object sender, RoutedEventArgs e)
+    {
+        bool on = SubWinToggle.IsChecked != true;
+        SubWinToggle.IsChecked = on; // SubWin_Changed kaydeder ve pencereyi açar/kapatır
+        AddLog(on ? "Ayrı altyazı penceresi açıldı. Yerini ve ekranını Görünüm & Altyazı sekmesinden seçebilirsin." : "Ayrı altyazı penceresi kapatıldı.");
+        Dispatcher.BeginInvoke(RefreshShowOn);
+    }
+
+    private void ShowOnTv_Click(object sender, RoutedEventArgs e) => ShowOnDevice(tv: true);
+    private void ShowOnPhone_Click(object sender, RoutedEventArgs e) => ShowOnDevice(tv: false);
+
+    /// <summary>İkinci ekran sunucusunu açar ve QR kodlu pencereyi gösterir.</summary>
+    private void ShowOnDevice(bool tv)
+    {
+        if (ServerToggle.IsChecked != true) ServerToggle.IsChecked = true; // Server_Changed kaydeder, sunucu açılır
+        else _c.ApplyServer();
+        RefreshServerInfo();
+        RefreshShowOn();
+        int port = _c.Settings.ServerPort;
+        var urls = _c.Server.IsRunning
+            ? Core.Server.SubtitleServer.LocalAddresses().Select(ip => $"http://{ip}:{port}/ekran").ToList()
+            : new List<string>();
+        var w = new ShowOnDeviceWindow(this, tv, urls, _c.Server.IsRunning ? null : _c.Server.LastError,
+            async () => { await SystemCheck.AllowFirewall(port); AddLog("Güvenlik duvarı kuralı eklendi (ev/özel ağ)."); },
+            () => SystemCheck.Open($"http://localhost:{port}/ekran"));
         w.ShowDialog();
     }
 }

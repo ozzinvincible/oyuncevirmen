@@ -574,7 +574,7 @@ public sealed class HowItWorksWindow : Window
     }
 
     /// <summary>Yuvarlak köşeli, sistem görünümü olmayan düğme şablonu (üzerine gelince hafif aydınlanır).</summary>
-    private static ControlTemplate PillTemplate(double radius)
+    internal static ControlTemplate PillTemplate(double radius)
     {
         var t = new ControlTemplate(typeof(Button));
         var border = new FrameworkElementFactory(typeof(Border), "B");
