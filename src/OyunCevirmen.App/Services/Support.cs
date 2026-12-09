@@ -131,26 +131,31 @@ public sealed class Updater
         if (_manager is not null) return _manager;
         var repo = UpdateConfig.Repository;
         if (string.IsNullOrWhiteSpace(repo)) return null;
-        _manager = new UpdateManager(new GithubSource(repo, accessToken: null, prerelease: false));
+        // GitHub API'si (GithubSource) aynı internet bağlantısına saatte 60 sorgu tanır; yurt, internet kafe gibi ortak
+        // bağlantılarda kolayca dolar ("rate limit exceeded"). Bunun yerine son sürümün dosyaları doğrudan indirme
+        // adresinden okunur (github.com/.../releases/latest/download/releases.win.json): sorgu sınırı yoktur.
+        var path = RepoPath(repo);
+        _manager = path is null
+            ? new UpdateManager(new GithubSource(repo, accessToken: null, prerelease: false))
+            : new UpdateManager(new Velopack.Sources.SimpleWebSource($"https://github.com/{path}/releases/latest/download/"));
         return _manager;
     }
 
+    // Yönlendirme izlenmez: yanıtın "Location" başlığındaki sürüm etiketi yeterlidir, sayfa indirilmez.
     private static readonly System.Net.Http.HttpClient Http = CreateHttp();
-    private string? _etag;
     private bool _probeNewer;
 
     private static System.Net.Http.HttpClient CreateHttp()
     {
-        var h = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        var h = new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15) };
         h.DefaultRequestHeaders.UserAgent.ParseAdd("OyunCevirmen");
-        h.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return h;
     }
 
     /// <summary>
-    /// GitHub'da daha yeni bir sürüm yayınlandı mı? Çok hafif bir yoklamadır: son yanıtın etiketi (ETag) gönderilir;
-    /// sürüm değişmediyse GitHub içeriksiz "değişmedi" (304) yanıtı verir ve bu istek sorgu sınırından düşülmez.
-    /// Yeni sürüm görülürse asıl denetim ve indirme <see cref="CheckAndDownloadAsync"/> ile yapılır.
+    /// GitHub'da daha yeni bir sürüm yayınlandı mı? Çok hafif bir yoklamadır: github.com/.../releases/latest adresine
+    /// gövdesiz (HEAD) istek atılır ve yönlendirdiği sürüm etiketine bakılır. GitHub API'si kullanılmaz, sorgu sınırı
+    /// yoktur. Yeni sürüm görülürse asıl denetim ve indirme <see cref="CheckAndDownloadAsync"/> ile yapılır.
     /// </summary>
     public async Task<bool> HasNewReleaseAsync()
     {
@@ -158,14 +163,8 @@ public sealed class Updater
         if (m is null || !m.IsInstalled) return false;
         var path = RepoPath(UpdateConfig.Repository);
         if (path is null) return false;
-        using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, $"https://api.github.com/repos/{path}/releases/latest");
-        if (_etag is not null) req.Headers.TryAddWithoutValidation("If-None-Match", _etag);
-        using var res = await Http.SendAsync(req);
-        if (res.StatusCode == System.Net.HttpStatusCode.NotModified) return _probeNewer;
-        if (!res.IsSuccessStatusCode) return false;
-        _etag = res.Headers.ETag?.ToString();
-        using var doc = System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync());
-        var tag = doc.RootElement.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
+        var tag = await LatestTagAsync(path);
+        if (tag is null) return _probeNewer;
         _probeNewer = IsNewer(tag, CurrentVersion);
         var announced = _probeNewer ? tag.TrimStart('v', 'V') : null;
         if (announced != AnnouncedVersion)
@@ -174,6 +173,16 @@ public sealed class Updater
             Changed?.Invoke();
         }
         return _probeNewer;
+    }
+
+    /// <summary>github.com/sahip/depo/releases/latest'in yönlendirdiği sürüm etiketi ("v1.0.5"); alınamazsa null.</summary>
+    public static async Task<string?> LatestTagAsync(string repoPath)
+    {
+        using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Head, $"https://github.com/{repoPath}/releases/latest");
+        using var res = await Http.SendAsync(req);
+        var location = res.Headers.Location?.ToString() ?? "";
+        int at = location.LastIndexOf("/tag/", StringComparison.Ordinal);
+        return at < 0 ? null : Uri.UnescapeDataString(location[(at + 5)..]);
     }
 
     /// <summary>"v1.0.5" etiketi şu anki sürümden yeni mi?</summary>

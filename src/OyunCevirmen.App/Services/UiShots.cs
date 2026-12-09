@@ -268,6 +268,28 @@ public static class UiShots
         return app.Run();
     }
 
+    /// <summary>--updatetest dosya: güncellemenin API'siz yoklamasını ve sürüm listesini gerçek GitHub'dan okur.</summary>
+    public static int UpdateSourceTest(string[] args)
+    {
+        int i = Array.IndexOf(args, "--updatetest");
+        var outPath = i + 1 < args.Length ? args[i + 1] : "updatetest.txt";
+        var sb = new System.Text.StringBuilder();
+        try
+        {
+            const string repo = "ozzinvincible/oyuncevirmen";
+            var tag = Updater.LatestTagAsync(repo).GetAwaiter().GetResult();
+            sb.AppendLine($"son etiket: {tag}");
+            sb.AppendLine($"1.0.4'ten yeni mi: {Updater.IsNewer(tag ?? "", "1.0.4")}, 1.0.5'ten yeni mi: {Updater.IsNewer(tag ?? "", "1.0.5")}");
+            sb.AppendLine($"depo yolu: {Updater.RepoPath("https://github.com/ozzinvincible/oyuncevirmen")}");
+            var src = new Velopack.Sources.SimpleWebSource($"https://github.com/{repo}/releases/latest/download/");
+            var feed = src.GetReleaseFeed(new TestVelopackLogger(), "OyunCevirmen", "win", null, null).GetAwaiter().GetResult();
+            foreach (var a in feed.Assets) sb.AppendLine($"paket: {a.FileName} {a.Version} {a.Type} {a.Size:N0} bayt");
+        }
+        catch (Exception e) { sb.AppendLine("HATA: " + e); }
+        File.WriteAllText(outPath, sb.ToString());
+        return 0;
+    }
+
     public static int CenterTest(string[] args)
     {
         int i = Array.IndexOf(args, "--centertest");
@@ -541,3 +563,8 @@ public static class UiShots
     }
 }
 #endif
+
+internal sealed class TestVelopackLogger : Velopack.Logging.IVelopackLogger
+{
+    public void Log(Velopack.Logging.VelopackLogLevel level, string? message, Exception? exception) { }
+}
