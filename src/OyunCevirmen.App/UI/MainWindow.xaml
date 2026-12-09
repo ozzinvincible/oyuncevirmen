@@ -1124,8 +1124,14 @@
                         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Note}" Margin="0,2,0,12"
                                    Text="Önceden çevrilmiş oyun yamaları. Ekrandaki cümle yamada varsa yapay zekâ beklenmeden anında gösterilir. Yamalar kendiliğinden indirilir ve güncel tutulur." />
                         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                            <Button x:Name="SyncPacksButton" HorizontalAlignment="Stretch" Padding="12,9" FontWeight="SemiBold"
-                                    Style="{StaticResource PrimaryButton}" Content="Yamaları Tara ve Güncelle" Click="SyncPacks_Click" />
+                            <Button x:Name="SyncPacksButton" HorizontalAlignment="Stretch" Padding="12,10" FontWeight="SemiBold" Foreground="White"
+                                    Style="{StaticResource PressButton}" ui:Nav.Radius="11" BorderBrush="{DynamicResource ThemeAccent55}" Background="{DynamicResource ThemeHeroBrush}"
+                                    Click="SyncPacks_Click">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <TextBlock Style="{StaticResource Glyph}" FontSize="14" Text="&#xE895;" VerticalAlignment="Center" />
+                                    <TextBlock Text="Yamaları Tara ve Güncelle" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                </StackPanel>
+                            </Button>
                             <ProgressBar x:Name="PackSyncBar" Height="4" Margin="0,6,0,0" Minimum="0" Maximum="100" Visibility="Collapsed" />
                             <TextBlock x:Name="PackSyncText" Style="{StaticResource Note}" Margin="0,6,0,0" TextWrapping="Wrap" />
                         </StackPanel>

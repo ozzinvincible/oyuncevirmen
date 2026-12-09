@@ -24,6 +24,8 @@ public static class Program
             return UiShots.RemotePlayTest(args);
         if (args.Contains("--updatecardtest"))
             return UiShots.UpdateCardTest(args);
+        if (args.Contains("--packsynctest"))
+            return UiShots.PackSyncTest(args);
         if (args.Contains("--packbadgetest"))
             return UiShots.PackBadgeTest(args);
         if (args.Contains("--updatetest"))

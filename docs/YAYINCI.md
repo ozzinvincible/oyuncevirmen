@@ -1,4 +1,4 @@
-# Yayıncı rehberi — uygulamayı yayınlamak, güncellemek ve hesap sistemini açmak
+﻿# Yayıncı rehberi — uygulamayı yayınlamak, güncellemek ve hesap sistemini açmak
 
 Bu belge uygulamayı **dağıtan kişi** içindir (kullanıcı rehberi: [`rehber.html`](rehber.html)).
 Üç bölüm var: GitHub'da yayınlama ve güncelleme, hesap sistemi (Supabase + Google ile giriş), isteğe bağlı işler.
@@ -203,8 +203,8 @@ Oyun Çevirmen AGPL-3.0 ile dağıtılır (depo kökünde `LICENSE`). Sebep: PS5
 taşındı. Sonuç: uygulamayı dağıttığınız herkes kaynak koduna erişebilmeli. GitHub deposunun herkese açık olması ve
 sürüm notlarında depo bağlantısının bulunması bunu karşılar. Değiştirilmiş sürüm dağıtırsanız değişiklikleri de yayımlayın.
 
-Uygulama GameTranslator'dan kod içermez. Yalnızca onun açık paket biçimini (normalleştirilmiş metnin SHA-256 özeti)
-okuyabilir.
+Uygulama GameTranslator'dan kod içermez. Hazır yamalar aynı açık biçimi (normalleştirilmiş metnin SHA-256 özeti)
+kullanır.
 
 Kullanılan bileşenlerin lisansları Hakkında sekmesinde listelenir:
 
@@ -232,3 +232,17 @@ uygulaması planlandı (5. aşama).
 
 PC tarafı hazır: ikinci ekran sunucusunun `/api/durum` ucu her çeviriyi ekrandaki konumuyla birlikte verir.
 TV uygulaması bunları "diğer uygulamaların üzerinde göster" izniyle HDMI görüntüsünün üstüne çizecek.
+
+## Hazır yama yayınlamak
+
+Hazır yamalar ayrı bir depoda durur: <https://github.com/ozzinvincible/oyuncevirmen-yamalar>. Uygulama yama listesini
+(`katalog.json`) açılışta ve 6 saatte bir okur; yeni ya da değişen yamaları kendiliğinden indirir (oyun sırasında indirmez).
+Kullanıcı **Hazır Yamalar → Yamaları Tara ve Güncelle** ile hemen de alabilir.
+
+1. Yama dosyasını (`<oyun-kimligi>.json.gz`, biçim 2) o deponun `yamalar/` klasörüne koyun: GitHub sitesinde
+   **Add file → Upload files**, ya da yerel klonda dosyayı kopyalayıp `git push`.
+2. **Yamaları yayınla** iş akışı birkaç dakikada `katalog.json`'ı hazırlar ve yamaları `yamalar` sürümüne yükler.
+3. Doğrulama: `https://github.com/ozzinvincible/oyuncevirmen-yamalar/releases/download/yamalar/katalog.json`.
+
+Yamayı güncellemek için aynı adla yeni dosyayı koyun; kaldırmak için dosyayı silin (kullanıcılardan da silinir).
+`pool-` ile başlayan dosyalar ana yamaya eklenen ek satır havuzlarıdır.

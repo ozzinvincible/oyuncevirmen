@@ -248,6 +248,7 @@ public static class UiShots
                 var c = new AppController(app.Dispatcher) { QuietStart = true };
                 c.Initialize();
                 AuthService.SessionPath = Path.Combine(Path.GetTempPath(), "oc-uishot.dat");
+                UI.ThemeManager.Apply(Core.Settings.Themes.Resolve(c.Settings.Theme));
                 c.Access = new AccessManager(c, app.Dispatcher);
                 var w = new MainWindow(c) { Left = -3000, Top = 0, ShowActivated = false, Width = 1400, Height = 950 };
                 w.Show();
@@ -257,6 +258,17 @@ public static class UiShots
                     await Task.Run(() => c.Packs.Load(gta.Path, Array.Empty<string>()));
                     typeof(MainWindow).GetMethod("RefreshHome", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, null);
                     await Task.Delay(300);
+                }
+                if (args.Contains("--yamalar"))
+                {
+                    await c.SyncPacksAsync(manual: true);
+                    w.SelectTab("profil");
+                    await Task.Delay(800);
+                    Save(w, Path.Combine(dir, "yamalar.png"));
+                    var btn = (System.Windows.Controls.Button)w.FindName("SyncPacksButton");
+                    File.WriteAllText(Path.Combine(dir, "dugme.txt"), $"bg={btn.Background} enabled={btn.IsEnabled} visible={btn.IsVisible} size={btn.ActualWidth}x{btn.ActualHeight} opacity={btn.Opacity}");
+                    app.Shutdown();
+                    return;
                 }
                 c.Updater.PreviewForTest("1.0.4", null, announceOnly: true);
                 await Task.Delay(500);
@@ -425,6 +437,29 @@ public static class UiShots
             app.Shutdown();
         };
         return app.Run();
+    }
+
+    /// <summary>--packsynctest klasör: yama deposundan klasöre iki kez eşitler (ikincisi "güncel" demeli), sonucu yazar.</summary>
+    public static int PackSyncTest(string[] args)
+    {
+        int i = Array.IndexOf(args, "--packsynctest");
+        var dir = i + 1 < args.Length ? args[i + 1] : "yama-deneme";
+        var sb = new System.Text.StringBuilder();
+        try
+        {
+            var store = new PackStore(dir);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var r1 = store.SyncAsync(null, CancellationToken.None).GetAwaiter().GetResult();
+            sb.AppendLine($"1. eşitleme ({clock.ElapsedMilliseconds} ms): ok={r1.Ok} yeni={r1.Added.Count} güncellenen={r1.Updated.Count} :: {r1.Message}");
+            clock.Restart();
+            var r2 = store.SyncAsync(null, CancellationToken.None).GetAwaiter().GetResult();
+            sb.AppendLine($"2. eşitleme ({clock.ElapsedMilliseconds} ms): ok={r2.Ok} değişti={r2.Changed} :: {r2.Message}");
+            foreach (var p in Core.Translation.PackCatalog.Scan([(dir, "deneme")]))
+                sb.AppendLine($"  {p.Id} | {p.Title} | {p.SizeText}");
+        }
+        catch (Exception e) { sb.AppendLine("HATA: " + e); }
+        File.WriteAllText(Path.Combine(dir, "sonuc.txt"), sb.ToString());
+        return 0;
     }
 
     /// <summary>--packbadgetest dosya.png: her hazır yamanın "Hazır yama" etiketli, ikonlu altyazı kutusunu ve ayrı pencereyi çizer.</summary>
