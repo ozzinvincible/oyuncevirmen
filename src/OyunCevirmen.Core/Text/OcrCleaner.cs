@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 
 namespace OyunCevirmen.Core.Text;
 
@@ -62,6 +62,56 @@ public static partial class OcrCleaner
         if (text.Count(char.IsLetter) < 2) return false;
         return text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Any(w => w.Count(char.IsLetter) >= 2);
     }
+
+    /// <summary>
+    /// Okumadaki bozuk görünen sözcük sayısı: ünlüsüz ("xq", "php"), İngilizcede olmayan harfli ("eiäiii"), üç aynı harf
+    /// arka arkaya ("iii"), "u"suz q ("oqcadh"), tek başına a/i/o dışı harf. Kısaltma ve ünlemler bozuk sayılmaz.
+    /// </summary>
+    public static int NoiseCount(string text) => LetterWords(text).Count(IsImplausible);
+
+    /// <summary>
+    /// Kısa (en çok beş sözcüklü) bir okumanın yarısı ya da fazlası bozuksa bu, yazı değil OCR çöpüdür
+    /// ("tin m", "æ iffi", "Php!oqcaDh the"): çevrilmez.
+    /// </summary>
+    public static bool LooksLikeJunk(string text)
+    {
+        var words = LetterWords(text);
+        if (words.Count == 0) return true;
+        if (words.Count > 5) return false;
+        return words.Count(IsImplausible) * 2 >= words.Count;
+    }
+
+    private static List<string> LetterWords(string text) =>
+        WordSplit().Split(text)
+            .Select(w => w.Trim('\'', '’', '-', '.'))
+            .Where(w => w.Any(char.IsLetter))
+            .ToList();
+
+    private static bool IsImplausible(string word)
+    {
+        if (word.Any(c => char.IsLetter(c) && c > 'z')) return true;
+        if (word.Any(char.IsDigit)) return true;
+        var lower = word.ToLowerInvariant();
+        if (lower.Length == 1) return lower is not ("a" or "i" or "o");
+        if (Abbreviations.Contains(lower)) return false;
+        // Kısa, tümü büyük harf: kısaltma (HP, XP, GPS, NPC).
+        if (word.Length <= 5 && word.All(c => !char.IsLetter(c) || char.IsUpper(c))) return false;
+        if (!lower.Any(c => "aeiouy".Contains(c))) return true;
+        for (int i = 2; i < lower.Length; i++)
+            if (char.IsLetter(lower[i]) && lower[i] == lower[i - 1] && lower[i] == lower[i - 2]) return true;
+        for (int i = 0; i < lower.Length; i++)
+            if (lower[i] == 'q' && (i + 1 >= lower.Length || lower[i + 1] != 'u')) return true;
+        return false;
+    }
+
+    private static readonly HashSet<string> Abbreviations = new()
+    {
+        "mr", "mrs", "ms", "dr", "st", "jr", "sr", "vs", "lvl", "hp", "mp", "xp", "km", "kg", "cm", "mm", "pts", "hrs",
+        "hmm", "hm", "shh", "sh", "psst", "brr", "mhm", "tsk", "pfft", "nth", "lb", "lbs", "ft", "mph", "tv", "pc", "gps",
+    };
+
+    [GeneratedRegex(@"[\s!?,;:/()\[\]""…]+")]
+    private static partial Regex WordSplit();
 
     /// <summary>Tek başına kumanda/klavye ipucu satırı mı ("[E]", "(X) Select", "Hold F").</summary>
     public static bool IsButtonPrompt(string text)

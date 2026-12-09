@@ -922,6 +922,7 @@ public sealed class AppController : IDisposable
     {
         var scheduler = new ReadScheduler();
         var stabilizer = new SubtitleStabilizer();
+        var timing = new LiveTiming();
         Speculation? spec = null;
         string captureMode = "";
         long seq = 0, shownSeq = 0;
@@ -938,6 +939,7 @@ public sealed class AppController : IDisposable
         while (!ct.IsCancellationRequested)
         {
             var started = DateTime.UtcNow;
+            if (timing.TakeSummary(started) is { } speed) Log.Info($"Canlı altyazı hızı (son 1 dk): {speed}.");
             try
             {
                 var target = ResolveTarget(out var error);
@@ -959,12 +961,15 @@ public sealed class AppController : IDisposable
                 }
                 if (scheduler.ShouldRead(frame.Signature()))
                 {
+                    var readClock = System.Diagnostics.Stopwatch.StartNew();
                     var reading = await ReadAsync(frame, ct);
+                    timing.AddRead(readClock.Elapsed);
                     var lines = reading.Lines
                         .Select(l => l with { Text = OcrCleaner.CleanLine(l.Text) })
                         .Where(l => OcrCleaner.IsWords(l.Text) && !OcrCleaner.IsButtonPrompt(l.Text))
                         .OrderBy(l => l.Box.Top)
                         .ToList();
+                    lines = ScreenGrouper.DropStrayLines(lines).ToList();
                     lastText = string.Join("\n", ScreenGrouper.Paragraphs(lines.Select(l => l.Text)));
                     lastBox = null;
                     if (lines.Count > 0)
@@ -986,7 +991,15 @@ public sealed class AppController : IDisposable
                         var box = textBox;
                         double myLh = lh;
                         clearPending = false;
-                        void Show(TranslationUpdate u) => _ui.InvokeAsync(() =>
+                        var translateClock = System.Diagnostics.Stopwatch.StartNew();
+                        int timed = 0;
+                        void Show(TranslationUpdate u)
+                        {
+                            if (Interlocked.Exchange(ref timed, 1) == 0)
+                                timing.AddTranslation(translateClock.Elapsed, u.Origin is TranslationOrigin.Cache or TranslationOrigin.Pack);
+                            ShowOnUi(u);
+                        }
+                        void ShowOnUi(TranslationUpdate u) => _ui.InvokeAsync(() =>
                         {
                             if (ct.IsCancellationRequested || mySeq < shownSeq) return;
                             shownSeq = mySeq;
@@ -1002,7 +1015,6 @@ public sealed class AppController : IDisposable
                         var reuse = spec is not null && spec.Key == TextMatch.Normalize(source) ? spec : null;
                         if (reuse is null) spec?.Cancel();
                         spec = null;
-                        var translateClock = System.Diagnostics.Stopwatch.StartNew();
                         _ = Task.Run(async () =>
                         {
                             try

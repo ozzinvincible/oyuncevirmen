@@ -22,6 +22,8 @@ public static class Program
             return UiShots.Run(args);
         if (args.Contains("--rptest"))
             return UiShots.RemotePlayTest(args);
+        if (args.Contains("--centertest"))
+            return UiShots.CenterTest(args);
         if (args.Contains("--subwintest"))
             return UiShots.SubtitleWindowTest(args);
         if (args.Contains("--livetest"))
@@ -97,6 +99,7 @@ public sealed class App : Application
         _controller.Games = new GameDetector(_controller, Dispatcher);
         _controller.Games.Start();
 
+        UI.ScreenCenter.Register();
         _main = new MainWindow(_controller);
         CreateTray();
 

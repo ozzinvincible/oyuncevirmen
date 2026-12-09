@@ -261,16 +261,24 @@ public static class ScreenCapture
     public static WindowInfo? FindWindow(string titlePart)
     {
         if (string.IsNullOrWhiteSpace(titlePart)) return null;
-        var all = ListWindows();
+        // Tarayıcı sekmesi başlığında "chiaki-ng" ya da "Remote Play" geçebilir (ör. GitHub sayfası): o pencere konsol değildir.
+        var all = ListWindows().Where(x => !Browsers.Contains(x.Process)).ToList();
         return all.FirstOrDefault(w => w.Title.Equals(titlePart, StringComparison.OrdinalIgnoreCase))
             ?? all.FirstOrDefault(w => w.Title.Contains(titlePart, StringComparison.OrdinalIgnoreCase))
             ?? all.FirstOrDefault(w => w.Process.Equals(titlePart, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>PS5 Remote Play, chiaki-ng ya da yakalama kartı penceresi bul.</summary>
+    private static readonly HashSet<string> Browsers = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "chrome", "msedge", "firefox", "opera", "opera_gx", "brave", "vivaldi", "arc", "iexplore", "explorer", "Code", "devenv",
+        "Discord", "OyunCevirmen",
+    };
+
     public static WindowInfo? FindConsoleWindow()
     {
-        var all = ListWindows();
+        // Tarayıcı sekmesi başlığında "chiaki-ng" ya da "Remote Play" geçebilir (ör. GitHub sayfası): o pencere konsol değildir.
+        var all = ListWindows().Where(x => !Browsers.Contains(x.Process)).ToList();
         foreach (var hint in ConsoleWindowHints)
         {
             // Aynı programın birden çok penceresi olabilir (ör. chiaki-ng'de konsol listesi + yayın penceresi):

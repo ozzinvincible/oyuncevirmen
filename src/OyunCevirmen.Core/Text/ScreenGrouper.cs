@@ -1,4 +1,4 @@
-namespace OyunCevirmen.Core.Text;
+﻿namespace OyunCevirmen.Core.Text;
 
 /// <summary>Ekrandaki bir yazı grubu (menü, görev kutusu, altyazı...).</summary>
 public sealed record TextGroup(IReadOnlyList<string> Paragraphs, TextBox Box, double LineHeight)
@@ -85,6 +85,28 @@ public static class ScreenGrouper
                 result.Add(line);
         }
         return result;
+    }
+
+    /// <summary>
+    /// Altyazı alanında konuşmalı diyaloğun yanında başka bir yazı da varsa (GTA'da "Photograph the Dimez." görev
+    /// yazısı) onu ayıklar: satırlar araya boşluk girince bloklara ayrılır; bloklardan biri "Ad: …" ile başlıyorsa
+    /// konuşmacısız kısa bloklar (en çok dört sözcük) diyaloğa eklenmez. Satırlar yukarıdan aşağı sıralı olmalı.
+    /// </summary>
+    public static IReadOnlyList<OcrLine> DropStrayLines(IReadOnlyList<OcrLine> lines)
+    {
+        if (lines.Count < 2) return lines;
+        double h = lines.Select(l => l.Box.Height).OrderBy(x => x).ElementAt(lines.Count / 2);
+        var blocks = new List<List<OcrLine>> { new() { lines[0] } };
+        for (int i = 1; i < lines.Count; i++)
+        {
+            if (lines[i].Box.Top - lines[i - 1].Box.Bottom > h * 0.9) blocks.Add(new());
+            blocks[^1].Add(lines[i]);
+        }
+        if (blocks.Count < 2) return lines;
+        bool IsDialogue(List<OcrLine> b) => Speaker.Split(b[0].Text).Name is not null;
+        if (!blocks.Any(IsDialogue)) return lines;
+        int Words(List<OcrLine> b) => b.Sum(l => l.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length);
+        return blocks.Where(b => IsDialogue(b) || Words(b) > 4).SelectMany(b => b).ToList();
     }
 
     private static bool StartsNew(string previous, string line)

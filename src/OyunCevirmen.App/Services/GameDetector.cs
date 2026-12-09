@@ -49,7 +49,7 @@ public sealed class GameDetector : IDisposable
         var s = _c.Settings;
         if (!s.AutoDetectGame) return;
         // PS5 oynanırken oyun konsolda: bilgisayarda öndeki program (RGB aracı, tarayıcı...) oyun sanılmasın.
-        if (_c.RemotePlay.Streaming) { _candidate = null; return; }
+        if (_c.RemotePlay.Streaming) { _candidate = null; UseConsoleProfile(); return; }
         try
         {
             var hwnd = Win32.GetForegroundWindow();
@@ -58,6 +58,8 @@ public sealed class GameDetector : IDisposable
             if (pid == 0 || pid == Environment.ProcessId) return;
             var (name, path, product) = Describe(pid);
             if (string.IsNullOrEmpty(name)) return;
+            // Dışarıdan açılmış chiaki-ng / PS Remote Play öndeyse oyun konsolda: PS5 profili.
+            if (GameDetection.IsConsoleStreamer(name)) { _candidate = null; UseConsoleProfile(); return; }
 
             // Kısa alt-tab'lerde profil oynamasın: aynı program iki kontrol üst üste öndeyse karar ver.
             if (!string.Equals(_candidate, name, StringComparison.OrdinalIgnoreCase)) { _candidate = name; _candidateTicks = 1; return; }
@@ -86,6 +88,21 @@ public sealed class GameDetector : IDisposable
         catch (Exception e)
         {
             Log.Error("Oyun algılama", e);
+        }
+    }
+
+    private void UseConsoleProfile()
+    {
+        var s = _c.Settings;
+        if (s.ActiveProfileId != GameDetection.ConsoleProfileId)
+        {
+            GameDetection.EnsureConsoleProfile(s);
+            _c.SwitchProfile(GameDetection.ConsoleProfileId);
+        }
+        if (CurrentGame != "PS5")
+        {
+            CurrentGame = "PS5";
+            Changed?.Invoke();
         }
     }
 

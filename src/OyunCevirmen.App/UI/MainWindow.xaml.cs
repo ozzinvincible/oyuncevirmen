@@ -34,6 +34,15 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = _c.Settings;
 
+        // Pencere her görünür olduğunda (tepsiden, alan seçiminden dönünce) ve görev çubuğundan geri açılınca ekranın ortasında.
+        IsVisibleChanged += (_, e) => { if (e.NewValue is true && IsLoaded) ScreenCenter.CenterWhenShown(this); };
+        var lastState = WindowState;
+        StateChanged += (_, _) =>
+        {
+            if (lastState == WindowState.Minimized && WindowState == WindowState.Normal) ScreenCenter.CenterWhenShown(this);
+            lastState = WindowState;
+        };
+
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
         _saveTimer.Tick += (_, _) =>
         {
@@ -272,14 +281,26 @@ public partial class MainWindow : Window
         double fontSize = Math.Clamp(s.BarFontSize * 0.8 * st.Scale, 10, 90);
         double maxWidth = Math.Max(120, width * Math.Clamp(st.MaxWidthPercent, 20, 100) / 100.0);
         bool showSource = s.ShowSourceInBar;
-        // Ayrı altyazı penceresi açıksa önizleme onun yazı boyutunu, arka planını ve İngilizce satırını gösterir.
+        // Ayrı altyazı penceresi açıksa önizleme, o pencerenin küçültülmüş birebir kopyasıdır: aynı oran, aynı yazı
+        // boyutu, aynı satır kırılması, aynı stil (konuşan adı rengi, kenarlık, gölge).
         if (s.SubtitleWindow.Enabled)
         {
-            var w = s.SubtitleWindow;
-            st = st.Clone();
-            st.BackgroundOpacity = Math.Clamp(w.BackgroundOpacity, 0, 100);
-            fontSize = Math.Clamp(w.FontSize * 0.8, 10, 112);
-            showSource = w.ShowSource;
+            var dip = SubtitleWindow.DipSize(s.SubtitleWindow);
+            var board = new SubtitleBoard { Width = dip.Width, Height = dip.Height };
+            board.ApplyStyle(s);
+            board.SetText("", PreviewText, s.SubtitleWindow.ShowSource ? PreviewSource : "");
+            var frame = new Border
+            {
+                Child = new Viewbox { Stretch = Stretch.Uniform, Child = board },
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x70, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                ToolTip = $"Ayrı altyazı penceresi ({s.SubtitleWindow.Width}×{s.SubtitleWindow.Height}) küçültülmüş hâli",
+            };
+            SubPreviewArea.Children.Clear();
+            SubPreviewArea.Children.Add(frame);
+            // Viewbox ölçüyü sonradan bildiği için yazıyı yerleşimden sonra sığdır.
+            board.Loaded += (_, _) => board.Fit();
+            return;
         }
         var bubble = SubtitleVisual.Build(st, PreviewText, showSource ? PreviewSource : null, fontSize, maxWidth);
         bubble.VerticalAlignment = VerticalAlignment.Bottom;
@@ -428,7 +449,7 @@ public partial class MainWindow : Window
     private async void SignOut_Click(object sender, RoutedEventArgs e)
     {
         if (_c.Access is null) return;
-        if (MessageBox.Show("Hesaptan çıkış yapılsın mı?", "Oyun Çevirmen", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, "Hesaptan çıkış yapılsın mı?", "Oyun Çevirmen", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         await _c.Access.SignOutAsync();
         RefreshAccount();
         // Hesap zorunlu: yeniden giriş yapılmazsa uygulama kapanır.
@@ -1239,7 +1260,7 @@ public partial class MainWindow : Window
     {
         var p = SelectedProfile;
         if (p is null || _c.Settings.Profiles.Count <= 1) return;
-        if (MessageBox.Show($"'{p.Name}' profili silinsin mi?", "Oyun Çevirmen", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, $"'{p.Name}' profili silinsin mi?", "Oyun Çevirmen", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         _c.Settings.Profiles.Remove(p);
         // Algılanmış bir oyunun profili silindiyse o oyun için yeniden profil açılmasın.
         foreach (var proc in p.Processes)

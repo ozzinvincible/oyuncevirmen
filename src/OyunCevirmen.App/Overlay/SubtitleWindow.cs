@@ -26,9 +26,8 @@ public sealed class SubtitleWindow : Window
     private readonly Func<AppSettings> _settings;
     private readonly SubtitleHub _hub;
     private readonly Func<bool> _isActive;
-    private readonly Border _panel;
-    private readonly StackPanel _stack;
-    private readonly TextBlock _prev, _main, _source, _hint;
+    private readonly SubtitleBoard _panel;
+    private readonly TextBlock _hint;
     private readonly Rectangle _frame;
     private readonly WindowChrome _chrome;
     private IntPtr _hwnd;
@@ -72,10 +71,7 @@ public sealed class SubtitleWindow : Window
         };
         WindowChrome.SetWindowChrome(this, _chrome);
 
-        _prev = new TextBlock { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Opacity = 0.45, Margin = new Thickness(0, 0, 0, 6) };
-        _main = new TextBlock { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, FontWeight = FontWeights.SemiBold };
-        _source = new TextBlock { TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Opacity = 0.6, Margin = new Thickness(0, 6, 0, 0) };
-        _stack = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { _prev, _main, _source } };
+        _panel = new SubtitleBoard();
         _hint = new TextBlock
         {
             Text = "ALTYAZI PENCERESİ · sürükleyip istediğiniz ekrana bırakın, kenarlarından boyutlandırın · bitince çift tıklayın",
@@ -89,11 +85,10 @@ public sealed class SubtitleWindow : Window
             IsHitTestVisible = false,
         };
         var grid = new Grid();
-        grid.Children.Add(new Border { Padding = new Thickness(24, 14, 24, 14), Child = _stack });
+        grid.Children.Add(_panel);
         grid.Children.Add(_frame);
         grid.Children.Add(_hint);
-        _panel = new Border { Child = grid };
-        Content = _panel;
+        Content = grid;
 
         MouseLeftButtonDown += (_, e) =>
         {
@@ -101,7 +96,6 @@ public sealed class SubtitleWindow : Window
             if (e.ClickCount == 2) { SetEditing(false); Placed?.Invoke(); return; }
             try { DragMove(); } catch (InvalidOperationException) { }
         };
-        SizeChanged += (_, _) => Fit();
         DpiChanged += (_, _) =>
         {
             // Monitörler arası DPI farkı: WPF pencereyi kendi önerdiği boyuta getirir; kullanıcı sürüklemiyorsa kayıtlı yere geri koy.
@@ -170,6 +164,24 @@ public sealed class SubtitleWindow : Window
         return r;
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr MonitorFromRect(ref RECT rect, uint flags);
+    [System.Runtime.InteropServices.DllImport("shcore.dll")] private static extern int GetDpiForMonitor(IntPtr monitor, int type, out uint dpiX, out uint dpiY);
+
+    /// <summary>Pencerenin ekrandaki boyutu, WPF birimiyle (o ekranın ölçeğine göre). Önizleme bu oranda çizilir.</summary>
+    public static Size DipSize(SubtitleWindowSettings s)
+    {
+        var r = EnsurePlacement(s);
+        double scale = 1;
+        try
+        {
+            var mon = MonitorFromRect(ref r, 2 /* MONITOR_DEFAULTTONEAREST */);
+            if (mon != IntPtr.Zero && GetDpiForMonitor(mon, 0, out var dx, out _) == 0 && dx > 0) scale = dx / 96.0;
+        }
+        catch (DllNotFoundException) { }
+        catch (EntryPointNotFoundException) { }
+        return new Size(Math.Max(1, r.Width / scale), Math.Max(1, r.Height / scale));
+    }
+
     public void ApplyPlacement()
     {
         if (_hwnd == IntPtr.Zero) return;
@@ -194,22 +206,7 @@ public sealed class SubtitleWindow : Window
     }
 
     /// <summary>Renk, saydamlık ve yazı ayarlarını yeniden uygular.</summary>
-    public void ApplyStyle()
-    {
-        var s = _settings();
-        var w = s.SubtitleWindow;
-        var st = s.Subtitle ?? new SubtitleStyle();
-        var bg = ParseColor(st.BackgroundColor, Color.FromRgb(0x0E, 0x12, 0x18));
-        _panel.Background = new SolidColorBrush(Color.FromArgb((byte)Math.Round(Math.Clamp(w.BackgroundOpacity, 0, 100) * 2.55), bg.R, bg.G, bg.B));
-        var fg = new SolidColorBrush(ParseColor(st.TextColor, Colors.White));
-        var family = new FontFamily(string.IsNullOrWhiteSpace(st.FontFamily) ? s.FontFamily : st.FontFamily);
-        foreach (var t in new[] { _prev, _main, _source })
-        {
-            t.Foreground = fg;
-            t.FontFamily = family;
-        }
-        Fit();
-    }
+    public void ApplyStyle() => _panel.ApplyStyle(_settings());
 
     private void OnHubChanged() => Dispatcher.InvokeAsync(Update);
 
@@ -254,10 +251,6 @@ public sealed class SubtitleWindow : Window
             main = "Türkçe altyazı burada görünür";
             source = w.ShowSource ? "English subtitle appears here" : "";
         }
-        _prev.Text = prev;
-        _prev.Visibility = prev.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _source.Text = source;
-        _source.Visibility = w.ShowSource && source.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         // Aynı İngilizce cümlenin çevirisi parça parça ya da önce hızlı sonra kaliteli gelir: her parçada söndürüp
         // yeniden yakmak titreme yapar. Yalnızca yeni bir cümle gelince (ya da boş ekrandan sonra) yumuşak geçiş yapılır.
         bool changed = main != _shownMain;
@@ -265,38 +258,14 @@ public sealed class SubtitleWindow : Window
         // Çeviri kapalıyken bilgisayar ekranında boş zemin ya da eski altyazı kalmasın.
         bool hasLive = state.Mode == "altyazi" && state.Items.Count > 0;
         _panel.Visibility = _editing || _sample is not null || hasLive || _isActive() ? Visibility.Visible : Visibility.Hidden;
-        _main.Text = main;
+        _panel.SetText(prev, main, w.ShowSource ? source : "");
         _shownMain = main;
         _shownSource = source;
-        Fit();
         if (newLine && main.Length > 0 && !_editing)
         {
-            _main.Opacity = 0;
-            _main.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)));
+            _panel.MainElement.Opacity = 0;
+            _panel.MainElement.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(160)));
         }
     }
 
-    /// <summary>Yazı boyutu ayardaki değerdir; metin pencereye sığmıyorsa sığana kadar küçültülür.</summary>
-    private void Fit()
-    {
-        var w = _settings().SubtitleWindow;
-        double width = ActualWidth - 48, height = ActualHeight - 28;
-        if (width <= 0 || height <= 0) return;
-        double size = Math.Clamp(w.FontSize, SubtitleWindowSettings.MinFont, SubtitleWindowSettings.MaxFont);
-        for (int i = 0; i < 30; i++)
-        {
-            _main.FontSize = size;
-            _prev.FontSize = size * 0.62;
-            _source.FontSize = size * 0.5;
-            _stack.Measure(new Size(width, double.PositiveInfinity));
-            if (_stack.DesiredSize.Height <= height || size <= 12) break;
-            size *= 0.9;
-        }
-    }
-
-    private static Color ParseColor(string? hex, Color fallback)
-    {
-        try { return string.IsNullOrWhiteSpace(hex) ? fallback : (Color)ColorConverter.ConvertFromString(hex); }
-        catch (FormatException) { return fallback; }
-    }
 }

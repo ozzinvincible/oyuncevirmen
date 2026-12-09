@@ -82,7 +82,7 @@ public sealed class TranslationService
         {
             var src = sources[i].Trim();
             results[i] = new TranslationUpdate(i, src, src, TranslationOrigin.Unchanged);
-            if (!OcrCleaner.IsWords(src)) continue;
+            if (!OcrCleaner.IsWords(src) || OcrCleaner.LooksLikeJunk(src)) continue;
             // Zaten Türkçe olan yazı (ör. kendi arayüzümüz, Türkçe sohbet) çevrilmez; çevirmeye kalkmak bozar.
             if (s.TargetLanguage.StartsWith("tr", StringComparison.OrdinalIgnoreCase) && LooksTurkish(src)) continue;
 
@@ -223,6 +223,9 @@ public sealed class TranslationService
                 var body = batch[k];
                 var tr = translated[k]?.Trim() ?? "";
                 if (tr.Length == 0) continue;
+                // Model takılıp aynı harfi ya da sözcüğü yinelediyse ("eeeeeee…") çeviri gösterilmez, önbelleğe de yazılmaz.
+                // Hata sayılmaz: canlı döngü aynı satırı her karede yeniden çevirmeye kalkmasın.
+                if (OutputCheck.IsDegenerate(tr)) continue;
                 _cache.Put(profile, body, ctx.TargetLanguage, tr, q);
                 foreach (var i in work[body])
                 {

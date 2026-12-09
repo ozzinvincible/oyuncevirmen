@@ -231,6 +231,63 @@ public static class UiShots
     }
 
     /// <summary>
+    /// Ortalama denemesi: OyunCevirmen.exe --centertest sonuc.txt. Ana pencereyi, rehber kutusunu ve giriş penceresini
+    /// bilerek başka ekrana / kenara konmuş olarak açar; her biri ana ekranın ortasına (rehber: tamamına) geldi mi yazar.
+    /// </summary>
+    public static int CenterTest(string[] args)
+    {
+        int i = Array.IndexOf(args, "--centertest");
+        var outPath = i + 1 < args.Length ? args[i + 1] : "centertest.txt";
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Startup += async (_, _) =>
+        {
+            var log = new System.Text.StringBuilder();
+            try
+            {
+                UI.ScreenCenter.Register();
+                var area = UI.ScreenCenter.PrimaryWorkArea();
+                log.AppendLine($"ana ekran çalışma alanı: {area}");
+                string Check(Window w, string name, bool cover = false)
+                {
+                    var h = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+                    Native.Win32.GetWindowRect(h, out var r);
+                    var want = cover ? area : UI.ScreenCenter.CenteredIn(area, r.Width, r.Height);
+                    bool ok = Math.Abs(r.Left - want.Left) <= 2 && Math.Abs(r.Top - want.Top) <= 2;
+                    return $"{name}: {r}  beklenen {want}  {(ok ? "TAMAM" : "HATALI")}";
+                }
+                var c = new AppController(app.Dispatcher) { QuietStart = true };
+                c.Initialize();
+                var main = new UI.MainWindow(c) { WindowStartupLocation = WindowStartupLocation.Manual, Left = -1800, Top = 40, ShowActivated = false };
+                main.Show();
+                await Task.Delay(1500);
+                log.AppendLine(Check(main, "ana pencere (sol ekrana konmuştu)"));
+                main.WindowState = WindowState.Minimized;
+                await Task.Delay(400);
+                main.WindowState = WindowState.Normal;
+                await Task.Delay(800);
+                log.AppendLine(Check(main, "ana pencere (görev çubuğundan geri açıldı)"));
+                var help = new UI.HowItWorksWindow(main, Core.Help.HelpPath.Dubbing, "F10", "Ctrl+F10", "Ctrl+F9", wizard: true) { ShowActivated = false };
+                help.Show();
+                await Task.Delay(1200);
+                log.AppendLine(Check(help, "dublaj rehberi kutusu (ekranı kaplar)", cover: true));
+                help.Close();
+                var login = new LoginWindow(new AuthService("https://ornek.supabase.co", "ornek-anahtar-0123456789abcdef"), "deneme", false)
+                { WindowStartupLocation = WindowStartupLocation.Manual, Left = 3000, Top = 1500, ShowActivated = false, Topmost = false };
+                login.Show();
+                await Task.Delay(1200);
+                log.AppendLine(Check(login, "giriş penceresi (sağ alta konmuştu)"));
+                login.Close();
+                main.Close();
+                c.Dispose();
+            }
+            catch (Exception e) { log.AppendLine(e.ToString()); }
+            File.WriteAllText(outPath, log.ToString());
+            app.Shutdown();
+        };
+        return app.Run();
+    }
+
+    /// <summary>
     /// Ayrı altyazı penceresi denemesi: varsayılan yere (kasa ekranı / ikinci monitör) açılır mı, altyazıyı çizer mi,
     /// başka DPI'lı ekrana taşınınca boyutu korunur mu. Sonuç klasördeki sonuc.txt ve PNG'lere yazılır.
     /// </summary>
@@ -254,7 +311,9 @@ public static class UiShots
                 var c = new AppController(app.Dispatcher) { QuietStart = true };
                 c.Initialize();
                 foreach (var m in Capture.ScreenCapture.Monitors()) log.AppendLine($"monitör: {m.Name} @ {m.Bounds}");
-                c.Settings.SubtitleWindow = new Core.Settings.SubtitleWindowSettings { Enabled = true };
+                c.Settings.SubtitleWindow = new Core.Settings.SubtitleWindowSettings { Enabled = true, FontSize = 69, BackgroundOpacity = 85 };
+                // Kullanıcının seçtiği türden bir stil: kalın, siyah dış çizgi, gölge, konuşan adı mavi.
+                c.Settings.Subtitle = new Core.Settings.SubtitleStyle { Scale = 1.85, BackgroundOpacity = 0, Weight = Core.Settings.SubtitleWeight.Bold, Outline = 3, Shadow = true, ColorSpeaker = true, SpeakerColor = "#9AD7FF", Corner = 0 };
                 c.ApplySubtitleWindow();
                 await Task.Delay(900);
                 var win = c.SubtitleWin!;
@@ -264,10 +323,20 @@ public static class UiShots
                 log.AppendLine($"çeviri kapalıyken görünür mü: {win.ContentVisible} (beklenen False)");
                 c.Hub.Publish("altyazi", new[] { new Core.Server.SharedItem("Hold on, the sheriff is coming.", "Dayan, şerif geliyor. Atlara binin ve kasabadan hemen çıkın!", null, 0.035) });
                 await Task.Delay(500);
-                c.Hub.Publish("altyazi", new[] { new Core.Server.SharedItem("We ride at dawn.", "Şafakta yola çıkıyoruz.", null, 0.035) });
+                c.Hub.Publish("altyazi", new[] { new Core.Server.SharedItem("Arthur: We ride at dawn.", "Arthur: Şafakta yola çıkıyoruz, herkes atına binsin ve silahlarını hazırlasın.", null, 0.035) });
                 await Task.Delay(600);
                 log.AppendLine($"altyazı gelince görünür mü: {win.ContentVisible} (beklenen True)");
                 Save(win, Path.Combine(dir, "altyazi-penceresi.png"));
+                // Ayarlardaki önizleme: pencerenin küçültülmüş birebir kopyası olmalı.
+                var mw = new MainWindow(c) { Left = -3000, Top = 0, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual };
+                mw.Show();
+                await Task.Delay(1200);
+                mw.SelectTab("gorunum");
+                await Task.Delay(1200);
+                mw.SubPreviewArea.BringIntoView();
+                await Task.Delay(700);
+                Save(mw, Path.Combine(dir, "ayar-onizleme.png"));
+                mw.Close();
                 // Ana ekranın altına taşı (farklı DPI): boyut korunmalı.
                 var p = Capture.ScreenCapture.Monitors()[0].Bounds;
                 var s = c.Settings.SubtitleWindow;

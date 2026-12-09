@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Documents;
@@ -65,16 +65,12 @@ public sealed class HowItWorksWindow : Window
         ShowInTaskbar = false;
         Background = new SolidColorBrush(Color.FromArgb(0xC8, 0x05, 0x07, 0x0A));
         Title = "Nasıl çalışır?";
+        // Arkası karartılmış kutu ana ekranın tamamını kaplar, kart da tam ortasında durur (bkz. ScreenCenter).
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Left = owner.Left;
-        Top = owner.Top;
-        Width = owner.ActualWidth;
-        Height = owner.ActualHeight;
-        if (owner.WindowState == WindowState.Maximized)
-        {
-            var wa = SystemParameters.WorkArea;
-            (Left, Top, Width, Height) = (wa.Left, wa.Top, wa.Width, wa.Height);
-        }
+        var wa = SystemParameters.WorkArea;
+        (Left, Top, Width, Height) = (wa.Left, wa.Top, wa.Width, wa.Height);
+        SourceInitialized += (_, _) => ScreenCenter.Cover(this);
+        Loaded += (_, _) => ScreenCenter.Cover(this);
         _intro.Foreground = new SolidColorBrush(Muted);
         _counter.Foreground = new SolidColorBrush(Muted);
         _art.BorderBrush = new SolidColorBrush(Line);

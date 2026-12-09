@@ -1,4 +1,4 @@
-using OyunCevirmen.Core.Text;
+﻿using OyunCevirmen.Core.Text;
 
 namespace OyunCevirmen.Core.Pipeline;
 
@@ -25,6 +25,7 @@ public sealed class SubtitleStabilizer
     private string _candidate = "";
     private int _candidateCount;
     private string _sent = "";
+    private int _sentNoise;
     private int _emptyCount;
 
     public SubtitleStabilizer(double similarity = 0.85, int stableFrames = 2, int emptyFramesToClear = 3)
@@ -76,20 +77,47 @@ public sealed class SubtitleStabilizer
         if (!ready)
         {
             // Henüz kararlı değil ama çevrilecek gibi: önden çevrilebilir (bir sonraki karede onaylanınca hemen gösterilir).
-            if (_candidateCount == 1 && !TextMatch.IsSimilar(text, _sent, _similarity) && !TextMatch.IsSameSubtitle(text, _sent))
+            if (_candidateCount == 1 && !IsRereadOfSent(text, rawText))
                 Pending = rawText.Trim();
             return StabilizerAction.None;
         }
-        if (TextMatch.IsSimilar(text, _sent, _similarity) || TextMatch.IsSameSubtitle(text, _sent)) return StabilizerAction.None;
+        if (IsRereadOfSent(text, rawText)) return StabilizerAction.None;
 
         _sent = text;
+        _sentNoise = OcrCleaner.NoiseCount(rawText);
         return StabilizerAction.Translate(rawText.Trim());
     }
+
+    /// <summary>
+    /// Okuma, gönderilmiş altyazının yeniden okuması mı? Hareketli sahne üstündeki altyazıyı OCR her karede biraz başka
+    /// bozar ("gonna see when the promoter get here" → "gonna ee when e promot r geihere"). Bunlar yeni altyazı değildir:
+    /// uzunluğu yakın ve karakterce yeterince benzer okuma yeniden çevrilmez. Gönderilen okuma bozuksa ve tertemiz bir
+    /// okuma gelirse o çevrilir ve eskisinin yerini alır.
+    /// </summary>
+    private bool IsRereadOfSent(string text, string rawText)
+    {
+        if (_sent.Length == 0) return false;
+        bool same = TextMatch.IsSimilar(text, _sent, _similarity) || TextMatch.IsSameSubtitle(text, _sent);
+        if (!same)
+        {
+            double ratio = (double)Math.Min(text.Length, _sent.Length) / Math.Max(text.Length, _sent.Length);
+            // Kısa satırlarda tek sözcük anlamı değiştirir; belirgin uzayan satır da (daktilo efekti) yeni sayılır.
+            same = Math.Min(text.Length, _sent.Length) >= 20 && ratio >= 0.8 && text.Length <= _sent.Length * 1.1
+                   && TextMatch.Similarity(text, _sent) >= RereadSimilarity;
+        }
+        if (!same) return false;
+        // Yalnız belirgin biçimde daha temiz okuma (hiç bozuk sözcüksüz, gönderilende en az iki bozuk vardı) yeniden çevrilir.
+        return !(_sentNoise >= 2 && OcrCleaner.NoiseCount(rawText) == 0);
+    }
+
+    /// <summary>Gürültülü yeniden okuma sayılmak için gereken en düşük karakter benzerliği.</summary>
+    public const double RereadSimilarity = 0.7;
 
     /// <summary>Son gönderileni unutur (ör. çeviri başarısız oldu); satır ekranda kaldıkça yeniden çevrilir.</summary>
     public void ForgetSent()
     {
         _sent = "";
+        _sentNoise = 0;
         _candidate = "";
         _candidateCount = 0;
     }

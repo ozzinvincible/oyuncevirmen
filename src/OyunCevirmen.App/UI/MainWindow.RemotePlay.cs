@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using OyunCevirmen.App.Services;
@@ -223,7 +223,7 @@ public partial class MainWindow
 
     private void RpForget_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show("PS5 eşleştirmesi ve Sony hesabı bağlantısı bu bilgisayardan silinsin mi? (PS5'teki kaydı Ayarlar › Sistem › Uzaktan Oynatma'dan kaldırabilirsiniz.)",
+        if (MessageBox.Show(this, "PS5 eşleştirmesi ve Sony hesabı bağlantısı bu bilgisayardan silinsin mi? (PS5'teki kaydı Ayarlar › Sistem › Uzaktan Oynatma'dan kaldırabilirsiniz.)",
                 "Oyun Çevirmen", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         _c.RemotePlay.Forget();
         RpConsole.Text = "";

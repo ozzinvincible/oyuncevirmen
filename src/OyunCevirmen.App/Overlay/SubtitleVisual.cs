@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -67,33 +67,88 @@ public sealed class SubtitleText : FrameworkElement
 }
 
 /// <summary>Altyazı balonunu (arka plan + yazı + isteğe bağlı İngilizce aslı) stile göre kurar. Katman ve önizleme ortak kullanır.</summary>
-public static class SubtitleVisual
+public static partial class SubtitleVisual
 {
+    public static FontWeight WeightOf(SubtitleStyle st) => st.Weight switch
+    {
+        SubtitleWeight.Normal => FontWeights.Normal,
+        SubtitleWeight.Bold => FontWeights.Bold,
+        SubtitleWeight.Black => FontWeights.Black,
+        _ => FontWeights.SemiBold,
+    };
+
+    public static TextAlignment AlignOf(SubtitleStyle st) => st.Align switch
+    {
+        SubtitleAlign.Left => TextAlignment.Left,
+        SubtitleAlign.Right => TextAlignment.Right,
+        _ => TextAlignment.Center,
+    };
+
+    public static HorizontalAlignment HAlignOf(SubtitleStyle st) => st.Align switch
+    {
+        SubtitleAlign.Left => HorizontalAlignment.Left,
+        SubtitleAlign.Right => HorizontalAlignment.Right,
+        _ => HorizontalAlignment.Center,
+    };
+
+    public static FontFamily FamilyOf(SubtitleStyle st, string fallback = "Segoe UI") =>
+        new(string.IsNullOrWhiteSpace(st.FontFamily) ? fallback : st.FontFamily);
+
+    /// <summary>
+    /// Baştaki konuşan adının uzunluğu ("ARTHUR: …", "Arthur Morgan: …" → iki nokta dahil). Renklendirme kapalıysa ya da
+    /// ad yoksa 0. Çeviride ad yalnız büyük harfliyse ayrılır (bkz. Speaker); görünümde baş harfi büyük adlar da renklenir.
+    /// </summary>
+    public static int SpeakerLength(SubtitleStyle st, string text)
+    {
+        if (!st.ColorSpeaker) return 0;
+        var m = DisplaySpeaker().Match(text);
+        return m.Success ? m.Groups["name"].Length : 0;
+    }
+
+    // 1-4 sözcük, her biri büyük harfle başlar (ARTHUR, Arthur Morgan, Dr. Lin, MIRA-7), en çok 32 karakter, ardından ": ".
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?<name>[A-ZÇĞİÖŞÜ][\p{L}0-9.'’\-]*(?:\s+[A-ZÇĞİÖŞÜ0-9][\p{L}0-9.'’\-]*){0,3}\s*:)\s+\S")]
+    private static partial System.Text.RegularExpressions.Regex DisplaySpeaker();
+
+    /// <summary>Stile göre ana altyazı yazısı (konuşan adı rengi, kalınlık, dış çizgi, gölge, satır aralığı, hizalama).</summary>
+    public static SubtitleText MainText(SubtitleStyle st, string text, double fontSize, double maxWidth)
+    {
+        text = text.Trim();
+        int speakerLength = SpeakerLength(st, text);
+        double stroke = Math.Max(0, st.Outline) * fontSize / 30.0;
+        var t = new SubtitleText
+        {
+            Text = text,
+            SpeakerLength = speakerLength,
+            SpeakerBrush = speakerLength > 0 ? Frozen(new SolidColorBrush(OverlayWindow.ParseColor(st.SpeakerColor, Colors.Gold))) : null,
+            TextSize = fontSize,
+            Family = FamilyOf(st),
+            Weight = WeightOf(st),
+            Fill = Frozen(new SolidColorBrush(OverlayWindow.ParseColor(st.TextColor, Colors.White))),
+            Stroke = stroke > 0 ? Frozen(new SolidColorBrush(OverlayWindow.ParseColor(st.OutlineColor, Colors.Black))) : null,
+            StrokeThickness = stroke,
+            Align = AlignOf(st),
+            LineSpacing = Math.Clamp(st.LineSpacing, 0.8, 2.0),
+            MaxWidth = Math.Max(40, maxWidth),
+            HorizontalAlignment = HAlignOf(st),
+        };
+        if (st.Shadow)
+            t.Effect = new DropShadowEffect
+            {
+                Color = Colors.Black,
+                BlurRadius = Math.Max(4, fontSize * 0.28),
+                ShadowDepth = Math.Max(1, fontSize * 0.05),
+                Direction = 300,
+                Opacity = 0.9,
+            };
+        return t;
+    }
+
     public static Border Build(SubtitleStyle st, string text, string? source, double fontSize, double maxWidth)
     {
         var textColor = OverlayWindow.ParseColor(st.TextColor, Colors.White);
-        var fill = Frozen(new SolidColorBrush(textColor));
-        var family = new FontFamily(string.IsNullOrWhiteSpace(st.FontFamily) ? "Segoe UI" : st.FontFamily);
-        var weight = st.Weight switch
-        {
-            SubtitleWeight.Normal => FontWeights.Normal,
-            SubtitleWeight.Bold => FontWeights.Bold,
-            SubtitleWeight.Black => FontWeights.Black,
-            _ => FontWeights.SemiBold,
-        };
-        var align = st.Align switch
-        {
-            SubtitleAlign.Left => TextAlignment.Left,
-            SubtitleAlign.Right => TextAlignment.Right,
-            _ => TextAlignment.Center,
-        };
-        var hAlign = st.Align switch
-        {
-            SubtitleAlign.Left => HorizontalAlignment.Left,
-            SubtitleAlign.Right => HorizontalAlignment.Right,
-            _ => HorizontalAlignment.Center,
-        };
-        // Kenarlık kalınlığı yazıyla orantılı büyüsün (ayar 30 px'lik yazıya göre).
+        var family = FamilyOf(st);
+        var align = AlignOf(st);
+        var hAlign = HAlignOf(st);
         double stroke = Math.Max(0, st.Outline) * fontSize / 30.0;
         Brush? strokeBrush = stroke > 0 ? Frozen(new SolidColorBrush(OverlayWindow.ParseColor(st.OutlineColor, Colors.Black))) : null;
 
@@ -104,37 +159,8 @@ public static class SubtitleVisual
             ? new Thickness(fontSize * 0.5, fontSize * 0.18, fontSize * 0.5, fontSize * 0.22)
             : new Thickness(fontSize * 0.1);
 
-        var (speaker, _) = Speaker.Split(text);
-        int speakerLength = st.ColorSpeaker && speaker is not null && text.TrimStart().StartsWith(speaker, StringComparison.Ordinal)
-            ? text.IndexOf(':') + 1
-            : 0;
-
         double inner = Math.Max(40, maxWidth - padding.Left - padding.Right);
-        var main = new SubtitleText
-        {
-            Text = text.Trim(),
-            SpeakerLength = speakerLength,
-            SpeakerBrush = speakerLength > 0 ? Frozen(new SolidColorBrush(OverlayWindow.ParseColor(st.SpeakerColor, Colors.Gold))) : null,
-            TextSize = fontSize,
-            Family = family,
-            Weight = weight,
-            Fill = fill,
-            Stroke = strokeBrush,
-            StrokeThickness = stroke,
-            Align = align,
-            LineSpacing = Math.Clamp(st.LineSpacing, 0.8, 2.0),
-            MaxWidth = inner,
-            HorizontalAlignment = hAlign,
-        };
-        if (st.Shadow)
-            main.Effect = new DropShadowEffect
-            {
-                Color = Colors.Black,
-                BlurRadius = Math.Max(4, fontSize * 0.28),
-                ShadowDepth = Math.Max(1, fontSize * 0.05),
-                Direction = 300,
-                Opacity = 0.9,
-            };
+        var main = MainText(st, text, fontSize, inner);
 
         var panel = new StackPanel();
         panel.Children.Add(main);
@@ -168,7 +194,7 @@ public static class SubtitleVisual
         };
     }
 
-    private static Brush Frozen(SolidColorBrush b)
+    public static Brush Frozen(SolidColorBrush b)
     {
         b.Freeze();
         return b;

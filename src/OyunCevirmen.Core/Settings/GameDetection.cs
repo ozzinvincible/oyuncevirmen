@@ -39,6 +39,29 @@ public static class GameDetection
     /// <summary>Bu program hiçbir zaman oyun sayılmaz mı?</summary>
     public static bool IsNotGame(string process) => NotGames.Contains(process);
 
+    /// <summary>Konsoldan oynanan oyunların (PS5 Remote Play, chiaki-ng) ortak profili.</summary>
+    public const string ConsoleProfileId = "ps5";
+
+    /// <summary>
+    /// PS5 profilini döndürür, yoksa ekler. Konsoldan oynarken bilgisayarda son açılan oyunun profili (ör. bir başlatıcı)
+    /// kalmasın: çeviriler, sözlük ve okuma alanı PS5 oyunlarına ait bu profilde tutulur.
+    /// </summary>
+    public static GameProfile EnsureConsoleProfile(AppSettings s)
+    {
+        var p = s.Profiles.FirstOrDefault(x => x.Id == ConsoleProfileId);
+        if (p is not null) return p;
+        p = new GameProfile { Id = ConsoleProfileId, Name = "PS5" };
+        s.Profiles.Add(p);
+        return p;
+    }
+
+    /// <summary>Konsol görüntüsünü bilgisayara aktaran program mı (chiaki-ng, PS Remote Play, PXPlay)?</summary>
+    public static bool IsConsoleStreamer(string process) =>
+        process.StartsWith("chiaki", StringComparison.OrdinalIgnoreCase)
+        || process.Equals("RemotePlay", StringComparison.OrdinalIgnoreCase)
+        || process.Equals("PSRemotePlay", StringComparison.OrdinalIgnoreCase)
+        || process.Equals("PXPlay", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Program öne gelince açılacak profil (yoksa null).</summary>
     public static GameProfile? MatchProfile(IEnumerable<GameProfile> profiles, string process) =>
         profiles.FirstOrDefault(p => p.Processes.Any(x => x.Equals(process, StringComparison.OrdinalIgnoreCase)));
