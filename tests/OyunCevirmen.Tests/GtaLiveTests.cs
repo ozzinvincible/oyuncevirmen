@@ -159,3 +159,103 @@ public class GtaLiveTests
         Assert.Null(t.TakeSummary(t0.AddSeconds(130)));
     }
 }
+
+public class PackDetectionTests
+{
+    private static PackEntry Pack(string id) => new(id, id, $@"C:\yamalar\{id}.json.gz", 1000, "test");
+
+    private static PackIndex Index(params (PackEntry Pack, string[] Lines)[] packs) =>
+        new(packs.Select(p => (p.Pack, p.Lines.Select(PackIndex.Key).ToArray())));
+
+    [Fact]
+    public void Index_finds_line_with_speaker_and_ignores_short_text()
+    {
+        var gta = Pack("gta-6");
+        var idx = Index((gta, new[] { "Oh shit, yeah, the thing. Don't worry, I'm on my way.", "Okay." }));
+        Assert.Single(idx.Find("Lucia: Oh shit, yeah, the thing. Don't worry, I'm on my way."));
+        // Tek cümlesi de bulunur (altyazı iki cümleden birini kaçırdıysa).
+        Assert.Empty(idx.Find("Okay."));
+    }
+
+    [Fact]
+    public void Detector_picks_game_after_three_distinct_hits()
+    {
+        var gta = Pack("gta-6");
+        var rdr = Pack("red-dead-redemption-2");
+        var d = new PackDetector();
+        Assert.Null(d.Feed("line one is here", new[] { gta }, null));
+        Assert.Null(d.Feed("line one is here", new[] { gta }, null)); // aynı satır yeniden okundu: sayılmaz
+        Assert.Null(d.Feed("line two is here", new[] { gta, rdr }, null));
+        Assert.Null(d.Feed("no match at all", Array.Empty<PackEntry>(), null));
+        var pick = d.Feed("line three is here", new[] { gta }, null);
+        Assert.Same(gta, pick);
+        // Yüklendikten sonra yeniden önerilmez.
+        Assert.Null(d.Feed("line four is here", new[] { gta }, gta.Path));
+    }
+
+    [Fact]
+    public void Detector_does_not_pick_when_two_games_are_close()
+    {
+        var a = Pack("a");
+        var b = Pack("b");
+        var d = new PackDetector();
+        PackEntry? pick = null;
+        for (int i = 0; i < 6; i++) pick ??= d.Feed($"shared line {i} here", i % 2 == 0 ? new[] { a } : new[] { b }, null);
+        Assert.Null(pick);
+    }
+
+    [Fact]
+    public void Detector_switches_when_loaded_pack_stops_matching()
+    {
+        var gta = Pack("gta-6");
+        var rdr = Pack("red-dead-redemption-2");
+        var d = new PackDetector();
+        PackEntry? pick = null;
+        for (int i = 0; i < 3; i++) pick = d.Feed($"arthur line {i} here", new[] { rdr }, gta.Path);
+        Assert.Same(rdr, pick);
+    }
+
+    [Fact]
+    public void Keys_are_read_from_hashed_and_plain_packs()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "oc-packidx-" + Guid.NewGuid().ToString("N")[..8]);
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var plain = Path.Combine(dir, "duz.json");
+            File.WriteAllText(plain, """{"Where are you going tonight?":"Bu gece nereye?"}""");
+            var hashed = Path.Combine(dir, "hash.json");
+            var k = PackLibrary.HashKey("Get in the car, now.");
+            File.WriteAllText(hashed, "{\"format\":2,\"entries\":{\"" + k + "\":\"Arabaya bin, hemen.\"},\"segments\":{}}");
+            Assert.Equal(new[] { PackIndex.Key("Where are you going tonight?") }, PackIndex.ReadKeys(plain));
+            var cache = Path.Combine(dir, "dizin");
+            Assert.Equal(new[] { PackIndex.Key("Get in the car, now.") }, PackIndex.LoadKeys(hashed, cache));
+            Assert.Single(Directory.GetFiles(cache, "*.idx"));
+            Assert.Equal(new[] { PackIndex.Key("Get in the car, now.") }, PackIndex.LoadKeys(hashed, cache)); // diskteki dizinden
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    /// <summary>Bu bilgisayarda GTA 6 yaması varsa: 2026-12-09 oturumundaki gerçek altyazılarla oyun tanınır.</summary>
+    [Fact]
+    public void Real_gta6_session_is_recognized_when_pack_is_present()
+    {
+        var folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "packs");
+        if (!File.Exists(Path.Combine(folder, "gta-6.json.gz"))) return;
+        var packs = PackCatalog.Scan(new[] { (folder, "test") });
+        var idx = PackIndex.Build(packs, Path.Combine(Path.GetTempPath(), "oc-packidx-test"));
+        var d = new PackDetector();
+        PackEntry? pick = null;
+        foreach (var line in new[]
+                 {
+                     "Jason: Hey, come meet me. We should probably do that thing.",
+                     "Lucia: Oh shit, yeah, the thing. Don't worry, I'm on my way.",
+                     "Dre'Quan: Get a couple of shots for the social media, dog. And...",
+                     "Dre'Quan: C'mon, you know what it's like.",
+                     "Dre'Quan: Ay, hold up a minute.",
+                 })
+            pick ??= d.Feed(line, idx.Find(line), null);
+        Assert.NotNull(pick);
+        Assert.Equal("gta-6", pick!.Id);
+    }
+}

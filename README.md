@@ -83,7 +83,7 @@ Yeni sürümler çıktıkça uygulama kendini otomatik günceller.
   - Zaten Türkçe olan yazılar çevrilmez.
   - Çeviri belleği aynı yazıyı tekrar çevirmez; OCR küçük farklarla okusa da hatırlar.
 - **Oyun profilleri:** Oyunun bağlamı, terim sözlüğü ve okuma bölgesi profilde saklanır. Hazır çeviri paketleri
-  yüklenebilir (GameTranslator paket biçimi dahil).
+  yüklenebilir; oyun altyazıdan tanınır ve uygun yama kendiliğinden kullanılır.
 - **PS5:**
   - Uygulamanın içinden bağlanır: Sony'nin giriş sayfası uygulamada açılır, PS5 ekranındaki 8 haneli kodla bir kez
     eşleştirilir, "Görüntüyü aktar" ile ikinci PSN hesabının görüntüsü canlı önizlemeye ve okumaya gelir. Ayrı bir

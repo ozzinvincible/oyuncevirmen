@@ -60,6 +60,9 @@ public sealed class TranslationService
         IReadOnlyList<string> sources, Action<TranslationUpdate>? onUpdate, CancellationToken ct) =>
         TranslateAsync(sources, onUpdate, TranslateMode.Normal, ct);
 
+    /// <summary>Çevrilecek her yazı için (yamaya bakılmadan önce) çağrılır: altyazıdan oyun tanımaya yarar.</summary>
+    public Action<string>? SourceObserver { get; set; }
+
     public async Task<IReadOnlyList<TranslationUpdate>> TranslateAsync(
         IReadOnlyList<string> sources, Action<TranslationUpdate>? onUpdate, TranslateMode mode, CancellationToken ct)
     {
@@ -85,6 +88,9 @@ public sealed class TranslationService
             if (!OcrCleaner.IsWords(src) || OcrCleaner.LooksLikeJunk(src)) continue;
             // Zaten Türkçe olan yazı (ör. kendi arayüzümüz, Türkçe sohbet) çevrilmez; çevirmeye kalkmak bozar.
             if (s.TargetLanguage.StartsWith("tr", StringComparison.OrdinalIgnoreCase) && LooksTurkish(src)) continue;
+
+            // Oyun tanıma: okunan her yazı hazır yama dizininde aranır (yalnız normal ve hızlı yolda; iyileştirme turu tekrar sayılmaz).
+            if (mode != TranslateMode.QualityOnly) SourceObserver?.Invoke(src);
 
             if (s.UsePacks && Packs.Lookup(src) is { } packed)
             {

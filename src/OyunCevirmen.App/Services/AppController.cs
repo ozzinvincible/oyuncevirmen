@@ -105,6 +105,7 @@ public sealed class AppController : IDisposable
         var engines = new ITranslator[] { Gemini, Local, Ollama, new OpenAiCompatibleTranslator(() => _options), new GoogleFreeTranslator(), new MyMemoryTranslator(() => _options) };
         Translation = new TranslationService(() => Settings, engines, Cache, Packs);
         Translation.Status += msg => Status(msg, overlaySeconds: 5);
+        Translation.SourceObserver = ObserveForGame;
         Server = new SubtitleServer(Hub);
     }
 
@@ -149,6 +150,8 @@ public sealed class AppController : IDisposable
         if ((Settings.MainEngine == EngineKind.LocalGpu || Settings.FastEngine == EngineKind.LocalGpu) && OyunCevirmen.App.Translation.MarianTranslator.ModelsPresent())
             _ = Local.WarmUpAsync().ContinueWith(t => { if (t.Exception is not null) Log.Error("Yerel çeviri ön yükleme", t.Exception); });
         _ = Task.Run(UpdateLoopAsync);
+        // Altyazıdan oyun tanıma için yama dizini (açılışı yavaşlatmasın diye biraz sonra).
+        if (!QuietStart) _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => BuildPackIndex());
     }
 
     // ===================== Otomatik güncelleme =====================
@@ -387,10 +390,68 @@ public sealed class AppController : IDisposable
     {
         try { AvailablePacks = PackCatalog.Scan(PackFolders); }
         catch (Exception e) { Log.Error("Yama taraması", e); }
+        // Yeni yama eklendi ya da silindi: oyun tanıma dizini de yenilensin.
+        if (_packIndex is { } idx && idx.PackCount != AvailablePacks.Count(p => !p.IsPool)) BuildPackIndex();
         return AvailablePacks;
     }
 
     private int _packLoadId;
+
+    // ===================== Altyazıdan oyun tanıma =====================
+
+    private PackIndex? _packIndex;
+    private readonly PackDetector _packDetector = new();
+    private int _packIndexBuilding;
+
+    /// <summary>Yama dizinleri (anahtar özetleri) burada tutulur.</summary>
+    public static string PackIndexFolder => Path.Combine(SettingsStore.DataDirectory, "yama-dizini");
+
+    /// <summary>Bilgisayardaki yamaların dizinini arka planda kurar (ilk seferde birkaç saniye, sonra diskten anında).</summary>
+    public void BuildPackIndex()
+    {
+        if (Interlocked.Exchange(ref _packIndexBuilding, 1) == 1) return;
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var packs = AvailablePacks.Count > 0 ? AvailablePacks : RefreshPacks();
+                var index = PackIndex.Build(packs, PackIndexFolder, (path, e) => Log.Error("Yama dizini: " + Path.GetFileName(path), e));
+                _packIndex = index;
+                GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+                Log.Info($"Hazır yama dizini hazır: {index.PackCount} yama, {index.KeyCount:N0} satır ({clock.ElapsedMilliseconds} ms).");
+            }
+            catch (Exception e) { Log.Error("Yama dizini", e); }
+            finally { Interlocked.Exchange(ref _packIndexBuilding, 0); }
+        });
+    }
+
+    /// <summary>
+    /// Okunan yazıyı yama dizininde arar. Birkaç cümle aynı oyunun yamasında bulununca o yama etkin profile bağlanıp
+    /// yüklenir: oyun programı tanınamasa da (PS5, Remote Play) hazır çeviri kullanılır.
+    /// </summary>
+    private void ObserveForGame(string text)
+    {
+        var s = Settings;
+        if (!s.UsePacks || !s.AutoSelectPack || _packIndex is not { } index) return;
+        try
+        {
+            var hits = index.Find(text);
+            var pick = _packDetector.Feed(text, hits, s.ActiveProfile.PackPath);
+            if (pick is null) return;
+            _ui.BeginInvoke(() =>
+            {
+                var profile = Settings.ActiveProfile;
+                if (string.Equals(profile.PackPath, pick.Path, StringComparison.OrdinalIgnoreCase)) return;
+                profile.PackPath = pick.Path;
+                SaveSettings();
+                LoadPack();
+                Log.Info($"Oyun altyazıdan tanındı: {pick.GameTitle} (profil: {profile.Name}).");
+                Status($"Oyun tanındı: {pick.GameTitle}. Hazır çeviri kullanılıyor; yerel çeviri yalnız yamada olmayan satırlarda.", overlaySeconds: 6);
+            });
+        }
+        catch (Exception e) { Log.Error("Oyun tanıma", e); }
+    }
 
     /// <summary>Etkin profilin yamasını arka planda yükler (büyük yamalar pencereyi dondurmasın).</summary>
     public string LoadPack()
