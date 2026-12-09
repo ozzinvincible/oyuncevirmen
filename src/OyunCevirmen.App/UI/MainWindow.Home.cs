@@ -58,6 +58,12 @@ public partial class MainWindow
         RefreshHome();
     }
 
+#if DEBUG
+    /// <summary>Ekran görüntüsü için başlatma düğmelerini çalışıyormuş gibi gösterir ("pc", "full", "ps5").</summary>
+    internal string? DebugStartState { get; set; }
+    internal void DebugRefreshHome() => RefreshHome();
+#endif
+
     /// <summary>Başlatma düğmeleri, durum kartları ve önizleme etiketi.</summary>
     private void RefreshHome()
     {
@@ -70,17 +76,30 @@ public partial class MainWindow
         bool ps5Busy = !ps5 && _rpCts is not null;
         bool pc = _c.LiveRunning && !ps5 && !ps5Busy;
         bool full = _c.LiveScreenRunning;
+#if DEBUG
+        if (DebugStartState == "pc") pc = true;
+        if (DebugStartState == "full") full = true;
+        if (DebugStartState == "ps5") ps5 = true;
+#endif
 
-        StartPs5Title.Text = ps5 ? "PS5'i durdur" : ps5Busy ? "Bağlanıyor…" : "PS5'te başlat";
-        StartPs5Sub.Text = ps5Busy ? "Vazgeçmek için yeniden bas"
+        RefreshHomeKeys();
+        StartPs5Title.Text = ps5 ? "PS5'te çeviri başladı" : ps5Busy ? "Bağlanıyor…" : "PS5'te başlat";
+        StartPs5Sub.Text = ps5 ? "Durdurmak için bas"
+            : ps5Busy ? "Vazgeçmek için yeniden bas"
             : !rp.IsPaired ? "Önce PS5'i bir kez eşleştir"
             : rp.Dubbing ? "Remote Play + Türkçe dublaj"
             : "Remote Play ile bağlanır";
         StartPs5Badge.Visibility = ps5 ? Visibility.Visible : Visibility.Collapsed;
-        LiveTitle.Text = pc ? "PC'yi durdur" : "PC'de başlat";
-        LiveScreenTitle.Text = full ? "Tam ekranı durdur" : "PC tam ekran";
-        StartPc.SetResourceReference(Control.BorderBrushProperty, pc ? "ThemeAccent" : "ThemeBorder");
-        StartFull.SetResourceReference(Control.BorderBrushProperty, full ? "ThemeAccent" : "ThemeBorder");
+        LiveTitle.Text = pc ? "PC'de çeviri başladı" : "PC'de başlat";
+        if (pc) StartPcSub.Text = $"Seçtiğin alan çevriliyor · durdurmak için bas ya da {s.HotkeyLive}";
+        LiveScreenTitle.Text = full ? "PC'de tam ekran çeviri başladı" : "PC tam ekran";
+        if (full) StartFullSub.Text = $"Bütün ekran çevriliyor · durdurmak için bas ya da {s.HotkeyLiveScreen}";
+
+        // Çalışan çeviri varsa yalnız onun düğmesi kalır ve bütün satırı kaplar; renkli olan açık olandır.
+        bool anyOn = ps5 || ps5Busy || pc || full;
+        StartButtonState(StartPs5, StartPs5Sub, 0, ps5 || ps5Busy, anyOn);
+        StartButtonState(StartPc, StartPcSub, 2, pc, anyOn);
+        StartButtonState(StartFull, StartFullSub, 4, full, anyOn);
 
         // PS5 kartı
         CardPs5Value.Text = ps5 ? "Bağlı" : ps5Busy ? "Bağlanıyor" : rp.IsPaired ? "Eşleştirildi" : svc.HasAccount ? "Eşleştirilmedi" : "Kurulmadı";
@@ -122,6 +141,31 @@ public partial class MainWindow
         RefreshHomeBubble();
     }
 
+    /// <summary>
+    /// Başlatma düğmesinin görünümü: açıksa PS5 düğmesinin renkli zemini ve tam genişlik; kapalıysa sade zemin.
+    /// Başka bir çeviri açıkken kapalı düğmeler gizlenir.
+    /// </summary>
+    private static void StartButtonState(Button b, TextBlock sub, int column, bool on, bool anyOn)
+    {
+        if (on)
+        {
+            b.SetResourceReference(Control.BackgroundProperty, "ThemeHeroBrush");
+            b.SetResourceReference(Control.BorderBrushProperty, "ThemeAccent55");
+            b.Foreground = System.Windows.Media.Brushes.White;
+            sub.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xD8, 0xF5, 0xEE));
+        }
+        else
+        {
+            b.SetResourceReference(Control.BackgroundProperty, "ThemeSurface");
+            b.SetResourceReference(Control.BorderBrushProperty, "ThemeBorder");
+            b.ClearValue(Control.ForegroundProperty);
+            sub.SetResourceReference(TextBlock.ForegroundProperty, "ThemeMuted");
+        }
+        b.Visibility = anyOn && !on ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumn(b, on ? 0 : column);
+        Grid.SetColumnSpan(b, on ? 5 : 1);
+    }
+
     /// <summary>Altyazı kartı: çeviri nerede görünüyor (oyunun üstünde ya da ayrı pencerede).</summary>
     private void RefreshHomeSub()
     {
@@ -153,8 +197,8 @@ public partial class MainWindow
     private void RefreshHomeKeys()
     {
         var s = _c.Settings;
-        StartPcSub.Text = $"Seçtiğin alanı okur · {s.HotkeyLive}";
-        StartFullSub.Text = $"Bütün ekranı okur · {s.HotkeyLiveScreen}";
+        if (!_c.LiveRunning) StartPcSub.Text = $"Seçtiğin alanı okur · {s.HotkeyLive}";
+        if (!_c.LiveScreenRunning) StartFullSub.Text = $"Bütün ekranı okur · {s.HotkeyLiveScreen}";
         HomeBtnRegion.ToolTip = $"Okunacak alanı ekranda çiz (kısayol: {s.HotkeySelectRegion})";
         HomeBtnScreen.ToolTip = $"Ekranı bir kez çevir (kısayol: {s.HotkeyScreen})";
     }

@@ -93,6 +93,22 @@ public static class UiShots
                 w.ShowPreviewEmpty();
                 await Task.Delay(500);
                 Save(w, Path.Combine(dir, "ana-bos.png"));
+                // Çalışan çeviri: düğmesi bütün satırı kaplar.
+                foreach (var st in new[] { "yok", "pc", "full", "ps5" })
+                {
+                    w.DebugStartState = st;
+                    w.DebugRefreshHome();
+                    w.HomeBtnRegion.BringIntoView();
+                    await Task.Delay(600);
+                    Save(w, Path.Combine(dir, $"ana-calisan-{st}.png"));
+                }
+                w.DebugStartState = null;
+                w.DebugRefreshHome();
+                foreach (var theme in OyunCevirmen.Core.Settings.Themes.All)
+                {
+                    File.WriteAllBytes(Path.Combine(dir, $"imlec-{theme.Id}.png"), UI.ThemeCursor.Png(theme, 3, false));
+                    File.WriteAllBytes(Path.Combine(dir, $"imlec-{theme.Id}-el.png"), UI.ThemeCursor.Png(theme, 3, true));
+                }
                 // "Nasıl çalışır?" penceresi: her yol açılabilmeli (dublaj anahtarı bunu açar).
                 foreach (var path in Enum.GetValues<OyunCevirmen.Core.Help.HelpPath>())
                 {

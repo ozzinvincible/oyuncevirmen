@@ -106,6 +106,12 @@ public static class ThemeManager
         r["ThemeUpdateBrush"] = G(new Point(0, 0), new Point(1, 1), (C(Themes.Mix("#F5B83D", p.Surface, p.Light ? 0.82 : 0.84)), 0), (C(p.Surface), 0.7));
         r["ThemeDubBrush"] = B(Themes.Mix("#8B5CF6", p.Surface, p.Light ? 0.86 : 0.88));
 
+        var glow = new RadialGradientBrush(C(p.Accent, 0xCC), C(p.Accent, 0x00));
+        glow.GradientStops.Insert(1, new GradientStop(C(p.Accent2, 0x55), 0.55));
+        glow.Freeze();
+        r["ThemeLogoGlow"] = glow;
+        ThemeCursor.Apply(r, p);
+
         foreach (Window w in app.Windows) ApplyWindow(w);
         Changed?.Invoke();
     }
