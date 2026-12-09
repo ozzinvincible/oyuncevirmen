@@ -1441,6 +1441,13 @@ public partial class MainWindow : Window
         UpdateInfo.Text = "Denetleniyor…";
         UpdateInfo.Text = await _c.Updater.CheckAndDownloadAsync();
         ApplyUpdate.IsEnabled = _c.Updater.UpdateReady;
+        // Kullanıcı kendisi denetledi: yeni sürüm indiyse beklemeden kurulur, uygulama birkaç saniyede yeniden açılır.
+        if (_c.Updater.UpdateReady)
+        {
+            UpdateInfo.Text = $"Yeni sürüm {_c.Updater.PendingVersion} indirildi, kuruluyor; uygulama birkaç saniye içinde yeniden açılacak.";
+            await Task.Delay(1500);
+            _c.InstallUpdateNow();
+        }
     }
 
     private void ApplyUpdate_Click(object sender, RoutedEventArgs e) => _c.InstallUpdateNow();
