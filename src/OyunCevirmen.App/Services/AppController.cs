@@ -158,6 +158,26 @@ public sealed class AppController : IDisposable
 
     // ===================== Hazır yama deposu =====================
 
+    private PoolReporter? _pool;
+    /// <summary>Hazır yamada olmayan satırları topluluk havuzuna gönderen servis.</summary>
+    public PoolReporter Pool => _pool ??= new PoolReporter(() => Updater.CurrentVersion);
+
+    /// <summary>
+    /// Ekrana gelen çeviri hazır yamadan değilse ve oyun yama deposundaysa, satır topluluk havuzuna eklenir.
+    /// </summary>
+    private void ReportToPool(string source, TranslationOrigin origin)
+    {
+        if (!Settings.SharePoolLines || origin is TranslationOrigin.Pack or TranslationOrigin.Unchanged or TranslationOrigin.None) return;
+        if (CurrentPackTag() is not { } tag || !Store.Remote.TryGetValue(tag.Id, out var remote) || remote.Pool) return;
+        try
+        {
+            // Çok satırlı altyazıda her satır ayrı gönderilir.
+            foreach (var line in source.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (Packs.Lookup(line) is null) Pool.Add(tag.Id, line);
+        }
+        catch (Exception e) { Log.Error("Topluluk havuzu", e); }
+    }
+
     private PackStore? _store;
     /// <summary>Hazır yamaları GitHub'daki yama deposundan indiren servis.</summary>
     public PackStore Store => _store ??= new PackStore(OwnPackFolder);
@@ -1251,6 +1271,7 @@ public sealed class AppController : IDisposable
                         clearPending = false;
                         var translateClock = System.Diagnostics.Stopwatch.StartNew();
                         int timed = 0;
+                        int reported = 0;
                         void Show(TranslationUpdate u)
                         {
                             if (Interlocked.Exchange(ref timed, 1) == 0)
@@ -1264,6 +1285,7 @@ public sealed class AppController : IDisposable
                             shownAt = DateTime.UtcNow;
                             shownText = u.Translation;
                             var tag = u.Origin == TranslationOrigin.Pack ? CurrentPackTag() : null;
+                            if (Interlocked.Exchange(ref reported, 1) == 0) ReportToPool(source, u.Origin);
                             ForEachOverlay(o => o.ShowSubtitle(u.Translation, source, box, myLh, tag));
                             Hub.Publish("altyazi", new[] { new SharedItem(source, u.Translation, box is { } b ? SharedBox.From(b) : null, myLh, tag?.Title, tag?.Id) });
                             LastSource = source;
@@ -1796,6 +1818,7 @@ public sealed class AppController : IDisposable
         Paddle.Dispose();
         Keyer?.Close();
         Counter?.Dispose();
+        try { _pool?.FlushAsync().Wait(TimeSpan.FromSeconds(2)); } catch { }
         RemotePlay?.Dispose();
         SubtitleWin?.Close();
         Overlay?.Close();

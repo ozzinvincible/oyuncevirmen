@@ -200,6 +200,12 @@ public sealed class AppSettings
     /// <summary>Oyun algılanınca bilgisayardaki hazır yamalardan uygun olanı o oyuna bağla.</summary>
     public bool AutoSelectPack { get; set; } = true;
 
+    /// <summary>
+    /// Hazır yamada olmayan diyalog satırlarını (yalnız İngilizce metin ve oyunun kimliği) topluluk havuzuna gönder;
+    /// her gün çevrilip oyunun ek satır yamasına eklenir.
+    /// </summary>
+    public bool SharePoolLines { get; set; } = true;
+
     /// <summary>Oyun algılanınca canlı ekran çevirisini kendiliğinden başlat.</summary>
     public bool AutoStartLive { get; set; }
     /// <summary>Kullanıcının profilini sildiği programlar: bunlar için yeniden profil açılmaz.</summary>

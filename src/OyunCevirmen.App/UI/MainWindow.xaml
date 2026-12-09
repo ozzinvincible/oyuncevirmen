@@ -1149,6 +1149,9 @@
                                               IsEnabled="{Binding AutoDetectGame}" />
                                     <CheckBox Margin="0,4,0,0" Content="Oyun açılınca canlı çeviriyi başlat" IsChecked="{Binding AutoStartLive}"
                                               IsEnabled="{Binding AutoDetectGame}" />
+                                    <CheckBox Margin="0,10,0,0" Content="Yamada olmayan satırları ortak havuza gönder" IsChecked="{Binding SharePoolLines}" />
+                                    <TextBlock Style="{StaticResource Note}" Margin="26,2,0,0" TextWrapping="Wrap"
+                                               Text="Yamalar oynandıkça büyür: eksik satırlar her gün çevrilip herkese dağıtılır. Yalnız oyundaki İngilizce satır ve oyunun adı gider; adın, hesabın ya da IP adresin gitmez." />
                                 </StackPanel>
                             </Border>
                             <UniformGrid Columns="2">
