@@ -75,6 +75,15 @@ public partial class MainWindow : Window
         if (_c.Access is { } access) access.Changed += () => Dispatcher.InvokeAsync(RefreshAccount);
         // Oyun algılanınca profil açılmış ya da yenisi oluşturulmuş olabilir: listeler ve özet yenilensin.
         _c.PacksChanged += () => Dispatcher.InvokeAsync(() => { ShowPackFor(SelectedProfile); RefreshSummary(); RefreshHome(); });
+        UI.PackStatusConverter.Store = _c.Store;
+        _c.PackSyncChanged += () => Dispatcher.InvokeAsync(() =>
+        {
+            RefreshPackSync();
+            // İndirme bitince listedeki "güncel / güncelleme var" yazıları yenilensin.
+            if (_c.PackSyncProgress is null && !_c.Store.Busy) RefreshPackList();
+        });
+        _c.Store.LoadLocal();
+        RefreshPackSync();
         if (_c.Games is { } games) games.Changed += () => Dispatcher.InvokeAsync(() =>
         {
             RefreshProfileLists();
@@ -1247,7 +1256,36 @@ public partial class MainWindow : Window
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{AppController.OwnPackFolder}\"") { UseShellExecute = true });
     }
 
-    private void RefreshPacks_Click(object sender, RoutedEventArgs e) => RefreshPackList();
+    private async void SyncPacks_Click(object sender, RoutedEventArgs e)
+    {
+        SyncPacksButton.IsEnabled = false;
+        PackSyncText.Text = "Yama listesi denetleniyor…";
+        var r = await _c.SyncPacksAsync(manual: true);
+        RefreshPackList();
+        RefreshPackSync();
+        AddLog(r.Message);
+    }
+
+    /// <summary>"Yamaları Tara ve Güncelle" altındaki durum satırı ve ilerleme çubuğu.</summary>
+    private void RefreshPackSync()
+    {
+        var store = _c.Store;
+        SyncPacksButton.IsEnabled = !store.Busy;
+        if (_c.PackSyncProgress is { } p)
+        {
+            PackSyncBar.Visibility = Visibility.Visible;
+            PackSyncBar.Value = p.Percent;
+            PackSyncText.Text = $"İndiriliyor: {p.Title} %{p.Percent}";
+            return;
+        }
+        PackSyncBar.Visibility = Visibility.Collapsed;
+        if (store.Busy) { PackSyncText.Text = "Yama listesi denetleniyor…"; return; }
+        if (store.LastResult is not { } r) { PackSyncText.Text = "Yamalar birazdan denetlenecek."; return; }
+        var ago = DateTime.Now - store.LastCheck!.Value;
+        var when = ago.TotalMinutes < 1 ? "az önce" : ago.TotalHours < 1 ? $"{(int)ago.TotalMinutes} dk önce" : $"{(int)ago.TotalHours} saat önce";
+        int games = _c.AvailablePacks.Count(x => !x.IsPool);
+        PackSyncText.Text = r.Ok ? $"Son denetim: {when} · {games} oyun yaması" : $"{r.Message} (son deneme: {when})";
+    }
 
     private void NewProfile_Click(object sender, RoutedEventArgs e)
     {

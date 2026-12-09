@@ -152,6 +152,77 @@ public sealed class AppController : IDisposable
         _ = Task.Run(UpdateLoopAsync);
         // Altyazıdan oyun tanıma için yama dizini (açılışı yavaşlatmasın diye biraz sonra).
         if (!QuietStart) _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => BuildPackIndex());
+        // Hazır yamalar GitHub'daki yama deposundan indirilir ve güncel tutulur.
+        if (!QuietStart) _ = Task.Run(PackSyncLoopAsync);
+    }
+
+    // ===================== Hazır yama deposu =====================
+
+    private PackStore? _store;
+    /// <summary>Hazır yamaları GitHub'daki yama deposundan indiren servis.</summary>
+    public PackStore Store => _store ??= new PackStore(OwnPackFolder);
+    private readonly SemaphoreSlim _packSyncWake = new(0, 1);
+
+    /// <summary>Eşitleme durumu değişti (başladı, ilerledi, bitti).</summary>
+    public event Action? PackSyncChanged;
+    /// <summary>İndirilen yama ve yüzdesi (indirme sürerken).</summary>
+    public (string Title, int Percent)? PackSyncProgress { get; private set; }
+
+    private async Task PackSyncLoopAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(10));
+        while (true)
+        {
+            bool busy = IsActive || LiveRunning || RemotePlay.Streaming;
+            var wait = TimeSpan.FromHours(6);
+            if (busy) wait = TimeSpan.FromMinutes(2); // oyun bitince denensin
+            else
+            {
+                var r = await SyncPacksAsync(manual: false);
+                if (!r.Ok) wait = TimeSpan.FromMinutes(30);
+            }
+            await _packSyncWake.WaitAsync(wait);
+        }
+    }
+
+    /// <summary>
+    /// Yama deposuyla eşitler. Kendiliğinden çağrıldıysa oyun sırasında hiçbir şey indirmez; "Yamaları Tara ve
+    /// Güncelle" düğmesi (manual) her zaman indirir.
+    /// </summary>
+    public async Task<PackSyncResult> SyncPacksAsync(bool manual)
+    {
+        if (!manual && (IsActive || LiveRunning || RemotePlay.Streaming))
+            return new PackSyncResult(false, [], [], [], "Oyun sürerken yamalar indirilmez.");
+        var loadedId = Packs.LoadedPath is { } lp ? Path.GetFileName(lp) : null;
+        var progress = new Progress<(string Title, int Percent)>(p =>
+        {
+            PackSyncProgress = p;
+            PackSyncChanged?.Invoke();
+        });
+        PackSyncChanged?.Invoke();
+        PackSyncResult result;
+        try { result = await Task.Run(() => Store.SyncAsync(progress, CancellationToken.None)); }
+        catch (Exception e)
+        {
+            Log.Error("Hazır yama deposu", e);
+            result = new PackSyncResult(false, [], [], [], "Hazır yamalar denetlenemedi: " + e.Message);
+        }
+        PackSyncProgress = null;
+        if (result.Changed || manual || !result.Ok) Log.Info(result.Message);
+        if (result.Changed)
+        {
+            await _ui.InvokeAsync(() =>
+            {
+                RefreshPacks();
+                BuildPackIndex();
+                // Kullanımdaki yama güncellendiyse yenisi yüklenir.
+                var active = Settings.ActiveProfile.PackPath;
+                if (!string.IsNullOrWhiteSpace(active) && (Packs.LoadedPath is null || string.Equals(Path.GetFileName(active), loadedId, StringComparison.OrdinalIgnoreCase)))
+                    LoadPack();
+            });
+        }
+        await _ui.InvokeAsync(() => PackSyncChanged?.Invoke());
+        return result;
     }
 
     // ===================== Otomatik güncelleme =====================
@@ -416,11 +487,10 @@ public sealed class AppController : IDisposable
     /// <summary>Kendi yama klasörümüz (kullanıcının eklediği dosyalar buraya kopyalanır).</summary>
     public static string OwnPackFolder => Path.Combine(SettingsStore.DataDirectory, "yamalar");
 
-    /// <summary>Taranan klasörler: kendi klasörümüz ve bu bilgisayarda kuruluysa GameTranslator'ın yama klasörü.</summary>
+    /// <summary>Taranan klasör: yalnız kendi klasörümüz (yamalar GitHub'daki yama deposundan buraya iner).</summary>
     public static IEnumerable<(string Folder, string Origin)> PackFolders =>
     [
         (OwnPackFolder, "Oyun Çevirmen"),
-        (Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GameTranslator", "packs"), "Bilgisayarda"),
     ];
 
     public IReadOnlyList<PackEntry> AvailablePacks { get; private set; } = Array.Empty<PackEntry>();
@@ -432,6 +502,19 @@ public sealed class AppController : IDisposable
     {
         try { AvailablePacks = PackCatalog.Scan(PackFolders); }
         catch (Exception e) { Log.Error("Yama taraması", e); }
+        // Profillerde eski klasördeki (ör. GameTranslator) yama yolu kayıtlıysa bizim klasördeki aynı yamaya bağlanır.
+        bool moved = false;
+        foreach (var profile in Settings.Profiles)
+        {
+            if (string.IsNullOrWhiteSpace(profile.PackPath)) continue;
+            var resolved = PackCatalog.ResolvePath(profile.PackPath, AvailablePacks);
+            if (resolved is not null && !string.Equals(resolved, profile.PackPath, StringComparison.OrdinalIgnoreCase))
+            {
+                profile.PackPath = resolved;
+                moved = true;
+            }
+        }
+        if (moved) SaveSettings();
         // Yeni yama eklendi ya da silindi: oyun tanıma dizini de yenilensin.
         if (_packIndex is { } idx && idx.PackCount != AvailablePacks.Count(p => !p.IsPool)) BuildPackIndex();
         return AvailablePacks;

@@ -14,3 +14,20 @@ public sealed class EnumStringConverter : IValueConverter
         return Binding.DoNothing;
     }
 }
+
+/// <summary>Hazır yama satırındaki durum: "Güncel", "Güncelleme var" ya da (depoda olmayan) "Kendi yaman".</summary>
+public sealed class PackStatusConverter : IValueConverter
+{
+    public static Services.PackStore? Store { get; set; }
+
+    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    {
+        if (value is not Core.Translation.PackEntry p || Store is null) return "";
+        if (!Store.Remote.TryGetValue(p.Id, out var remote)) return Store.Remote.Count == 0 ? "" : " · kendi yaman";
+        return Store.LocalSha.TryGetValue(p.Id, out var sha) && string.Equals(sha, remote.Sha256, StringComparison.OrdinalIgnoreCase)
+            ? " · güncel"
+            : " · güncelleme var";
+    }
+
+    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture) => Binding.DoNothing;
+}
