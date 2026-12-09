@@ -160,7 +160,9 @@ sürümler için imzalanır. Her imzalama isteği elle onaylanır.
 
 **Privacy / Gizlilik:** [Privacy policy / Gizlilik politikası](https://oyuncevirmen.com/gizlilik.html). Uygulama
 hesap girişi (Supabase), anonim kullanıcı sayacı ve yalnızca kullanıcı seçerse çevrimiçi çeviri ve Türkçe dublaj
-hizmetleri için ağa bağlanır; ekran görüntüleri bilgisayardan çıkmaz. Hangi bilginin nereye gittiği politikada yazılıdır.
+hizmetleri için ağa bağlanır; hazır yamaları indirir ve kullanıcı izin verirse yamada olmayan İngilizce
+satırları oyun adıyla birlikte ortak yama havuzuna gönderir (ad, hesap ve IP bilgisi gönderilmez; ayarlardan
+kapatılır). Ekran görüntüleri bilgisayardan çıkmaz. Hangi bilginin nereye gittiği politikada yazılıdır.
 
 ## Lisans
 
