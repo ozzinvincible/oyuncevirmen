@@ -917,6 +917,8 @@
                                             </StackPanel>
                                         </UniformGrid>
                                         <UniformGrid x:Name="HomeBars" Rows="1" Height="30" Margin="0,12,0,0" />
+                                        <TextBlock x:Name="StatLatency" Margin="0,10,0,0" FontSize="12.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap" Visibility="Collapsed"
+                                                   ToolTip="Son 20 altyazının ortalaması: İngilizcenin ekranda açık kaldığı süre ve Türkçenin gelme süresi." />
                                     </StackPanel>
                                 </Border>
 
@@ -1089,7 +1091,6 @@
                                     <ComboBox x:Name="MainEngineBox" MinWidth="300" SelectedValuePath="Tag" SelectedValue="{Binding MainEngine, Converter={StaticResource EnumStr}}">
                                         <ComboBoxItem Tag="Gemini" Content="Google Gemini (en kaliteli, bağlamı anlar)" />
                                         <ComboBoxItem Tag="LocalGpu" Content="Yerel çeviri — ekran kartında (ücretsiz, internetsiz, hızlı)" />
-                                        <ComboBoxItem Tag="Ollama" Content="Ollama — yerel yapay zekâ (ayrı kurulum gerekir)" />
                                         <ComboBoxItem Tag="MyMemory" Content="MyMemory (ücretsiz, anahtarsız)" />
                                         <ComboBoxItem Tag="GoogleFree" Content="Google Çeviri (resmî olmayan uç, engellenebilir)" />
                                         <ComboBoxItem Tag="OpenAiCompatible" Content="OpenAI uyumlu sunucu (LM Studio vb.)" />
@@ -1102,7 +1103,6 @@
                                         <ComboBoxItem Tag="LocalGpu" Content="Yerel çeviri (ekran kartı)" />
                                         <ComboBoxItem Tag="MyMemory" Content="MyMemory (ücretsiz)" />
                                         <ComboBoxItem Tag="GoogleFree" Content="Google Çeviri (resmî olmayan uç)" />
-                                        <ComboBoxItem Tag="Ollama" Content="Ollama (yerel, ekran kartı)" />
                                         <ComboBoxItem Tag="Gemini" Content="Google Gemini" />
                                         <ComboBoxItem Tag="OpenAiCompatible" Content="OpenAI uyumlu sunucu" />
                                     </ComboBox>
@@ -1165,69 +1165,6 @@
                                     <TextBlock Style="{StaticResource Note}" Margin="10,0,0,0" VerticalAlignment="Center" Text="Ücretsiz katmanda kota dolarsa artırın (ör. 4000)." />
                                 </StackPanel>
                                 <TextBlock x:Name="GeminiInfo" Style="{StaticResource Note}" />
-                            </StackPanel>
-                        </Border>
-
-                        <TextBlock Style="{StaticResource H2}" Text="Ollama — ekran kartında yerel yapay zekâ" />
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource Note}" Margin="0" TextWrapping="Wrap"
-                                           Text="Bağlamı anlayan, Gemini'ye yakın kalitede çeviri; internetsiz ve ücretsiz. Tek düğmeyle kurulur: program Ollama'yı indirip kurar, başlatır ve ekran kartınıza uygun modeli indirir." />
-                                <Grid Margin="0,12,0,0">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Button x:Name="OllamaSetupButton" Style="{StaticResource HeroPrimary}" Padding="18,10" Click="SetupOllama_Click">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Style="{StaticResource Glyph}" FontSize="14" Text="&#xE896;" Foreground="{DynamicResource ThemeOnAccent}" />
-                                            <TextBlock x:Name="OllamaSetupText" Margin="8,0,0,0" FontWeight="SemiBold" Foreground="{DynamicResource ThemeOnAccent}" Text="Tek tıkla kur ve hazırla" />
-                                        </StackPanel>
-                                    </Button>
-                                    <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                                        <TextBlock x:Name="OllamaSteps" FontSize="12.5" Opacity="0.85" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Grid>
-                                <ProgressBar x:Name="OllamaProgress" Height="6" Margin="0,10,0,0" Visibility="Collapsed" Maximum="1" />
-                                <TextBlock x:Name="OllamaInfo" Style="{StaticResource Note}" TextWrapping="Wrap" />
-                                <WrapPanel Margin="0,4,0,0">
-                                    <Button Margin="0,0,8,0" Content="Dene" Click="TestOllama_Click" />
-                                    <Button Content="Ana motor yap" Click="UseOllama_Click" />
-                                </WrapPanel>
-                                <Expander Margin="0,12,0,0" Header="Gelişmiş">
-                                    <StackPanel Margin="0,8,0,0">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="110" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Style="{StaticResource Field}" Text="Adres" />
-                                            <TextBox Grid.Column="1" Text="{Binding OllamaUrl, UpdateSourceTrigger=PropertyChanged}" />
-                                        </Grid>
-                                        <Grid Margin="0,8,0,0">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="110" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Style="{StaticResource Field}" Text="Model" />
-                                            <ComboBox x:Name="OllamaModelBox" Grid.Column="1" IsEditable="True" Text="{Binding OllamaModel, UpdateSourceTrigger=PropertyChanged}">
-                                                <ComboBoxItem Content="gemma3:12b" />
-                                                <ComboBoxItem Content="qwen3:14b" />
-                                                <ComboBoxItem Content="gemma3:4b" />
-                                                <ComboBoxItem Content="qwen3:8b" />
-                                                <ComboBoxItem Content="gemma3:1b" />
-                                            </ComboBox>
-                                            <Button Grid.Column="2" Margin="8,0,0,0" Content="Kurulu modeller" Click="OllamaModels_Click" />
-                                        </Grid>
-                                        <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap"
-                                                   Text="Öneri: 12-16 GB ekran kartı belleği için gemma3:12b, 8 GB için gemma3:4b, daha azı için gemma3:1b. Modeli değiştirip 'Tek tıkla kur ve hazırla'ya basarsanız o model indirilir." />
-                                        <WrapPanel Margin="0,8,0,0">
-                                            <Button Margin="0,0,8,0" Content="Ollama'yı başlat" Click="StartOllama_Click" />
-                                            <Button Content="Bu modeli indir" Click="PullOllama_Click" />
-                                        </WrapPanel>
-                                    </StackPanel>
-                                </Expander>
                             </StackPanel>
                         </Border>
 
@@ -1407,8 +1344,23 @@
                         <TextBlock Style="{StaticResource H1}" Text="Altyazı görünümü" />
                         <TextBlock Style="{StaticResource Note}" Text="Canlı altyazı çevirisinin nasıl görüneceği. Değişiklikler aşağıdaki önizlemede ve ekrandaki altyazıda hemen görünür." />
 
-                        <!-- Altyazının çıkacağı yer: oyunun üstü ya da başka ekrandaki ayrı pencere -->
+                        <!-- Altyazı alanı: otomatik bul ya da elle çiz -->
                         <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock FontWeight="SemiBold" FontSize="15.5" Text="Altyazı alanı" />
+                                <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="Canlı altyazı, oyunun altyazısının çıktığı alanı okur ve Türkçeyi tam üstüne yapıştırır. Otomatik bulma açıkken alanı seçmenize gerek yok: oyunda iki altyazı çıkınca yeri kendiliğinden öğrenilir ve oyun için kaydedilir." />
+                                <CheckBox x:Name="AutoRegionToggle" Margin="0,10,0,0" IsChecked="{Binding AutoDetectSubtitle}" Content="Altyazıyı otomatik bul" Click="AutoRegionToggle_Click" />
+                                <WrapPanel Margin="0,10,0,0">
+                                    <Button Margin="0,0,8,6" Content="Alanı kendim çiz" Click="BtnRegion_Click" />
+                                    <Button x:Name="AutoRegionReset" Margin="0,0,8,6" Content="Otomatik bulmaya dön" Click="AutoRegionReset_Click" />
+                                </WrapPanel>
+                                <TextBlock x:Name="AutoRegionText" Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Altyazının çıkacağı yer: oyunun üstü ya da başka ekrandaki ayrı pencere -->
+                        <Border x:Name="SubWinCard" Style="{StaticResource Card}" Margin="0,14,0,0">
                             <StackPanel>
                                 <TextBlock FontWeight="SemiBold" FontSize="15.5" Text="Altyazı nerede görünsün?" />
                                 <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,4,0,0"
@@ -1669,7 +1621,7 @@
                         </Grid.ColumnDefinitions>
                         <Grid.RowDefinitions>
                             <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
-                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
                         </Grid.RowDefinitions>
                         <TextBlock Style="{StaticResource Field}" Text="Ekranı çevir / kapat" />
                         <TextBox Grid.Column="1" Margin="0,4" Text="{Binding HotkeyScreen, UpdateSourceTrigger=PropertyChanged}" />
@@ -1692,6 +1644,8 @@
                         <TextBox Grid.Row="9" Grid.Column="1" Margin="0,4" Text="{Binding HotkeySubtitleUp, UpdateSourceTrigger=PropertyChanged}" />
                         <TextBlock Grid.Row="10" Style="{StaticResource Field}" Text="Altyazıyı aşağı taşı" />
                         <TextBox Grid.Row="10" Grid.Column="1" Margin="0,4" Text="{Binding HotkeySubtitleDown, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="11" Style="{StaticResource Field}" Text="İngilizce aslını göster (basılı tut)" ToolTip="Basılı tuttuğunuz sürece Türkçe kutu kalkar, oyunun kendi altyazısı görünür; bırakınca geri gelir." />
+                        <TextBox Grid.Row="11" Grid.Column="1" Margin="0,4" Text="{Binding HotkeyShowOriginal, UpdateSourceTrigger=PropertyChanged}" />
                     </Grid>
                     <Button HorizontalAlignment="Left" Margin="0,14,0,0" Content="Uygula" Click="ApplyHotkeys_Click" />
                     <TextBlock x:Name="HotkeyInfo" Style="{StaticResource Note}" />
@@ -1889,7 +1843,7 @@
                         <TextBlock Style="{StaticResource H2}" Text="Adım adım: PC oyunu" />
                         <Border Style="{StaticResource Card}">
                             <TextBlock TextWrapping="Wrap" LineHeight="22">
-                                <Bold>1.</Bold> Çeviri motoru seçin: <Bold>Çeviri</Bold> sekmesi. En kolay: MyMemory (hiçbir şey gerekmez, günlük sınırlı). En kaliteli: Gemini (ücretsiz anahtar). İnternetsiz: Ollama.<LineBreak />
+                                <Bold>1.</Bold> Çeviri motoru seçin: <Bold>Çeviri</Bold> sekmesi. En kolay: MyMemory (hiçbir şey gerekmez, günlük sınırlı). En kaliteli: Gemini (ücretsiz anahtar). İnternetsiz: Yerel çeviri (bilgisayarda, ekran kartında).<LineBreak />
                                 <Bold>2.</Bold> Oyunun grafik ayarlarında görüntü modunu <Bold>Kenarlıksız pencere (Borderless)</Bold> yapın. "Tam ekran (Exclusive)" modunda çeviri katmanı oyunun üstünde görünmez.<LineBreak />
                                 <Bold>3.</Bold> Oyunu açın: otomatik algılanır, <Bold>Hazır Yamalar</Bold>da uygun yama varsa kendiliğinden seçilir. Listeden elle de seçebilirsiniz.<LineBreak />
                                 <Bold>4.</Bold> Oyunda <Bold>F9</Bold>: tüm ekran bir kez çevrilir (menüler, görevler, eşya açıklamaları). Tekrar F9 kapatır.<LineBreak />
@@ -1915,8 +1869,7 @@
                             <TextBlock TextWrapping="Wrap" LineHeight="22">
                                 <Bold>Çeviri oyunun üstünde görünmüyor:</Bold> Oyunu kenarlıksız pencere moduna alın. Oyun yönetici olarak çalışıyorsa Oyun Çevirmen'i de sağ tık › Yönetici olarak çalıştırın.<LineBreak />
                                 <Bold>Hile koruması (anti-cheat) sorun çıkarır mı?</Bold> Oyun Çevirmen oyunun içine girmez, yalnız ekran görüntüsü alır ve üstüne ayrı bir pencere çizer. Yine de çok sıkı korumalı çevrimiçi oyunlarda kendi sorumluluğunuzda kullanın.<LineBreak />
-                                <Bold>Gemini "kota" diyor:</Bold> Ücretsiz katmanın dakikalık sınırı doldu; çeviri otomatik olarak yedek motora geçer. Çeviri sekmesinde istekler arası süreyi artırın.<LineBreak />
-                                <Bold>Ollama yavaş:</Bold> Modelin ekran kartına sığdığından emin olun (16 GB için 12-14B, 8 GB için 4B model).
+                                <Bold>Gemini "kota" diyor:</Bold> Ücretsiz katmanın dakikalık sınırı doldu; çeviri otomatik olarak yedek motora geçer. Çeviri sekmesinde istekler arası süreyi artırın.
                             </TextBlock>
                         </Border>
                     </StackPanel>
@@ -1993,7 +1946,7 @@
                     </WrapPanel>
                     <TextBlock x:Name="UpdateInfo" Style="{StaticResource Note}" />
                     <TextBlock Style="{StaticResource H2}" Text="Teşekkürler ve lisanslar" />
-                    <TextBlock Style="{StaticResource Note}" Text="Oyun Çevirmen GNU AGPL-3.0 lisanslı açık kaynak bir uygulamadır; kaynak kodu GitHub'da (ozzinvincible/oyuncevirmen). Kullanılan açık kaynak bileşenler: chiaki-ng (AGPL-3.0; PS5 eşleştirme kodu ondan taşındı, görüntü motoru olarak kullanılır), Microsoft WebView2 SDK (BSD), ONNX Runtime (MIT), PaddleOCR modelleri (Apache-2.0, RapidOCR dönüşümü), Velopack (MIT), QRCoder (MIT). Ollama, Google Gemini, MyMemory ve Google Çeviri ayrı hizmetlerdir ve kendi kullanım koşulları geçerlidir. Hazır çeviri paketleri kendi sahiplerinin koşullarına tabidir. PlayStation ve PS5, Sony Interactive Entertainment'ın markalarıdır; bu uygulama Sony ile bağlantılı değildir." />
+                    <TextBlock Style="{StaticResource Note}" Text="Oyun Çevirmen GNU AGPL-3.0 lisanslı açık kaynak bir uygulamadır; kaynak kodu GitHub'da (ozzinvincible/oyuncevirmen). Kullanılan açık kaynak bileşenler: chiaki-ng (AGPL-3.0; PS5 eşleştirme kodu ondan taşındı, görüntü motoru olarak kullanılır), Microsoft WebView2 SDK (BSD), ONNX Runtime (MIT), PaddleOCR modelleri (Apache-2.0, RapidOCR dönüşümü), Velopack (MIT), QRCoder (MIT). Google Gemini, MyMemory ve Google Çeviri ayrı hizmetlerdir ve kendi kullanım koşulları geçerlidir. Hazır çeviri paketleri kendi sahiplerinin koşullarına tabidir. PlayStation ve PS5, Sony Interactive Entertainment'ın markalarıdır; bu uygulama Sony ile bağlantılı değildir." />
                 </StackPanel>
                 </ScrollViewer>
             </TabItem>

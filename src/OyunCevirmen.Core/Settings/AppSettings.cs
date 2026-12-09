@@ -6,6 +6,7 @@ using OyunCevirmen.Core.Translation;
 
 namespace OyunCevirmen.Core.Settings;
 
+/// <summary>Çeviri motorları. <c>Ollama</c> artık yok; yalnız eski ayar dosyalarını okuyabilmek için duruyor (yüklenirken yerel modele çevrilir).</summary>
 public enum EngineKind { Gemini, Ollama, OpenAiCompatible, GoogleFree, MyMemory, LocalGpu }
 
 public enum CaptureSourceKind { Screen, Window }
@@ -32,6 +33,10 @@ public sealed class GameProfile
     public List<GlossaryEntry> Glossary { get; set; } = new();
     public string? PackPath { get; set; }
     public TextBox? Region { get; set; }
+    /// <summary>Alan otomatik bulundu (elle çizilmedi): uzun süre altyazı görülmezse yeniden aranır.</summary>
+    public bool RegionAuto { get; set; }
+    /// <summary>Kullanıcı alanı elle çizdi: bu oyunda otomatik arama yapılmaz.</summary>
+    public bool AutoOff { get; set; }
     /// <summary>Bu profil açıkken kullanılacak pencere (boşsa genel ayar geçerli).</summary>
     public string? WindowTitle { get; set; }
     /// <summary>Oyunun program adları (".exe" olmadan): oyun öne gelince bu profil kendiliğinden açılır.</summary>
@@ -104,14 +109,14 @@ public sealed class AppSettings
 {
     /// <summary>Ayar dosyasının biçim sürümü. Eski dosyalar yüklenirken <see cref="Migrate"/> ile güncellenir.</summary>
     public int Version { get; set; } = CurrentVersion;
-    public const int CurrentVersion = 3;
+    public const int CurrentVersion = 4;
 
     // --- Çeviri ---
-    // Varsayılan düzen: ana motor ekran kartındaki yerel model; o çalışamazsa yedek olarak Ollama (yine yerel, ekran kartı).
+    // Varsayılan düzen: ana motor bilgisayardaki yerel model (CTranslate2); o çalışamazsa yedek olarak ücretsiz internet çevirisi.
     // Melez mod kapalı: FastEngine burada yalnız yedek görevi görür (bkz. TranslationService.PickFallback).
     public EngineKind MainEngine { get; set; } = EngineKind.LocalGpu;
     public bool HybridEnabled { get; set; }
-    public EngineKind FastEngine { get; set; } = EngineKind.Ollama;
+    public EngineKind FastEngine { get; set; } = EngineKind.MyMemory;
     public string SourceLanguage { get; set; } = "en";
     public string TargetLanguage { get; set; } = "tr";
     public bool UsePacks { get; set; } = true;
@@ -121,8 +126,6 @@ public sealed class AppSettings
     public string GeminiApiKeyProtected { get; set; } = "";
     public int GeminiMinIntervalMs { get; set; } = 1000;
 
-    public string OllamaUrl { get; set; } = "http://localhost:11434";
-    public string OllamaModel { get; set; } = "gemma3:12b";
 
     public string OpenAiUrl { get; set; } = "http://localhost:1234/v1";
     public string OpenAiModel { get; set; } = "";
@@ -139,7 +142,7 @@ public sealed class AppSettings
     public string OcrLanguage { get; set; } = "";
     public bool PaddleUseGpu { get; set; } = true;
     public TextBox Region { get; set; } = new(0.15, 0.72, 0.85, 0.96);
-    public int LiveFps { get; set; } = 4;
+    public int LiveFps { get; set; } = 8;
     public int LiveScreenIntervalMs { get; set; } = 600;
 
     // --- Görünüm ---
@@ -187,6 +190,10 @@ public sealed class AppSettings
     public string HotkeySelectRegion { get; set; } = "Ctrl+F9";
     public string HotkeyToggleOverlay { get; set; } = "Ctrl+Shift+F9";
     public string HotkeyVision { get; set; } = "Ctrl+Alt+F9";
+    /// <summary>Basılı tutulduğu sürece Türkçe örtü kalkar, oyunun İngilizce aslı görünür.</summary>
+    public string HotkeyShowOriginal { get; set; } = "Ctrl+Shift+Space";
+    /// <summary>Canlı altyazıda okuma alanı seçilmemişse oyunun altyazı alanını kendisi bulsun.</summary>
+    public bool AutoDetectSubtitle { get; set; } = true;
     // Oyundan çıkmadan altyazıyı büyüt/küçült, yukarı/aşağı taşı.
     public string HotkeySubtitleBigger { get; set; } = "Ctrl+Shift+PageUp";
     public string HotkeySubtitleSmaller { get; set; } = "Ctrl+Shift+PageDown";
@@ -319,6 +326,14 @@ public static class SettingsStore
             // Altyazı penceresinde bir önceki çeviri soluk olarak yeni çevirinin üstünde kalıyordu; artık varsayılan kapalı.
             s.SubtitleWindow.ShowPrevious = false;
         }
+        if (s.Version < 4)
+        {
+            // Canlı altyazı saniyede 4 → 8 kare: yeni altyazı yarı sürede yakalanır (yük yalnız yazı değişince artar).
+            if (s.LiveFps == 4) s.LiveFps = 8;
+        }
+        // Ollama kaldırıldı: onu kullanan ayarlar yerel modele ve ücretsiz yedeğe geçer.
+        if (s.MainEngine == EngineKind.Ollama) s.MainEngine = EngineKind.LocalGpu;
+        if (s.FastEngine == EngineKind.Ollama) s.FastEngine = s.MainEngine == EngineKind.LocalGpu ? EngineKind.MyMemory : EngineKind.LocalGpu;
         s.Version = AppSettings.CurrentVersion;
     }
 

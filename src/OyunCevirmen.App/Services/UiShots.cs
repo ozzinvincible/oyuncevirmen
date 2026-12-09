@@ -156,19 +156,14 @@ public static class UiShots
                 w.SelectTab("ceviri");
                 await Task.Delay(90);
                 Save(w, Path.Combine(dir, "gecis-ara.png"));
-                // Çeviri sayfasının alt kısmı: yerel çeviri ve Ollama kartları.
-                await Task.Delay(1100);
-                w.OllamaInfo.BringIntoView();
-                await Task.Delay(700);
-                Save(w, Path.Combine(dir, "ceviri-ollama.png"));
                 int oi = Array.IndexOf(args, "--overlay");
                 if (oi >= 0 && oi + 1 < args.Length) await OverlayShotAsync(c, args[oi + 1], dir);
                 var wizard = new UI.SetupWizard(c) { Left = -3000, Top = 0, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, NoSave = true };
                 wizard.Show();
-                for (int p = 0; p < 5; p++)
+                for (int p = 0; p < 4; p++)
                 {
                     wizard.ShowPage(p);
-                    await Task.Delay(p == 2 ? 2500 : 700);
+                    await Task.Delay(700);
                     Save(wizard, Path.Combine(dir, $"sihirbaz-{p + 1}.png"));
                 }
                 wizard.Close();
@@ -590,23 +585,35 @@ public static class UiShots
                 var reading = await ocr.ReadAsync(frame, CancellationToken.None);
                 var g = Core.Text.ScreenGrouper.Group(reading, int.MaxValue).OrderByDescending(x => string.Join(" ", x.Paragraphs).Length).First();
                 var s = new Core.Settings.AppSettings { Placement = Core.Settings.SubtitlePlacement.CoverRegion };
-                s.Subtitle.BackgroundOpacity = 0; // kullanıcının saydam stili: kutu yine de dolu çizilmeli
+                // Kullanıcının saydam "Klasik sarı" stili: zemin yine de %100 dolu, yazı sarı.
+                s.Subtitle.ApplyLook(Core.Settings.SubtitleStyle.Presets.First(p => p.Name == "Klasik sarı").Style);
                 s.Subtitle.FadeMs = 0;
+                var panel = Core.Text.PanelFinder.Find(pixels, frame.Width, frame.Height, g.Box, new Core.Text.TextBox(0, 0, 1, 1));
+                var bg = Color.FromRgb((byte)(panel.Background >> 16), (byte)(panel.Background >> 8), (byte)panel.Background);
                 var o = new Overlay.OverlayWindow(() => s) { ShowActivated = false };
                 o.Show();
                 o.SetTarget(new Native.RECT(-30000, 0, -30000 + frame.Width, frame.Height));
                 await Task.Delay(400);
-                o.ShowSubtitle(text, string.Join(" ", g.Paragraphs), g.Box, g.LineHeight);
-                await Task.Delay(500);
                 var root = (FrameworkElement)o.Content;
-                var dv = new DrawingVisual();
-                using (var dc = dv.RenderOpen()) dc.DrawImage(bmp, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
-                var rtb = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-                rtb.Render(dv);
-                rtb.Render(root);
-                var enc = new PngBitmapEncoder();
-                enc.Frames.Add(BitmapFrame.Create(rtb));
-                using (var fs = File.Create(output)) enc.Save(fs);
+                void Snap(string path)
+                {
+                    var dv = new DrawingVisual();
+                    using (var dc = dv.RenderOpen()) dc.DrawImage(bmp, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+                    var rtb = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+                    rtb.Render(dv);
+                    rtb.Render(root);
+                    var enc = new PngBitmapEncoder();
+                    enc.Frames.Add(BitmapFrame.Create(rtb));
+                    using var fs = File.Create(path);
+                    enc.Save(fs);
+                }
+                o.ShowCover(panel.Panel, bg);
+                await Task.Delay(300);
+                Snap(Path.ChangeExtension(output, null) + "-bekliyor.png");
+                o.FillCover(text, string.Join(" ", g.Paragraphs), g.Box, g.LineHeight);
+                await Task.Delay(400);
+                Snap(output);
+                File.WriteAllText(output + ".txt", $"bulundu={panel.Found} panel={panel.Panel} yazi={g.Box} zemin=#{panel.Background:X8}");
                 o.Close();
             }
             catch (Exception e) { File.WriteAllText(output + ".hata.txt", e.ToString()); code = 1; }

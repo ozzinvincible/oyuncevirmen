@@ -1,4 +1,4 @@
-namespace OyunCevirmen.Core.Settings;
+﻿namespace OyunCevirmen.Core.Settings;
 
 public enum SubtitleAlign { Left, Center, Right }
 
@@ -58,22 +58,36 @@ public sealed class SubtitleStyle
         Corner = preset.Corner;
     }
 
+    /// <summary>Bu hazır stil seçilince ayrı altyazı penceresinin yazı boyutu.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public double WindowFontSize { get; init; } = 48;
+
+    /// <summary>Hazır stil ayrı altyazı penceresine de uygulanır: yazı boyutu ve arka plan koyuluğu.</summary>
+    public static void ApplyWindowLook(SubtitleStyle preset, SubtitleWindowSettings window)
+    {
+        window.FontSize = preset.WindowFontSize;
+        window.BackgroundOpacity = preset.BackgroundOpacity;
+    }
+
     /// <summary>Hazır stiller: ad ve görünüm.</summary>
     public static IReadOnlyList<(string Name, SubtitleStyle Style)> Presets { get; } =
     [
-        ("Koyu bant", new SubtitleStyle()),
+        ("Koyu bant", new SubtitleStyle { WindowFontSize = 46 }),
         ("Sinema", new SubtitleStyle
         {
+            WindowFontSize = 52,
             TextColor = "#FFFFFF", BackgroundOpacity = 0, Weight = SubtitleWeight.Bold, Outline = 3,
             OutlineColor = "#000000", Shadow = true, SpeakerColor = "#9AD7FF", Corner = 0,
         }),
         ("Klasik sarı", new SubtitleStyle
         {
+            WindowFontSize = 50,
             TextColor = "#FFE14D", BackgroundOpacity = 0, Weight = SubtitleWeight.Bold, Outline = 3,
             OutlineColor = "#000000", Shadow = true, SpeakerColor = "#FFFFFF", Corner = 0,
         }),
         ("Yarı saydam", new SubtitleStyle
         {
+            WindowFontSize = 46,
             TextColor = "#FFFFFF", BackgroundColor = "#000000", BackgroundOpacity = 55, Weight = SubtitleWeight.SemiBold,
             Shadow = false, SpeakerColor = "#FFD60A", Corner = 0.5,
         }),

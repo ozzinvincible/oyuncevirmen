@@ -15,7 +15,7 @@ public enum TranslateMode { Normal, FastOnly, QualityOnly }
 public readonly record struct TranslationUpdate(int Index, string Source, string Translation, TranslationOrigin Origin);
 
 /// <summary>
-/// Çeviri zinciri: hazır yama → önbellek → motor. Melez modda hızlı motor (Google/Ollama) hemen gösterir,
+/// Çeviri zinciri: hazır yama → önbellek → motor. Melez modda hızlı motor (Google/MyMemory) hemen gösterir,
 /// kaliteli motor (Gemini) gelince yerine geçer. Ana motor çalışmazsa (kota, ağ, anahtar) yedek motora düşer.
 /// Konuşmacı adları ("ARTHUR: ...") çevrilmez, çeviriye geri eklenir.
 /// </summary>

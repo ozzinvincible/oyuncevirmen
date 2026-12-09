@@ -52,8 +52,8 @@ Bilgisayar oyunlarında ve (PS Remote Play / yakalama kartı üzerinden) PlaySta
 2. Dosyayı çalıştır. Windows "Windows bilgisayarınızı korudu" uyarısı gösterirse **Ek bilgi → Yine de çalıştır**'a
    bas (uygulama dijital imzalı olmadığı için çıkan olağan bir uyarıdır).
 3. Kurulum birkaç saniye sürer; masaüstüne kısayol eklenir ve uygulama açılır.
-4. İlk açılışta **kurulum sihirbazı** her adımı tek tek anlatır: çeviri modelini indirir, istersen yedek motoru
-   (Ollama) kurar ve oyunda kullanacağın kısayolları gösterir.
+4. İlk açılışta **kurulum sihirbazı** her adımı tek tek anlatır: çeviri modelini indirir ve oyunda kullanacağın
+   kısayolları gösterir.
 
 Yeni sürümler çıktıkça uygulama kendini otomatik günceller.
 
@@ -72,7 +72,7 @@ Yeni sürümler çıktıkça uygulama kendini otomatik günceller.
 - **Bilgisayarında çalışan çeviri:**
   - Ana motor: ekran kartında çalışan yerel çeviri modeli (OPUS-MT, DirectML). İnternetsiz, sınırsız, bir altyazıyı
     yaklaşık 0,2 saniyede çevirir. NVIDIA, AMD ve Intel kartlarda çalışır.
-  - Yedek motor: Ollama (yerel yapay zekâ). Ana motor çeviremezse kendiliğinden devreye girer.
+  - Yedek: ücretsiz internet çevirisi (MyMemory). Model hazır olana kadar ya da ana motor çeviremezse devreye girer.
   - İstersen Google Gemini, MyMemory ya da OpenAI uyumlu yerel sunucular (LM Studio vb.) da seçilebilir.
 - **Türkçe dublaj:** Ana sayfadaki düğmeyle Türkçe seslendirme açılır; karakterler Türkçe konuşur. Kurulumu uygulama
   adım adım gösterir.
@@ -130,7 +130,7 @@ Geliştirici komutları (`OyunCevirmen.exe` ile):
 
 | Komut | Ne yapar? |
 |---|---|
-| `--selftest --image ekran.png [--paddle] [--engine mymemory\|gemini\|ollama] --out sonuc.txt` | Görüntüyü okur, gruplar, çevirir ve sonucu dosyaya yazar. |
+| `--selftest --image ekran.png [--paddle] [--engine mymemory\|gemini\|local] --out sonuc.txt` | Görüntüyü okur, gruplar, çevirir ve sonucu dosyaya yazar. |
 | `--authtest http://127.0.0.1:PORT --out sonuc.txt` | Hesap akışlarını yerel sahte bir Supabase sunucusuna karşı dener. |
 | `--uishot klasör [--overlay ekran.png]` | Yalnızca Debug derlemesinde: her sekmenin ve katmanın PNG görüntüsünü üretir. |
 

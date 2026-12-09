@@ -1,10 +1,10 @@
-using System.Text;
+﻿using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace OyunCevirmen.Core.Translation;
 
-/// <summary>Yapay zekâ çevirmenleri (Gemini, Ollama, OpenAI uyumlu) için ortak komut ve yanıt çözümü.</summary>
+/// <summary>Yapay zekâ çevirmenleri (Gemini, OpenAI uyumlu) için ortak komut ve yanıt çözümü.</summary>
 public static class LlmPrompt
 {
     public static string LanguageName(string code) => code.ToLowerInvariant() switch

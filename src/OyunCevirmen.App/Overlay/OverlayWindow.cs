@@ -20,7 +20,7 @@ public sealed record OverlayItem(string Id, string Text, TextBox Box, double Lin
 /// (kendi yazısını okumaz). Keyer kipinde ise seçilen monitörü düz renkle (yeşil) doldurur ve yalnız çevirileri
 /// gösterir; bu görüntü ATEM gibi bir karıştırıcıyla PS5 görüntüsünün üstüne bindirilir.
 /// </summary>
-public sealed class OverlayWindow : Window
+public sealed partial class OverlayWindow : Window
 {
     private readonly Func<AppSettings> _settings;
     private readonly bool _keyer;
@@ -303,6 +303,7 @@ public sealed class OverlayWindow : Window
         maxWidth = Math.Min(maxWidth, w - 16);
 
         _bar = SubtitleVisual.Build(st, text, s.ShowSourceInBar ? source : null, fontSize, maxWidth, pack);
+        if (_coversHidden) _bar.Visibility = Visibility.Hidden; // "aslını göster" basılıyken yeni kutu da görünmesin
         _canvas.Children.Add(_bar);
         _bar.Measure(new Size(w, h));
         // Üstünü örterken İngilizce altyazının tamamı kapansın: kutu altyazı ne kadar genişse o kadar geniş, ne kadar
@@ -353,8 +354,9 @@ public sealed class OverlayWindow : Window
     /// <summary>Ekrandaki altyazıyı yeni ayarlarla yeniden çizer (boyut/konum kısayolu, ayar değişimi).</summary>
     public void RefreshSubtitle()
     {
-        if (_bar is null || _lastSubtitle is not { } l) return;
-        ShowSubtitle(l.Text, l.Source, l.Box, l.LineHeight, animate: false, l.Pack);
+        if (_lastSubtitle is not { } l) return;
+        if (_cover is not null) FillCover(l.Text, l.Source, l.Box, l.LineHeight, l.Pack);
+        else if (_bar is not null) ShowSubtitle(l.Text, l.Source, l.Box, l.LineHeight, animate: false, l.Pack);
     }
 
     /// <summary>
@@ -387,6 +389,7 @@ public sealed class OverlayWindow : Window
     {
         _lastSubtitle = null;
         RemoveBar(fade: true);
+        ClearCover();
     }
 
     private void RemoveBar(bool fade)

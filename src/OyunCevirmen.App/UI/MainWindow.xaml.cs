@@ -136,7 +136,6 @@ public partial class MainWindow : Window
         finally { _loading = was; }
         RefreshSummary();
         RefreshLocalInfo();
-        _ = RefreshOllamaStatus();
     }
 
     private void OpenWizard_Click(object sender, RoutedEventArgs e) => ShowSetupWizard();
@@ -244,6 +243,10 @@ public partial class MainWindow : Window
     private void ApplySubtitlePreset(SubtitleStyle preset)
     {
         _c.Settings.Subtitle.ApplyLook(preset);
+        // Ayrı altyazı penceresi de aynı görünüme geçsin: yazı boyutu ve arka plan koyuluğu.
+        SubtitleStyle.ApplyWindowLook(preset, _c.Settings.SubtitleWindow);
+        _c.SubtitleWin?.ApplyStyle();
+        RebindSubtitleWindow();
         AfterSubtitleCodeChange();
     }
 
@@ -277,6 +280,19 @@ public partial class MainWindow : Window
         {
             SubtitleSection.DataContext = null;
             SubtitleSection.DataContext = _c.Settings;
+        }
+        finally { _loading = was; }
+    }
+
+    /// <summary>Ayrı pencere denetimlerini (yazı boyutu, koyuluk) koddan değişen ayarlarla yeniler.</summary>
+    private void RebindSubtitleWindow()
+    {
+        bool was = _loading;
+        _loading = true;
+        try
+        {
+            SubWinCard.DataContext = null;
+            SubWinCard.DataContext = _c.Settings;
         }
         finally { _loading = was; }
     }
@@ -339,7 +355,6 @@ public partial class MainWindow : Window
     {
         var s = _c.Settings;
         RefreshLocalInfo();
-        _ = RefreshOllamaStatus();
         // Ana sayfa
         RefreshHomeKeys();
 
@@ -385,7 +400,7 @@ public partial class MainWindow : Window
         var s = _c.Settings;
         var (main, fast, hybrid) = _c.Translation.PickEngines(s);
         var src = s.Source == CaptureSourceKind.Screen ? "ekran" : $"pencere ({s.WindowTitle})";
-        // Kartta kısa ad ("Ollama (yerel, ekran kartı)" → "Ollama"); tam adı üstüne gelince görünür.
+        // Kartta kısa ad ("Yerel çeviri (ekran kartı)" → "Yerel çeviri"); tam adı üstüne gelince görünür.
         var engineName = main?.DisplayName ?? "Seçilmedi";
         int paren = engineName.IndexOf(" (", StringComparison.Ordinal);
         CardEngineValue.Text = paren > 0 ? engineName[..paren] : engineName;
@@ -403,6 +418,7 @@ public partial class MainWindow : Window
 
     private void RefreshState()
     {
+        RefreshAutoRegion();
         ScreenTitle.Text = _c.LiveScreenRunning || _c.ScreenShown ? "Çeviriyi durdur" : "Tek seferlik çevir";
         var parts = new List<string>();
         if (_c.ScreenShown) parts.Add("Ekran çevirisi gösteriliyor");
@@ -421,9 +437,30 @@ public partial class MainWindow : Window
         RefreshHome();
     }
 
+    /// <summary>Görünüm sayfasındaki "Altyazı alanı" kartının durum yazısı.</summary>
+    private void RefreshAutoRegion()
+    {
+        AutoRegionText.Text = _c.AutoRegionStatus;
+        bool searching = OyunCevirmen.Core.Pipeline.RegionLearner.ShouldSearch(_c.Settings, TimeSpan.Zero) || _c.Settings.ActiveProfile.RegionAuto;
+        AutoRegionReset.Visibility = _c.Settings.AutoDetectSubtitle && !searching ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void AutoRegionToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _c.SaveSettings();
+        RefreshAutoRegion();
+    }
+
+    private void AutoRegionReset_Click(object sender, RoutedEventArgs e)
+    {
+        _c.ResetAutoRegion();
+        RefreshRegionText();
+    }
+
     private void RefreshRegionText()
     {
         RefreshRegionUi();
+        RefreshAutoRegion();
         var r = _c.Settings.EffectiveRegion;
         RegionText.Text = $"Bölge: sol %{r.Left * 100:0}, üst %{r.Top * 100:0}, sağ %{r.Right * 100:0}, alt %{r.Bottom * 100:0}" +
                           (_c.Settings.ActiveProfile.Region is not null ? " (profile özel)" : "");
@@ -563,6 +600,7 @@ public partial class MainWindow : Window
     /// <summary>Okuma bölgesini değiştirir: etkin profilin kendi bölgesi varsa onu, yoksa genel bölgeyi. Canlı okuma bir sonraki karede yenisini kullanır.</summary>
     private void SetRegion(TextBox region)
     {
+        _c.MarkRegionManual();
         if (_c.Settings.ActiveProfile.Region is not null) _c.Settings.ActiveProfile.Region = region;
         else _c.Settings.Region = region;
     }
@@ -1025,7 +1063,6 @@ public partial class MainWindow : Window
     }
 
     private async void TestGemini_Click(object sender, RoutedEventArgs e) => GeminiInfo.Text = await TestEngine(_c.Gemini);
-    private async void TestOllama_Click(object sender, RoutedEventArgs e) => OllamaInfo.Text = await TestEngine(_c.Ollama);
 
     private async Task<string> TestEngine(ITranslator engine)
     {
@@ -1038,117 +1075,6 @@ public partial class MainWindow : Window
             return $"Çalışıyor ({sw.ElapsedMilliseconds} ms): {r[0]}";
         }
         catch (Exception ex) { return "Hata: " + ex.Message; }
-    }
-
-    private async void OllamaModels_Click(object sender, RoutedEventArgs e)
-    {
-        _c.SaveSettings();
-        try
-        {
-            var models = await _c.Ollama.ListModelsAsync(CancellationToken.None);
-            OllamaInfo.Text = models.Count == 0 ? "Hiç model indirilmemiş. 'Modeli indir'e basın." : "Kurulu: " + string.Join(", ", models);
-            var running = await _c.Ollama.RunningModelsAsync(CancellationToken.None);
-            if (running.Count > 0)
-                OllamaInfo.Text += "   •   Bellekte: " + string.Join(", ", running.Select(r => $"{r.Name} (%{r.GpuShare * 100:0} ekran kartında)"));
-        }
-        catch (Exception ex) { OllamaInfo.Text = "Ollama'ya ulaşılamadı: " + ex.Message; }
-    }
-
-    private bool _ollamaBusy;
-
-    /// <summary>Ollama kartındaki adım listesini (kurulu / çalışıyor / model) günceller.</summary>
-    private async Task RefreshOllamaStatus()
-    {
-        var model = OllamaSetup.TargetModel(_c.Settings.OllamaModel);
-        bool installed = SystemCheck.OllamaInstalled();
-        bool running = await _c.Ollama.IsRunningAsync(CancellationToken.None);
-        bool hasModel = false;
-        if (running)
-        {
-            try { hasModel = OllamaSetup.HasModel(await _c.Ollama.ListModelsAsync(CancellationToken.None), model); } catch { }
-        }
-        string Mark(bool ok) => ok ? "✓" : "○";
-        OllamaSteps.Text = $"{Mark(installed || running)} Kurulu    {Mark(running)} Çalışıyor    {Mark(hasModel)} Model: {model} ({OllamaSetup.ModelSizeText(model)})";
-        if (!_ollamaBusy)
-            OllamaSetupText.Text = hasModel ? "Hazır ✓  (tekrar denetle)" : installed || running ? "Kurulumu tamamla" : "Tek tıkla kur ve hazırla";
-    }
-
-    private async void SetupOllama_Click(object sender, RoutedEventArgs e)
-    {
-        if (_ollamaBusy) return;
-        _ollamaBusy = true;
-        OllamaSetupButton.IsEnabled = false;
-        OllamaSetupText.Text = "Hazırlanıyor…";
-        OllamaProgress.Visibility = Visibility.Visible;
-        OllamaProgress.IsIndeterminate = true;
-        try
-        {
-            _c.SaveSettings();
-            var progress = new Progress<(string Text, double Fraction)>(p =>
-            {
-                OllamaInfo.Text = p.Text;
-                OllamaProgress.IsIndeterminate = p.Fraction < 0;
-                if (p.Fraction >= 0) OllamaProgress.Value = p.Fraction;
-                _ = RefreshOllamaStatus();
-            });
-            var model = await OllamaSetup.RunAsync(_c.Ollama, _c.Settings.OllamaModel, progress, CancellationToken.None);
-            if (_c.Settings.OllamaModel != model)
-            {
-                _c.Settings.OllamaModel = model;
-                OllamaModelBox.Text = model;
-                _c.SaveSettings();
-            }
-            OllamaInfo.Text = "Deneme çevirisi yapılıyor (model ilk kez ekran kartına yükleniyor)…";
-            OllamaInfo.Text = await TestEngine(_c.Ollama) + "   Kullanmak için 'Ana motor yap'a basın.";
-            AddLog($"Ollama hazır: {model}.");
-        }
-        catch (Exception ex)
-        {
-            OllamaInfo.Text = "Tamamlanamadı: " + ex.Message + " Tekrar basınca kaldığı yerden sürer.";
-        }
-        finally
-        {
-            _ollamaBusy = false;
-            OllamaSetupButton.IsEnabled = true;
-            OllamaProgress.Visibility = Visibility.Collapsed;
-            await RefreshOllamaStatus();
-        }
-    }
-
-    private void UseOllama_Click(object sender, RoutedEventArgs e)
-    {
-        MainEngineBox.SelectedValue = nameof(EngineKind.Ollama);
-        _c.Settings.MainEngine = EngineKind.Ollama;
-        _c.SaveSettings();
-        RefreshSummary();
-        AddLog("Ana çeviri motoru: Ollama.");
-    }
-
-    private void StartOllama_Click(object sender, RoutedEventArgs e)
-    {
-        if (!SystemCheck.OllamaInstalled()) { OllamaInfo.Text = "Ollama kurulu değil."; return; }
-        SystemCheck.StartOllama();
-        OllamaInfo.Text = "Ollama başlatıldı.";
-    }
-
-    private async void PullOllama_Click(object sender, RoutedEventArgs e)
-    {
-        _c.SaveSettings();
-        var model = _c.Settings.OllamaModel;
-        OllamaProgress.Visibility = Visibility.Visible;
-        OllamaProgress.IsIndeterminate = true;
-        try
-        {
-            await _c.Ollama.PullAsync(model, new Progress<(string Status, double Fraction)>(p =>
-            {
-                OllamaProgress.IsIndeterminate = p.Fraction < 0;
-                if (p.Fraction >= 0) OllamaProgress.Value = p.Fraction;
-                OllamaInfo.Text = p.Fraction >= 0 ? $"{model}: {p.Status} %{p.Fraction * 100:0}" : $"{model}: {p.Status}";
-            }), CancellationToken.None);
-            OllamaInfo.Text = $"{model} indirildi ve hazır.";
-        }
-        catch (Exception ex) { OllamaInfo.Text = "İndirilemedi: " + ex.Message + " (Ollama çalışıyor mu?)"; }
-        finally { OllamaProgress.Visibility = Visibility.Collapsed; _ = RefreshOllamaStatus(); }
     }
 
     private void ClearCache_Click(object sender, RoutedEventArgs e)

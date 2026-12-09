@@ -419,9 +419,9 @@ public class ParserTests
     [Fact]
     public async Task Hybrid_mode_falls_back_to_local_when_both_engines_fail()
     {
-        // Kullanıcının durumu: ana motor Ollama (model yok), hızlı motor MyMemory (kota dolu), yerel model hazır.
-        var settings = new AppSettings { MainEngine = EngineKind.Ollama, FastEngine = EngineKind.MyMemory, HybridEnabled = true, UsePacks = false };
-        var engines = new ITranslator[] { new StubEngine(EngineKind.Ollama, false), new StubEngine(EngineKind.MyMemory, false), new StubEngine(EngineKind.LocalGpu, true) };
+        // Kullanıcının durumu: ana motor Gemini (anahtar yok), hızlı motor MyMemory (kota dolu), yerel model hazır.
+        var settings = new AppSettings { MainEngine = EngineKind.Gemini, FastEngine = EngineKind.MyMemory, HybridEnabled = true, UsePacks = false };
+        var engines = new ITranslator[] { new StubEngine(EngineKind.Gemini, false), new StubEngine(EngineKind.MyMemory, false), new StubEngine(EngineKind.LocalGpu, true) };
         using var cache = new TranslationCache(Path.Combine(Path.GetTempPath(), "oc-test-" + Guid.NewGuid().ToString("N")), persist: false);
         var service = new TranslationService(() => settings, engines, cache, new PackLibrary());
         var results = await service.TranslateAsync(["Follow the river north."], null, CancellationToken.None);
@@ -429,24 +429,24 @@ public class ParserTests
     }
 
     [Fact]
-    public async Task Default_setup_uses_local_model_first_and_ollama_as_backup()
+    public async Task Default_setup_uses_local_model_first_and_free_online_as_backup()
     {
-        // Varsayılan (sihirbazın kurduğu) düzen: ana motor yerel model, o hata verirse Ollama; melez mod kapalı.
+        // Varsayılan (sihirbazın kurduğu) düzen: ana motor yerel model, o hata verirse ücretsiz internet çevirisi (MyMemory); melez mod kapalı.
         var settings = new AppSettings { UsePacks = false };
         Assert.Equal(EngineKind.LocalGpu, settings.MainEngine);
-        Assert.Equal(EngineKind.Ollama, settings.FastEngine);
+        Assert.Equal(EngineKind.MyMemory, settings.FastEngine);
         Assert.False(settings.HybridEnabled);
 
         var local = new CountingEngine(EngineKind.LocalGpu, "YEREL:");
-        var ollama = new CountingEngine(EngineKind.Ollama, "OLLAMA:");
+        var online = new CountingEngine(EngineKind.MyMemory, "MM:");
         using var cache = new TranslationCache(Path.Combine(Path.GetTempPath(), "oc-test-" + Guid.NewGuid().ToString("N")), persist: false);
-        var service = new TranslationService(() => settings, new ITranslator[] { local, ollama }, cache, new PackLibrary());
+        var service = new TranslationService(() => settings, new ITranslator[] { local, online }, cache, new PackLibrary());
         var r = await service.TranslateAsync(["Follow the river north."], null, CancellationToken.None);
         Assert.Equal("YEREL:Follow the river north.", Assert.Single(r).Translation);
-        Assert.Equal(0, ollama.Calls);
+        Assert.Equal(0, online.Calls);
 
-        // Yerel model çalışmıyorsa yedek Ollama devreye girer.
-        var broken = new ITranslator[] { new StubEngine(EngineKind.LocalGpu, false), new StubEngine(EngineKind.Ollama, true) };
+        // Yerel model çalışmıyorsa yedek devreye girer.
+        var broken = new ITranslator[] { new StubEngine(EngineKind.LocalGpu, false), new StubEngine(EngineKind.MyMemory, true) };
         using var cache2 = new TranslationCache(Path.Combine(Path.GetTempPath(), "oc-test-" + Guid.NewGuid().ToString("N")), persist: false);
         var service2 = new TranslationService(() => settings, broken, cache2, new PackLibrary());
         var r2 = await service2.TranslateAsync(["Talk to the blacksmith."], null, CancellationToken.None);
@@ -473,8 +473,8 @@ public class ParserTests
     public async Task Fast_only_mode_skips_quality_engine_and_quality_only_upgrades()
     {
         // Sürekli tam ekran: önce yalnız hızlı motor (ekran beklemez), ekran durunca yalnız kaliteli motor.
-        var settings = new AppSettings { MainEngine = EngineKind.Ollama, FastEngine = EngineKind.LocalGpu, HybridEnabled = true, UsePacks = false };
-        var quality = new CountingEngine(EngineKind.Ollama, "Q:");
+        var settings = new AppSettings { MainEngine = EngineKind.Gemini, FastEngine = EngineKind.LocalGpu, HybridEnabled = true, UsePacks = false };
+        var quality = new CountingEngine(EngineKind.Gemini, "Q:");
         var fast = new CountingEngine(EngineKind.LocalGpu, "F:");
         using var cache = new TranslationCache(Path.Combine(Path.GetTempPath(), "oc-test-" + Guid.NewGuid().ToString("N")), persist: false);
         var service = new TranslationService(() => settings, new ITranslator[] { quality, fast }, cache, new PackLibrary());

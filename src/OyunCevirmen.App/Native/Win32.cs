@@ -125,6 +125,10 @@ internal static partial class Win32
     [LibraryImport("user32.dll")] [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool UnregisterHotKey(IntPtr hwnd, int id);
 
+    /// <summary>Tuş şu an basılı mı (en yüksek bit). Kısayolu basılı tutma süresini izlemek için.</summary>
+    [LibraryImport("user32.dll")]
+    public static partial short GetAsyncKeyState(int vk);
+
     [DllImport("dwmapi.dll")]
     public static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out RECT value, int size);
 

@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -10,29 +10,25 @@ using OyunCevirmen.Core.Translation;
 namespace OyunCevirmen.App.UI;
 
 /// <summary>
-/// İlk açılış kurulum sihirbazı: hoş geldin → ana motor (ekran kartındaki yerel model) → yedek motor (Ollama)
-/// → kısayollar → özet. Sonunda motorları "ana: yerel, yedek: Ollama" düzenine getirir. İndirmeler arka planda sürer;
+/// İlk açılış kurulum sihirbazı: hoş geldin → çeviri motoru (bilgisayardaki yerel model) → kısayollar → özet.
+/// Sonunda motorları "ana: yerel, yedek: ücretsiz internet çevirisi" düzenine getirir. İndirme arka planda sürer;
 /// kullanıcı beklerken sonraki adımlara geçebilir.
 /// </summary>
 public partial class SetupWizard : Window
 {
-    private static readonly string[] StepTitles = ["Hoş geldin", "Ana çeviri motoru", "Yedek motor (Ollama)", "Kısayollar", "Hazır"];
+    private static readonly string[] StepTitles = ["Hoş geldin", "Çeviri motoru", "Kısayollar", "Hazır"];
 
     private readonly AppController _c;
     private readonly StackPanel[] _pages;
     private int _page;
     private bool _finished;
-    private bool _mainBusy, _backupBusy;
-    private bool _backupReady;
-    private readonly string _ollamaModel;
+    private bool _mainBusy;
 
     public SetupWizard(AppController controller)
     {
         _c = controller;
         InitializeComponent();
-        _pages = [PageWelcome, PageMain, PageBackup, PageKeys, PageDone];
-        _ollamaModel = OllamaSetup.TargetModel(_c.Settings.OllamaModel);
-        BackupModelText.Text = $"•  Senin ekran kartına önerdiğim model: {_ollamaModel} ({OllamaSetup.ModelSizeText(_ollamaModel)} indirme). Kart belleğine göre seçtim; daha büyüğü oyun sırasında kartı zorlar.";
+        _pages = [PageWelcome, PageMain, PageKeys, PageDone];
         BuildKeyList();
         Closing += (_, _) =>
         {
@@ -54,12 +50,11 @@ public partial class SetupWizard : Window
         _page = Math.Clamp(index, 0, _pages.Length - 1);
         for (int i = 0; i < _pages.Length; i++) _pages[i].Visibility = i == _page ? Visibility.Visible : Visibility.Collapsed;
         BackButton.Visibility = _page == 0 ? Visibility.Hidden : Visibility.Visible;
-        SkipButton.Visibility = _page is 1 or 2 ? Visibility.Visible : Visibility.Collapsed;
+        SkipButton.Visibility = _page == 1 ? Visibility.Visible : Visibility.Collapsed;
         NextButton.Content = _page == 0 ? "Başlayalım" : _page == _pages.Length - 1 ? "Uygulamayı kullanmaya başla" : "İleri";
         BuildStepList();
         if (_page == 1) RefreshMain();
-        if (_page == 2) _ = RefreshBackupAsync();
-        if (_page == 4) BuildSummary();
+        if (_page == _pages.Length - 1) BuildSummary();
     }
 
     private void BuildStepList()
@@ -149,7 +144,7 @@ public partial class SetupWizard : Window
         finally
         {
             MainProgress.Visibility = Visibility.Collapsed;
-            if (_page == 4) BuildSummary();
+            if (_page == _pages.Length - 1) BuildSummary();
         }
     }
 
@@ -166,71 +161,6 @@ public partial class SetupWizard : Window
         }
         catch (Exception ex) { MainDetail.Text = "Deneme başarısız: " + ex.Message; }
         finally { MainTest.IsEnabled = true; }
-    }
-
-    // ===================== Yedek motor =====================
-
-    private async Task RefreshBackupAsync()
-    {
-        if (_backupBusy) return;
-        BackupStatus.Text = "Durum denetleniyor…";
-        var (next, text) = await OllamaSetup.StatusAsync(_c.Ollama, _ollamaModel, CancellationToken.None);
-        if (_backupBusy) return;
-        _backupReady = next == OllamaSetup.Step.Done;
-        BackupStatus.Text = _backupReady ? "✓ Ollama hazır" : next switch
-        {
-            OllamaSetup.Step.Install => "Ollama henüz kurulu değil",
-            OllamaSetup.Step.Start => "Ollama kurulu ama çalışmıyor",
-            _ => "Ollama çalışıyor, çeviri modeli eksik",
-        };
-        BackupDetail.Text = text;
-        BackupSetup.Content = _backupReady ? "Hazır ✓" : next == OllamaSetup.Step.Install ? "Tek tıkla kur ve hazırla" : "Kurulumu tamamla";
-        BackupSetup.IsEnabled = !_backupReady;
-    }
-
-    private async void BackupSetup_Click(object sender, RoutedEventArgs e)
-    {
-        if (_backupBusy) return;
-        _backupBusy = true;
-        BackupSetup.IsEnabled = false;
-        BackupProgress.Visibility = Visibility.Visible;
-        BackupProgress.IsIndeterminate = true;
-        BackupStatus.Text = "Hazırlanıyor… (sürerken sonraki adıma geçebilirsin)";
-        try
-        {
-            var model = await OllamaSetup.RunAsync(_c.Ollama, _ollamaModel, new Progress<(string Text, double Fraction)>(p =>
-            {
-                BackupDetail.Text = p.Text;
-                BackupProgress.IsIndeterminate = p.Fraction < 0;
-                if (p.Fraction >= 0) BackupProgress.Value = p.Fraction;
-            }), CancellationToken.None);
-            _c.Settings.OllamaModel = model;
-            _c.SaveSettings();
-            _backupReady = true;
-            BackupStatus.Text = "✓ Ollama hazır";
-            BackupDetail.Text = $"Model: {model}. Ana motor bir sorun yaşarsa çeviriyi bu üstlenecek.";
-            BackupSetup.Content = "Hazır ✓";
-            Log.Info($"Kurulum sihirbazı: Ollama hazır ({model}).");
-            if (_finished) ApplyEngines();
-        }
-        catch (Exception ex)
-        {
-            BackupStatus.Text = "Kurulum tamamlanamadı";
-            BackupDetail.Text = ex.Message + " Tekrar basınca kaldığı yerden sürer.";
-            BackupSetup.IsEnabled = true;
-            if (_finished)
-            {
-                // Sihirbaz bitmişti ve Ollama'ya güvenilmişti: yedek çalışmayacağı için ücretsiz internet çevirisine dön.
-                _c.Settings.FastEngine = EngineKind.MyMemory;
-                _c.SaveSettings();
-            }
-        }
-        finally
-        {
-            _backupBusy = false;
-            BackupProgress.Visibility = Visibility.Collapsed;
-            if (_page == 4) BuildSummary();
-        }
     }
 
     // ===================== Kısayollar ve özet =====================
@@ -279,8 +209,7 @@ public partial class SetupWizard : Window
         bool mainReady = Translation.MarianTranslator.ModelsPresent();
         Line(mainReady ? "✓" : "○", "Ana motor: yerel çeviri (ekran kartı)",
             mainReady ? "hazır." : _mainBusy ? "indiriliyor; bitince kendiliğinden kullanılacak." : "indirilmedi. Çeviri sekmesinden istediğin zaman indirebilirsin.");
-        Line(_backupReady ? "✓" : "○", "Yedek motor: " + (_backupReady || _backupBusy ? $"Ollama ({_ollamaModel})" : "ücretsiz internet çevirisi (MyMemory)"),
-            _backupReady ? "hazır." : _backupBusy ? "kuruluyor; bitince yedek olarak kullanılacak." : "Ollama'yı daha sonra Çeviri sekmesinden kurabilirsin.");
+        Line("✓", "Yedek: ücretsiz internet çevirisi", "yerel model hazır olana kadar ya da bir sorun yaşarsa kullanılır.");
         Line("✓", "Kısayollar", $"{_c.Settings.HotkeySelectRegion}: alan seç, {_c.Settings.HotkeyLive}: canlı altyazı, {_c.Settings.HotkeyScreen}: ekranı çevir.");
     }
 
@@ -297,11 +226,11 @@ public partial class SetupWizard : Window
         DialogResult = true;
     }
 
-    /// <summary>Ana: yerel model. Yedek: Ollama hazırsa (ya da kuruluyorsa) Ollama, değilse ücretsiz MyMemory. Melez mod kapalı.</summary>
+    /// <summary>Ana: yerel model. Yedek: ücretsiz MyMemory. Melez mod kapalı.</summary>
     private void ApplyEngines()
     {
         _c.Settings.MainEngine = EngineKind.LocalGpu;
-        _c.Settings.FastEngine = _backupReady || _backupBusy ? EngineKind.Ollama : EngineKind.MyMemory;
+        _c.Settings.FastEngine = EngineKind.MyMemory;
         _c.Settings.HybridEnabled = false;
         _c.SaveSettings();
     }

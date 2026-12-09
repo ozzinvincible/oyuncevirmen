@@ -76,7 +76,7 @@ public static class SystemCheck
         {
             Title = "Ekran kartı",
             Detail = gpus.Count == 0 ? "Ekran kartı bilgisi alınamadı." :
-                string.Join(", ", gpus) + (nvidia ? " — Ollama (yerel yapay zekâ) ve PaddleOCR ekran kartında hızlı çalışır." : " — PaddleOCR DirectML ile çalışır; Ollama için NVIDIA önerilir."),
+                string.Join(", ", gpus) + (nvidia ? " — yerel çeviri ve PaddleOCR ekran kartında hızlı çalışır." : " — yerel çeviri ve PaddleOCR DirectML ile çalışır."),
             State = nvidia ? CheckState.Ok : CheckState.Info,
         });
 
@@ -137,30 +137,7 @@ public static class SystemCheck
             });
         }
 
-        // 6. Ollama
-        {
-            var ollamaModel = OllamaSetup.TargetModel(s.OllamaModel);
-            var (next, text) = await OllamaSetup.StatusAsync(c.Ollama, ollamaModel, CancellationToken.None);
-            bool wanted = s.MainEngine == EngineKind.Ollama || s.FastEngine == EngineKind.Ollama;
-            Func<Task> setup = async () =>
-            {
-                var model = await OllamaSetup.RunAsync(c.Ollama, s.OllamaModel, new Progress<(string Text, double Fraction)>(p => c.Status("Ollama: " + p.Text)), CancellationToken.None);
-                if (s.OllamaModel != model) { s.OllamaModel = model; c.SaveSettings(); }
-                c.Status($"Ollama hazır: {model}.");
-            };
-            list.Add(next == OllamaSetup.Step.Done
-                ? new CheckItem { Title = "Ollama", Detail = text, State = CheckState.Ok }
-                : new CheckItem
-                {
-                    Title = "Ollama (yerel yapay zekâ, isteğe bağlı)",
-                    Detail = text + $" Tek tıkla kurulur ve ekran kartınıza uygun model ({ollamaModel}, {OllamaSetup.ModelSizeText(ollamaModel)}) indirilir.",
-                    State = wanted ? CheckState.Warning : CheckState.Info,
-                    ActionText = next == OllamaSetup.Step.Install ? "Kur ve hazırla" : "Hazırla",
-                    Action = setup,
-                });
-        }
-
-        // 7. Ekran yakalama
+        // 6. Ekran yakalama
         list.Add(c.Overlay.ExcludedFromCapture
             ? new CheckItem { Title = "Çeviri katmanı", Detail = "Katman ekran yakalamadan hariç; kendi yazısını okumaz.", State = CheckState.Ok }
             : new CheckItem { Title = "Çeviri katmanı", Detail = "Windows bu katmanı yakalamadan hariç tutamadı; okurken katman kısa süre gizlenecek.", State = CheckState.Warning });
@@ -217,55 +194,6 @@ public static class SystemCheck
         catch
         {
             return Array.Empty<string>();
-        }
-    }
-
-    public static string? OllamaPath()
-    {
-        var candidates = new[]
-        {
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Ollama", "ollama app.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Ollama", "ollama.exe"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Ollama", "ollama.exe"),
-        };
-        return candidates.FirstOrDefault(File.Exists);
-    }
-
-    public static bool OllamaInstalled() => OllamaPath() is not null;
-
-    /// <summary>Ollama sunucusunu pencere açmadan başlatır ("ollama serve"); bulunamazsa Ollama uygulamasını açar.</summary>
-    public static void StartOllama()
-    {
-        var path = OllamaPath();
-        if (path is null || Process.GetProcessesByName("ollama").Length > 0) return;
-        var dir = Path.GetDirectoryName(path)!;
-        var server = Path.Combine(dir, "ollama.exe");
-        if (File.Exists(server))
-        {
-            Process.Start(new ProcessStartInfo(server, "serve")
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                WindowStyle = ProcessWindowStyle.Hidden,
-                WorkingDirectory = dir,
-            });
-            return;
-        }
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, WorkingDirectory = dir });
-    }
-
-    /// <summary>winget varsa onunla (resmi paket), yoksa indirme sayfasını açar.</summary>
-    public static void InstallOllama()
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo("cmd.exe",
-                "/c title Ollama kuruluyor && winget install --id Ollama.Ollama -e --accept-source-agreements && echo. && echo Kurulum bitti, bu pencereyi kapatabilirsiniz. && pause")
-            { UseShellExecute = true });
-        }
-        catch
-        {
-            Open("https://ollama.com/download/windows");
         }
     }
 

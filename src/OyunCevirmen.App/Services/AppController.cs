@@ -38,10 +38,9 @@ public sealed class AppController : IDisposable
     public GeminiTranslator Gemini { get; }
     public Translation.MarianTranslator Local { get; } = new();
 
-    /// <summary>Ekran görüntüsü/deneme modu: Ollama gibi dış programlar başlatılmaz.</summary>
+    /// <summary>Ekran görüntüsü/deneme modu: arka plan işleri başlatılmaz.</summary>
     public bool QuietStart { get; set; }
-    public OllamaTranslator Ollama { get; }
-    public SubtitleHub Hub { get; } = new();
+        public SubtitleHub Hub { get; } = new();
     public SubtitleServer Server { get; }
     public Updater Updater { get; } = new();
     /// <summary>Ana ekrandaki çevrimiçi kişi sayacı (sunucu adresi yoksa çalışmaz).</summary>
@@ -101,8 +100,7 @@ public sealed class AppController : IDisposable
             SaveSettings();
             Status($"Seçili Gemini modeli artık kullanılamıyor; '{model}' modeline geçildi.", overlaySeconds: 5);
         });
-        Ollama = new OllamaTranslator(() => _options);
-        var engines = new ITranslator[] { Gemini, Local, Ollama, new OpenAiCompatibleTranslator(() => _options), new GoogleFreeTranslator(), new MyMemoryTranslator(() => _options) };
+        var engines = new ITranslator[] { Gemini, Local, new OpenAiCompatibleTranslator(() => _options), new GoogleFreeTranslator(), new MyMemoryTranslator(() => _options) };
         Translation = new TranslationService(() => Settings, engines, Cache, Packs);
         Translation.Status += msg => Status(msg, overlaySeconds: 5);
         Translation.SourceObserver = ObserveForGame;
@@ -136,16 +134,6 @@ public sealed class AppController : IDisposable
         RegisterHotkeys();
         ApplyServer();
         LoadPack();
-        // Ollama seçiliyse ve kapalıysa kendiliğinden başlat (kullanıcı her seferinde elle açmasın).
-        if (!QuietStart && (Settings.MainEngine == EngineKind.Ollama || Settings.FastEngine == EngineKind.Ollama) && SystemCheck.OllamaInstalled())
-            _ = Task.Run(async () =>
-            {
-                // Model indirirken yavaş yanıt verebilir: süreç zaten açıksa ikinci kez başlatma.
-                if (System.Diagnostics.Process.GetProcessesByName("ollama").Length > 0) return;
-                if (await Ollama.IsRunningAsync(CancellationToken.None)) return;
-                try { SystemCheck.StartOllama(); Log.Info("Ollama kapalıydı; başlatıldı."); }
-                catch (Exception e) { Log.Error("Ollama başlatma", e); }
-            });
         // Yerel çeviri seçiliyse modeli şimdiden ekran kartına yükle: ilk çeviri beklemesin.
         if ((Settings.MainEngine == EngineKind.LocalGpu || Settings.FastEngine == EngineKind.LocalGpu) && OyunCevirmen.App.Translation.MarianTranslator.ModelsPresent())
             _ = Local.WarmUpAsync().ContinueWith(t => { if (t.Exception is not null) Log.Error("Yerel çeviri ön yükleme", t.Exception); });
@@ -368,8 +356,6 @@ public sealed class AppController : IDisposable
             GeminiApiKey = Secrets.Unprotect(s.GeminiApiKeyProtected),
             GeminiModel = s.GeminiModel,
             GeminiMinIntervalMs = s.GeminiMinIntervalMs,
-            OllamaUrl = s.OllamaUrl,
-            OllamaModel = s.OllamaModel,
             OpenAiUrl = s.OpenAiUrl,
             OpenAiModel = s.OpenAiModel,
             MyMemoryEmail = s.MyMemoryEmail,
@@ -455,10 +441,35 @@ public sealed class AppController : IDisposable
         Reg(s.HotkeySelectRegion, () => _ = SelectRegionAsync());
         Reg(s.HotkeyToggleOverlay, ToggleOverlayVisible);
         Reg(s.HotkeyVision, () => _ = VisionAsync());
+        Reg(s.HotkeyShowOriginal, ShowOriginalHeld);
         _subtitleKeys.Clear(); // UnregisterAll hepsini kaldırdı
         HotkeyErrors = errors;
         foreach (var e in errors) Status("Kısayol: " + e);
         ApplySubtitleHotkeys();
+    }
+
+    private System.Windows.Threading.DispatcherTimer? _originalTimer;
+
+    /// <summary>
+    /// "Aslını göster": kısayol basılı tutulduğu sürece Türkçe örtü kalkar, oyunun İngilizcesi görünür; bırakınca geri
+    /// gelir. Tuşun bırakıldığı okunamazsa 3 saniye sonra kendiliğinden geri gelir.
+    /// </summary>
+    private void ShowOriginalHeld()
+    {
+        ForEachOverlay(o => o.SetCoversHidden(true));
+        HotkeyManager.TryParse(Settings.HotkeyShowOriginal, out _, out var vk);
+        var since = DateTime.UtcNow;
+        _originalTimer?.Stop();
+        _originalTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(40) };
+        _originalTimer.Tick += (_, _) =>
+        {
+            bool held = vk != 0 && (Win32.GetAsyncKeyState((int)vk) & 0x8000) != 0;
+            if (held && DateTime.UtcNow - since < TimeSpan.FromSeconds(30)) return;
+            if (vk == 0 && DateTime.UtcNow - since < TimeSpan.FromSeconds(3)) return;
+            _originalTimer?.Stop();
+            ForEachOverlay(o => o.SetCoversHidden(false));
+        };
+        _originalTimer.Start();
     }
 
     private readonly List<int> _subtitleKeys = new();
@@ -1201,11 +1212,95 @@ public sealed class AppController : IDisposable
         return (hybrid ? fast?.Kind : main?.Kind) == EngineKind.LocalGpu;
     }
 
+    /// <summary>Canlı altyazının hız ölçümü (ana sayfadaki gecikme satırı okur).</summary>
+    public LiveTiming? LiveTimingInfo { get; private set; }
+
+    /// <summary>
+    /// Altyazı alanı otomatik aransın mı: ayar açık, kullanıcı bu oyunda alanı elle çizmemiş ve alan henüz bulunmamış
+    /// (ya da otomatik bulunan alanda <see cref="RegionLearner.IdleAfter"/> boyunca altyazı görülmemiş).
+    /// </summary>
+    private bool AutoRegionWanted(TimeSpan sinceSubtitle) => RegionLearner.ShouldSearch(Settings, sinceSubtitle);
+
+    /// <summary>Altyazı alanı otomatik bulunduysa durum yazısı için (Görünüm sayfası okur).</summary>
+    public string AutoRegionStatus
+    {
+        get
+        {
+            var p = Settings.ActiveProfile;
+            if (p.AutoOff) return "Elle çizilen alan kullanılıyor.";
+            if (!Settings.AutoDetectSubtitle) return "Otomatik bulma kapalı.";
+            if (p.Region is { } r && p.RegionAuto) return $"Bulundu: ekranın {RegionWords(r)}.";
+            if (!RegionLearner.ShouldSearch(Settings, TimeSpan.Zero)) return "Önceden seçilen alan kullanılıyor.";
+            return LiveRunning ? "Aranıyor… (oyunda bir altyazı çıkınca bulunur)" : "Canlı altyazı açılınca aranır.";
+        }
+    }
+
+    private static string RegionWords(TextBox r)
+    {
+        string v = r.CenterY > 0.66 ? "alt" : r.CenterY > 0.33 ? "orta" : "üst";
+        string h = r.CenterX < 0.33 ? "solu" : r.CenterX > 0.66 ? "sağı" : "ortası";
+        return v == "orta" && h == "ortası" ? "ortası" : $"{v} {h}";
+    }
+
+    /// <summary>Elle alan çizildi ya da seçildi: bu oyunda otomatik arama yapılmaz.</summary>
+    public void MarkRegionManual()
+    {
+        Settings.ActiveProfile.AutoOff = true;
+        Settings.ActiveProfile.RegionAuto = false;
+    }
+
+    /// <summary>Otomatik bulmaya geri dön: elle çizilen alan bırakılır, alan yeniden aranır.</summary>
+    public void ResetAutoRegion()
+    {
+        var p = Settings.ActiveProfile;
+        p.AutoOff = false;
+        p.RegionAuto = false;
+        p.Region = null;
+        Settings.Region = new AppSettings().Region;
+        SaveSettings();
+        StateChanged?.Invoke();
+    }
+
+    /// <summary>Ekranın alt yarısını okuyup <see cref="RegionLearner"/>'a verir; alan kilitlenince profile kaydeder.</summary>
+    private async Task AutoRegionScanAsync(CaptureTarget target, RegionLearner learner, CancellationToken ct)
+    {
+        var half = new TextBox(0, RegionLearner.MinTop, 1, 1);
+        try
+        {
+            var frame = await CaptureAsync(target, half);
+            var reading = await ReadAsync(frame, ct);
+            var groups = ScreenGrouper.Group(reading, int.MaxValue)
+                .Select(g => g with { Box = g.Box.Within(half), LineHeight = g.LineHeight * half.Height })
+                .ToList();
+            if (learner.Feed(groups, DateTime.UtcNow) is not { } found) return;
+            var p = Settings.ActiveProfile;
+            p.Region = found;
+            p.RegionAuto = true;
+            SaveSettings();
+            Log.Info($"Altyazı alanı otomatik bulundu: {found.Left:0.00},{found.Top:0.00} – {found.Right:0.00},{found.Bottom:0.00}");
+            _ = _ui.InvokeAsync(() =>
+            {
+                Overlay.FlashRegion(found, "Altyazı alanı bulundu", 2.5);
+                StateChanged?.Invoke();
+            });
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception e) { Log.Error("Otomatik altyazı alanı", e); }
+    }
+
+    /// <summary>Örtü kullanılsın mı: altyazı oyundaki yerinin üstüne yapıştırılıyorsa.</summary>
+    private bool CoverMode => Settings.Placement == SubtitlePlacement.CoverRegion;
+
     private async Task LiveLoopAsync(CancellationToken ct)
     {
         var scheduler = new ReadScheduler();
         var stabilizer = new SubtitleStabilizer();
         var timing = new LiveTiming();
+        LiveTimingInfo = timing;
+        var cover = new CoverLifecycle();
+        var learner = new RegionLearner();
+        DateTime nextAutoScan = DateTime.MinValue, lastSubtitleSeen = DateTime.UtcNow;
+        TimeSpan coverExposed = TimeSpan.Zero;
         Speculation? spec = null;
         string captureMode = "";
         long seq = 0, shownSeq = 0;
@@ -1235,6 +1330,11 @@ public sealed class AppController : IDisposable
                 }
                 lastError = "";
                 await _ui.InvokeAsync(() => Overlay.SetTarget(target.Bounds));
+                if (started >= nextAutoScan && AutoRegionWanted(started - lastSubtitleSeen))
+                {
+                    nextAutoScan = started.AddSeconds(1);
+                    await AutoRegionScanAsync(target, learner, ct);
+                }
                 var region = Settings.EffectiveRegion;
                 var frame = await CaptureAsync(target, region);
                 if (LastCaptureMode != captureMode)
@@ -1255,11 +1355,37 @@ public sealed class AppController : IDisposable
                     lines = ScreenGrouper.DropStrayLines(lines).ToList();
                     lastText = string.Join("\n", ScreenGrouper.Paragraphs(lines.Select(l => l.Text)));
                     lastBox = null;
+                    TextBox? localBox = null;
                     if (lines.Count > 0)
                     {
                         var local = lines.Skip(1).Aggregate(lines[0].Box, (a, l) => a.Union(l.Box));
+                        localBox = local;
                         lastBox = local.Within(region);
                         lastLh = lines.Select(l => l.Box.Height).OrderBy(h => h).ElementAt(lines.Count / 2) * region.Height;
+                        lastSubtitleSeen = started;
+                    }
+                    if (CoverMode)
+                    {
+                        // Örtü: yeni yazı görüldüğü karede oyunun altyazı çerçevesi bulunup hemen kapatılır; Türkçe sonra dolar.
+                        if (localBox is { } lb && cover.Seen(lastText, started) is var step && step != CoverStep.None)
+                        {
+                            var found = PanelFinder.Find(frame.Pixels, frame.Width, frame.Height, lb, new TextBox(0, 0, 1, 1));
+                            var panel = found.Panel.Within(region);
+                            var bg = System.Windows.Media.Color.FromRgb((byte)(found.Background >> 16), (byte)(found.Background >> 8), (byte)found.Background);
+                            bool fresh = step == CoverStep.Show;
+                            await _ui.InvokeAsync(() => ForEachOverlay(o => o.ShowCover(panel, bg, fresh)));
+                            if (fresh)
+                            {
+                                // İngilizcenin açık kaldığı süre: kare yakalanana dek ortalama yarım dönem + okuma + çizim.
+                                var halfPeriod = TimeSpan.FromMilliseconds(500.0 / Math.Clamp(Settings.LiveFps, 1, 15));
+                                coverExposed = DateTime.UtcNow - started + halfPeriod;
+                            }
+                        }
+                        else if (localBox is null && cover.Gone())
+                        {
+                            // Türkçe gelmeden altyazı kalktı: boş örtü ekranda kalmasın.
+                            await _ui.InvokeAsync(() => ForEachOverlay(o => o.ClearCover()));
+                        }
                     }
                 }
 
@@ -1291,7 +1417,13 @@ public sealed class AppController : IDisposable
                             shownText = u.Translation;
                             var tag = u.Origin == TranslationOrigin.Pack ? CurrentPackTag() : null;
                             if (Interlocked.Exchange(ref reported, 1) == 0) ReportToPool(source, u.Origin);
-                            ForEachOverlay(o => o.ShowSubtitle(u.Translation, source, box, myLh, tag));
+                            if (CoverMode)
+                            {
+                                ForEachOverlay(o => o.FillCover(u.Translation, source, box, myLh, tag));
+                                if (cover.Translated(DateTime.UtcNow) is { } sinceSeen)
+                                    timing.AddLatency(coverExposed, sinceSeen + coverExposed);
+                            }
+                            else ForEachOverlay(o => o.ShowSubtitle(u.Translation, source, box, myLh, tag));
                             Hub.Publish("altyazi", new[] { new SharedItem(source, u.Translation, box is { } b ? SharedBox.From(b) : null, myLh, tag?.Title, tag?.Id) });
                             LastSource = source;
                             LastTranslation = u.Translation;
@@ -1372,10 +1504,17 @@ public sealed class AppController : IDisposable
                 if (clearPending && shownText.Length > 0)
                 {
                     var minShow = TimeSpan.FromMilliseconds(Math.Clamp(1200 + shownText.Length * 45, 1500, 6000));
-                    if (DateTime.UtcNow - shownAt >= minShow)
+                    if (CoverMode && lastBox is not null && DateTime.UtcNow - shownAt >= minShow)
+                    {
+                        // Eski Türkçenin süresi doldu ama yeni altyazı çoktan örtüldü: örtü yerinde kalsın.
+                        clearPending = false;
+                        shownText = "";
+                    }
+                    else if (DateTime.UtcNow - shownAt >= minShow)
                     {
                         clearPending = false;
                         shownText = "";
+                        cover.Reset();
                         await _ui.InvokeAsync(() =>
                         {
                             ForEachOverlay(o => o.ClearBar());
@@ -1676,6 +1815,7 @@ public sealed class AppController : IDisposable
         var win = new RegionSelectWindow(target.Bounds, background, Settings.EffectiveRegion, hideFromCapture: Overlay.ExcludedFromCapture);
         if (win.ShowDialog() == true && win.Result is { } region)
         {
+            MarkRegionManual();
             if (Settings.ActiveProfile.Region is not null || Settings.ActiveProfile.Id != "genel")
                 Settings.ActiveProfile.Region = region;
             else

@@ -166,14 +166,12 @@ public static class SelfTest
 
         var engineName = arg("--engine", "mymemory").ToLowerInvariant();
         var settings = SettingsStore.Load();
-        settings.MainEngine = engineName switch { "gemini" => EngineKind.Gemini, "local" => EngineKind.LocalGpu, "ollama" => EngineKind.Ollama, "google" => EngineKind.GoogleFree, _ => EngineKind.MyMemory };
+        settings.MainEngine = engineName switch { "gemini" => EngineKind.Gemini, "local" => EngineKind.LocalGpu, "google" => EngineKind.GoogleFree, _ => EngineKind.MyMemory };
         settings.HybridEnabled = false;
         var options = new TranslatorOptions
         {
             GeminiApiKey = Secrets.Unprotect(settings.GeminiApiKeyProtected),
             GeminiModel = settings.GeminiModel,
-            OllamaUrl = settings.OllamaUrl,
-            OllamaModel = arg("--model", settings.OllamaModel),
         };
         var gemini = new GeminiTranslator(() => options) { Log = m => sb.AppendLine("GEMINI: " + m) };
         if (engineName == "gemini")
@@ -194,7 +192,7 @@ public static class SelfTest
             var one = await local.TranslateAsync(["Hello there, how are you?"], TranslationContext.Default, CancellationToken.None);
             sb.AppendLine($"Isınma çevirisi: {w.ElapsedMilliseconds} ms → {one[0]}");
         }
-        var engines = new ITranslator[] { gemini, local, new OllamaTranslator(() => options), new GoogleFreeTranslator(), new MyMemoryTranslator(() => options) };
+        var engines = new ITranslator[] { gemini, local, new GoogleFreeTranslator(), new MyMemoryTranslator(() => options) };
         var service = new TranslationService(() => settings, engines, new TranslationCache(persist: false), new PackLibrary());
         service.Status += s => sb.AppendLine("DURUM: " + s);
         var flat = groups.SelectMany(g => g.Paragraphs).ToList();

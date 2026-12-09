@@ -19,8 +19,6 @@ public sealed record TranslatorOptions
     public string GeminiApiKey { get; init; } = "";
     public string GeminiModel { get; init; } = GeminiDefaults.Model;
     public int GeminiMinIntervalMs { get; init; } = 1000;
-    public string OllamaUrl { get; init; } = "http://localhost:11434";
-    public string OllamaModel { get; init; } = "gemma3:12b";
     public string OpenAiUrl { get; init; } = "http://localhost:1234/v1";
     public string OpenAiModel { get; init; } = "";
     public string OpenAiKey { get; init; } = "";

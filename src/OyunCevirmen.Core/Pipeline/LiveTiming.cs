@@ -34,6 +34,31 @@ public sealed class LiveTiming
         }
     }
 
+    private readonly Queue<(double Exposed, double Turkish)> _latency = new();
+    private readonly List<double> _minuteExposed = new(), _minuteTurkish = new();
+
+    /// <summary>Bir altyazının gecikmesi: İngilizcenin ekranda açık kaldığı süre ve Türkçenin gelme süresi.</summary>
+    public void AddLatency(TimeSpan exposed, TimeSpan toTurkish)
+    {
+        lock (_reads)
+        {
+            _latency.Enqueue((exposed.TotalMilliseconds, toTurkish.TotalMilliseconds));
+            while (_latency.Count > 20) _latency.Dequeue();
+            _minuteExposed.Add(exposed.TotalMilliseconds);
+            _minuteTurkish.Add(toTurkish.TotalMilliseconds);
+        }
+    }
+
+    /// <summary>Son 20 altyazının ortalama gecikmesi (ana sayfada gösterilir).</summary>
+    public (double ExposedMs, double TurkishMs, int Count) Recent
+    {
+        get
+        {
+            lock (_reads)
+                return _latency.Count == 0 ? (0, 0, 0) : (_latency.Average(l => l.Exposed), _latency.Average(l => l.Turkish), _latency.Count);
+        }
+    }
+
     /// <summary>Aralık dolduysa özeti verir ve sayaçları sıfırlar; dolmadıysa ya da hiç okuma yoksa null.</summary>
     public string? TakeSummary(DateTime now)
     {
@@ -44,9 +69,12 @@ public sealed class LiveTiming
             if (_reads.Count == 0 && _translated.Count == 0) return null;
             var text = $"okuma {_reads.Count} kez, ort. {Avg(_reads)} ms (en çok {Max(_reads)} ms); " +
                        $"{_translated.Count} satır çevrildi, ekrana ort. {Avg(_translated)} ms (en çok {Max(_translated)} ms), " +
-                       $"{_cached} önbellekten ({_packed} hazır yamadan)";
+                       $"{_cached} önbellekten ({_packed} hazır yamadan)" +
+                       (_minuteExposed.Count == 0 ? "" : $"; İngilizce açık kaldı ort. {Avg(_minuteExposed)} ms, Türkçe ort. {Avg(_minuteTurkish)} ms");
             _reads.Clear();
             _translated.Clear();
+            _minuteExposed.Clear();
+            _minuteTurkish.Clear();
             _cached = 0;
             _packed = 0;
             return text;

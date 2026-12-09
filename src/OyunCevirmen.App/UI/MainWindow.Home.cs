@@ -209,7 +209,7 @@ public partial class MainWindow
     private void HomeGrid_SizeChanged(object sender, SizeChangedEventArgs e)
     {
         bool narrow = e.NewSize.Width < 1080;
-        // Geniş pencerede sağ sütun da genişler; kart yazıları ("Oyunun üstünde", "Ollama (yerel)") kesilmesin.
+        // Geniş pencerede sağ sütun da genişler; kart yazıları ("Oyunun üstünde", "Yerel çeviri") kesilmesin.
         if (!narrow) HomeSideCol.Width = new GridLength(Math.Clamp(e.NewSize.Width * 0.31, 364, 480));
         if (narrow == _homeNarrow) return;
         _homeNarrow = narrow;
@@ -312,6 +312,12 @@ public partial class MainWindow
         StatLines.Text = snap.LinesPerMinute.ToString();
         StatReady.Text = snap.LinesPerMinute == 0 ? "—" : $"%{snap.ReadyPercent}";
         StatAvg.Text = snap.AverageSeconds is { } avg ? (avg < 1 ? $"{avg * 1000:0} ms" : $"{avg:0.0} sn") : "—";
+        if (_c.LiveTimingInfo?.Recent is { Count: > 0 } lat)
+        {
+            StatLatency.Text = $"İngilizce görünme: ~{lat.ExposedMs:0} ms  ·  Türkçe: ~{(lat.TurkishMs < 1000 ? $"{lat.TurkishMs:0} ms" : $"{lat.TurkishMs / 1000:0.0} sn")}";
+            StatLatency.Visibility = Visibility.Visible;
+        }
+        else StatLatency.Visibility = Visibility.Collapsed;
         int max = Math.Max(1, snap.Buckets.Max());
         for (int i = 0; i < _bars.Length && i < snap.Buckets.Count; i++)
         {
