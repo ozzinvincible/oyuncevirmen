@@ -944,11 +944,12 @@ public sealed class AppController : IDisposable
             Overlay.ShowStatus("Ekran okunuyor…", 0);
             var frame = await CaptureAsync(target);
             var reading = await ReadAsync(frame, cts.Token);
-            var groups = ScreenGrouper.Group(reading);
-            Log.Info($"Ekranı çevir ({target.Name}, {frame.Width}x{frame.Height}): {reading.Lines.Count} satır okundu, {groups.Count} yazı grubu.");
+            var all = ScreenGrouper.Group(reading, int.MaxValue);
+            var groups = ScreenGroups(all);
+            Log.Info($"Ekranı çevir ({target.Name}, {frame.Width}x{frame.Height}): {reading.Lines.Count} satır okundu, {all.Count} yazı grubu, {groups.Count} çevrilecek.");
             if (groups.Count == 0)
             {
-                Overlay.ShowStatus("Ekranda çevrilecek yazı bulunamadı.", 5);
+                Overlay.ShowStatus(all.Count > 0 ? "Ekranda çevrilecek konuşma ya da görev yazısı yok." : "Ekranda çevrilecek yazı bulunamadı.", 5);
                 return;
             }
             ScreenShown = true;
@@ -971,6 +972,10 @@ public sealed class AppController : IDisposable
             StateChanged?.Invoke();
         }
     }
+
+    /// <summary>Ayara göre yalnızca konuşma, görev ve açıklama yazılarını bırakır (menü, HUD, sayılar çevrilmez).</summary>
+    private IReadOnlyList<TextGroup> ScreenGroups(IReadOnlyList<TextGroup> groups) =>
+        (Settings.ScreenStoryOnly ? StoryFilter.Apply(groups) : groups).Take(ScreenGrouper.MaxGroups).ToList();
 
     /// <summary>Grupların paragraflarını çevirir, katmanda (ve keyer'da) kendi yerlerine yazar.</summary>
     private async Task TranslateGroupsAsync(IReadOnlyList<TextGroup> groups, string hubMode, CancellationToken ct, string idPrefix = "g")
@@ -1492,7 +1497,7 @@ public sealed class AppController : IDisposable
                 if (scheduler.ShouldRead(frame.Signature()))
                 {
                     var readStart = DateTime.UtcNow;
-                    var groups = ScreenGrouper.Group(await ReadAsync(frame, ct));
+                    var groups = ScreenGroups(ScreenGrouper.Group(await ReadAsync(frame, ct), int.MaxValue));
                     if (readCount++ < 2)
                         Log.Info($"Sürekli tam ekran: {target.Name} {frame.Width}x{frame.Height} okundu ({LastCaptureMode}), {groups.Count} yazı grubu.");
                     LiveTrace?.Invoke($"okuma {(DateTime.UtcNow - readStart).TotalMilliseconds:0} ms, {groups.Count} grup, ekranda {shown.Count}, hızlı iş: {fastJob is { IsCompleted: false }}, iyileştirme: {qualityJob is { IsCompleted: false }}");

@@ -160,6 +160,41 @@ public class SpeakerTests
     }
 }
 
+public class StoryFilterTests
+{
+    private static TextGroup G(params string[] paragraphs) => new(paragraphs, new TextBox(0.1, 0.1, 0.5, 0.2), 0.03);
+
+    [Theory]
+    [InlineData("ARTHUR: We need to get to the wagon.")]
+    [InlineData("Lucia: Hey.")]
+    [InlineData("Follow the river north and find the ruined watchtower before dawn.")]
+    [InlineData("Photograph the Dimez.")]
+    [InlineData("Find Lucia")]
+    [InlineData("Go to the bar.")]
+    [InlineData("Current Objective")]
+    [InlineData("A rusty key that opens the old cellar door.")]
+    public void Keeps_dialogue_quests_and_descriptions(string text) => Assert.True(StoryFilter.IsStory(G(text)));
+
+    [Theory]
+    [InlineData("Inventory|Map|Quests|Journal")]
+    [InlineData("Settings")]
+    [InlineData("Health 100")]
+    [InlineData("New Game|Load Game|Options|Quit")]
+    [InlineData("Ammo 30 / 120")]
+    [InlineData("Vinewood Hills")]
+    public void Drops_menus_labels_and_hud(string paragraphs) => Assert.False(StoryFilter.IsStory(G(paragraphs.Split('|'))));
+
+    [Fact]
+    public void Filter_keeps_order_and_only_story_groups()
+    {
+        var list = new[] { G("Inventory", "Map"), G("Lucia: Get in the car."), G("Settings"), G("Find the safehouse") };
+        var kept = StoryFilter.Apply(list);
+        Assert.Equal(2, kept.Count);
+        Assert.StartsWith("Lucia", kept[0].Source);
+        Assert.Equal("Find the safehouse", kept[1].Source);
+    }
+}
+
 public class ScreenGrouperTests
 {
     private static OcrLine L(string text, double left, double top, double right, double bottom) =>

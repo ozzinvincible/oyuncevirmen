@@ -17,6 +17,8 @@ public sealed class GameDetector : IDisposable
     private readonly Dictionary<uint, (string Name, string? Path, string? Product)> _processInfo = new();
     private string? _candidate;
     private int _candidateTicks;
+    /// <summary>Algılanan oyunun süreci (kapandığını anlamak için).</summary>
+    private (uint Pid, string Name)? _game;
 
     /// <summary>En son algılanan oyunun adı (yoksa null).</summary>
     public string? CurrentGame { get; private set; }
@@ -47,6 +49,7 @@ public sealed class GameDetector : IDisposable
     private void Tick()
     {
         var s = _c.Settings;
+        CheckGameClosed();
         if (!s.AutoDetectGame) return;
         // PS5 oynanırken oyun konsolda: bilgisayarda öndeki program (RGB aracı, tarayıcı...) oyun sanılmasın.
         if (_c.RemotePlay.Streaming) { _candidate = null; UseConsoleProfile(); return; }
@@ -79,6 +82,7 @@ public sealed class GameDetector : IDisposable
             {
                 Announce(profile, name, product, isNew: false);
             }
+            _game = (pid, name);
             if (CurrentGame != profile.Name)
             {
                 CurrentGame = profile.Name;
@@ -89,6 +93,36 @@ public sealed class GameDetector : IDisposable
         {
             Log.Error("Oyun algılama", e);
         }
+    }
+
+    /// <summary>Algılanan oyunun süreci bittiyse açık çevirileri kapatır (ayar açıksa).</summary>
+    private void CheckGameClosed()
+    {
+        if (_game is not { } g || IsRunning(g.Pid, g.Name)) return;
+        _game = null;
+        _candidate = null;
+        var name = CurrentGame;
+        CurrentGame = null;
+        Changed?.Invoke();
+        Log.Info($"Oyun kapandı: {name} ({g.Name}).");
+        if (_c.Settings.StopWhenGameCloses && (_c.IsActive || _c.LiveRunning))
+        {
+            _c.StopAll();
+            _c.Status($"{name ?? "Oyun"} kapandı; çeviri durduruldu.", overlaySeconds: 3);
+        }
+    }
+
+    /// <summary>Süreç hâlâ çalışıyor mu? Aynı numarayı alan başka bir program oyun sayılmaz.</summary>
+    internal static bool IsRunning(uint pid, string name)
+    {
+        try
+        {
+            using var p = Process.GetProcessById((int)pid);
+            return !p.HasExited && string.Equals(p.ProcessName, name, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (ArgumentException) { return false; }
+        catch (InvalidOperationException) { return false; }
+        catch { return true; }
     }
 
     private void UseConsoleProfile()

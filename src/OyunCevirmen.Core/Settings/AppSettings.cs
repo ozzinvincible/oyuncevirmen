@@ -168,6 +168,13 @@ public sealed class AppSettings
     /// </summary>
     public bool ScreenContinuous { get; set; } = true;
     /// <summary>
+    /// Ekranı çevir yalnızca konuşmaları, görevleri ve açıklama metinlerini çevirsin; menü düğmeleri, sekmeler, HUD
+    /// etiketleri ve sayılar olduğu gibi kalsın (ekran kalabalıklaşmaz, çeviri daha hızlı).
+    /// </summary>
+    public bool ScreenStoryOnly { get; set; } = true;
+    /// <summary>Algılanan oyun kapanınca açık çeviriler (canlı altyazı, ekranı çevir) kendiliğinden kapansın.</summary>
+    public bool StopWhenGameCloses { get; set; } = true;
+    /// <summary>
     /// Çeviri katmanı ekranı yakalayan programlarda (Parsec, Sunshine/Moonlight, OBS, Discord yayını) görünsün mü.
     /// Otomatik: bu programlardan biri çalışıyorsa. Görünürken oyun, katman karışmasın diye kendi penceresinden okunur.
     /// </summary>

@@ -513,6 +513,42 @@ public static class UiShots
     /// turkuaz konuşan adı) bir sunucu açar, GTA VI hazır yamasından örnek altyazı yayınlar ve aynı içeriği bilgisayardaki
     /// pencerenin çizimiyle kaydeder (pc-pencere.png). Telefon sayfası tarayıcıda açılıp karşılaştırılır.
     /// </summary>
+    /// <summary>
+    /// --storytest resim.png çıktı.txt: görüntüyü okur, yazı gruplarını çıkarır ve tam ekran süzgecinin hangilerini
+    /// çevireceğini (+) hangilerini bırakacağını (-) yazar.
+    /// </summary>
+    public static int StoryFilterTest(string[] args)
+    {
+        int i = Array.IndexOf(args, "--storytest");
+        var image = args[i + 1];
+        var output = i + 2 < args.Length ? args[i + 2] : "story.txt";
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        int code = 0;
+        app.Startup += async (_, _) =>
+        {
+            try
+            {
+                var bmp = new BitmapImage(new Uri(Path.GetFullPath(image)));
+                var src = new FormatConvertedBitmap(bmp, PixelFormats.Bgra32, null, 0);
+                var pixels = new byte[src.PixelWidth * src.PixelHeight * 4];
+                src.CopyPixels(pixels, src.PixelWidth * 4, 0);
+                var frame = new Capture.Frame(src.PixelWidth, src.PixelHeight, pixels);
+                var ocr = Ocr.WindowsOcr.Create("") ?? throw new InvalidOperationException("OCR yok");
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var reading = await ocr.ReadAsync(frame, CancellationToken.None);
+                var ocrMs = sw.ElapsedMilliseconds;
+                var groups = Core.Text.ScreenGrouper.Group(reading, int.MaxValue);
+                var kept = Core.Text.StoryFilter.Apply(groups);
+                File.WriteAllLines(output, new[] { $"okuma {ocrMs} ms, {groups.Count} grup, {kept.Count} çevrilecek" }
+                    .Concat(groups.Select(g => $"{(kept.Contains(g) ? "+" : "-")} {string.Join(" / ", g.Paragraphs)}")));
+            }
+            catch (Exception e) { File.WriteAllText(output, "HATA: " + e); code = 1; }
+            app.Shutdown(code);
+        };
+        app.Run();
+        return code;
+    }
+
     public static int WebPageTest(string[] args)
     {
         int i = Array.IndexOf(args, "--webtest");

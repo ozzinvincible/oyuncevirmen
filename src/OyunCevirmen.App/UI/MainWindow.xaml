@@ -1551,6 +1551,10 @@
                         </StackPanel>
                         <CheckBox Margin="0,14,0,0" IsChecked="{Binding ScreenContinuous}"
                                   Content="Ekranı çevir açık kalsın: menü ve ekran değiştikçe tüm yazıları çevirmeye devam etsin (önerilen)" />
+                        <CheckBox Margin="0,10,0,0" IsChecked="{Binding ScreenStoryOnly}"
+                                  Content="Yalnızca konuşmaları, görevleri ve açıklamaları çevir: menü, sekme, HUD ve sayılar çevrilmesin (önerilen, daha hızlı)" />
+                        <CheckBox Margin="0,10,0,0" IsChecked="{Binding StopWhenGameCloses}"
+                                  Content="Oyun kapanınca çevirileri otomatik kapat" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
