@@ -29,9 +29,9 @@ dağıtılır. Böylece yamalar oynandıkça büyür.
    havuza gönder" seçeneği.
 3. **Günlük iş akışı** (yama deposu, `havuz.yml`, her gün 03:00 TSİ + elle):
    - Servisten `havuz-imleci.txt`'den sonraki satırları alır; oyunun ana yamasında ve havuzunda zaten olanları atar.
-   - **GitHub Models** (`openai/gpt-4.1-mini`, iş akışının kendi jetonuyla, ücretsiz kota) ile 40'lık gruplar
-     halinde, oyunun adı ve altyazı üslubuyla çevirir; günde en çok 120 istek. `GEMINI_API_KEY` sırrı eklenirse
-     Gemini kullanılır (isteğe bağlı).
+   - **Gemini** (`gemini-flash-latest`, AI Studio'nun ücretsiz anahtarı, depo sırrı `GEMINI_API_KEY`) ile 40'lık
+     gruplar halinde, oyunun adı ve altyazı üslubuyla çevirir; günde en çok 120 istek, dakikada ~8. Sır yoksa ya da
+     çeviri hata verirse imleç ilerlemez, satırlar havuzda bekler.
    - Sayı/uzunluk/tekrar denetimini geçemeyen çeviri atılır.
    - `yamalar/pool-<oyun>.json.gz` (biçim 1, `entries` İngilizce→Türkçe, başlık "<Oyun> (ek satırlar)") güncellenir,
      imleç kaydedilir, gönderilir ve "Yamaları yayınla" iş akışı tetiklenir → kullanıcılara iner.
@@ -39,5 +39,5 @@ dağıtılır. Böylece yamalar oynandıkça büyür.
 ## Yaklaşımlar
 
 - Toplama: Cloudflare Worker (hesap/giriş yok) yerine mevcut PHP hostingi seçildi (Claude'un kararı, ek hesap gerekmediği için).
-- Çeviri: Gemini anahtarı yayıncının kendi eklemesi gereken bir sır olduğundan, anahtarsız çalışan GitHub Models
-  varsayılan seçildi (Claude'un kararı); Gemini isteğe bağlı.
+- Çeviri: önce anahtarsız GitHub Models denendi; servis 16 Haziran 2026'dan beri yeni kullanıcılara kapalı olduğu
+  için (istek "OK" döndürüyor) Gemini'nin ücretsiz anahtarına geçildi. Anahtarı yayıncı ekler.
