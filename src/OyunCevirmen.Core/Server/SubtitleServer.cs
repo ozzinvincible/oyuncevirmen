@@ -14,7 +14,9 @@ public sealed record SharedItem(
     [property: JsonPropertyName("en")] string Source,
     [property: JsonPropertyName("tr")] string Translation,
     [property: JsonPropertyName("box")] SharedBox? Box,
-    [property: JsonPropertyName("lh")] double LineHeight);
+    [property: JsonPropertyName("lh")] double LineHeight,
+    [property: JsonPropertyName("yama")] string? Pack = null,
+    [property: JsonPropertyName("yamaId")] string? PackId = null);
 
 public sealed record SharedBox(
     [property: JsonPropertyName("l")] double Left,

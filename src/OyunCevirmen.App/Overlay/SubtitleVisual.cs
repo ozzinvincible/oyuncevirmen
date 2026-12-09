@@ -143,7 +143,7 @@ public static partial class SubtitleVisual
         return t;
     }
 
-    public static Border Build(SubtitleStyle st, string text, string? source, double fontSize, double maxWidth)
+    public static Border Build(SubtitleStyle st, string text, string? source, double fontSize, double maxWidth, PackTag? pack = null)
     {
         var textColor = OverlayWindow.ParseColor(st.TextColor, Colors.White);
         var family = FamilyOf(st);
@@ -184,12 +184,43 @@ public static partial class SubtitleVisual
             });
         }
 
+        UIElement child = panel;
+        if (pack is not null)
+        {
+            // Hazır yamadan gelen çeviri: altında "Hazır yama" yazar, sağ üst köşede oyunun ikonu durur.
+            var tagColor = Color.FromRgb(0x5E, 0xEA, 0xD4);
+            panel.Children.Add(new SubtitleText
+            {
+                Text = "✓ Hazır yama",
+                TextSize = Math.Max(10, fontSize * 0.45),
+                Family = family,
+                Weight = FontWeights.SemiBold,
+                Fill = Frozen(new SolidColorBrush(tagColor)),
+                Stroke = strokeBrush,
+                StrokeThickness = stroke * 0.5,
+                Align = align,
+                MaxWidth = inner,
+                HorizontalAlignment = hAlign,
+                Margin = new Thickness(0, fontSize * 0.14, 0, 0),
+            });
+            double icon = Math.Clamp(fontSize * 1.25, 22, 96);
+            var badge = GameIcons.Badge(pack, icon);
+            badge.HorizontalAlignment = HorizontalAlignment.Right;
+            badge.VerticalAlignment = VerticalAlignment.Top;
+            // Kutunun köşesine yarı yarıya taşar (yazının üstüne binmez).
+            badge.Margin = new Thickness(0, -padding.Top - icon * 0.5, -padding.Right - icon * 0.5, 0);
+            var grid = new Grid();
+            grid.Children.Add(panel);
+            grid.Children.Add(badge);
+            child = grid;
+        }
+
         return new Border
         {
             Background = hasBackground ? Frozen(new SolidColorBrush(bg)) : Brushes.Transparent,
             CornerRadius = new CornerRadius(fontSize * Math.Clamp(st.Corner, 0, 1.2)),
             Padding = padding,
-            Child = panel,
+            Child = child,
             IsHitTestVisible = false,
         };
     }

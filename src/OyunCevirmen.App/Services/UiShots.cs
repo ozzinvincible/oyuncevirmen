@@ -427,6 +427,52 @@ public static class UiShots
         return app.Run();
     }
 
+    /// <summary>--packbadgetest dosya.png: her hazır yamanın "Hazır yama" etiketli, ikonlu altyazı kutusunu ve ayrı pencereyi çizer.</summary>
+    public static int PackBadgeTest(string[] args)
+    {
+        int i = Array.IndexOf(args, "--packbadgetest");
+        var path = i + 1 < args.Length ? args[i + 1] : "yama-rozet.png";
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Startup += (_, _) =>
+        {
+            try
+            {
+                var packs = Core.Translation.PackCatalog.Scan(AppController.PackFolders).Where(p => !p.Id.StartsWith("pool-")).ToList();
+                var panel = new StackPanel { Width = 1280, Background = new LinearGradientBrush(Color.FromRgb(0x4A, 0x5A, 0x6A), Color.FromRgb(0x16, 0x20, 0x29), 90) };
+                var style = new Core.Settings.SubtitleStyle();
+                foreach (var p in packs)
+                {
+                    var tag = new Overlay.PackTag(p.Id, p.GameTitle);
+                    var b = Overlay.SubtitleVisual.Build(style, "Acele et, şerif adamları her an burada olabilir!", null, 30, 1000, tag);
+                    b.HorizontalAlignment = HorizontalAlignment.Center;
+                    b.Margin = new Thickness(0, 34, 0, 6);
+                    panel.Children.Add(new TextBlock { Text = $"{p.GameTitle}  →  {Overlay.GameIcons.Monogram(p.Id, p.GameTitle)}", Foreground = Brushes.White, Margin = new Thickness(20, 10, 0, 0), FontSize = 13 });
+                    panel.Children.Add(b);
+                }
+                var s = new Core.Settings.AppSettings();
+                var board = new Overlay.SubtitleBoard { Width = 900, Height = 200, Margin = new Thickness(0, 30, 0, 20) };
+                board.ApplyStyle(s);
+                if (packs.Count > 0) board.SetText("", "Acele et, şerif adamları her an burada olabilir!", "Hurry up, the sheriff's men could be here any minute!", new Overlay.PackTag(packs[0].Id, packs[0].GameTitle));
+                panel.Children.Add(new TextBlock { Text = "Ayrı altyazı penceresi", Foreground = Brushes.White, Margin = new Thickness(20, 20, 0, 0), FontSize = 13 });
+                panel.Children.Add(board);
+                panel.Measure(new Size(1280, double.PositiveInfinity));
+                panel.Arrange(new Rect(panel.DesiredSize));
+                panel.UpdateLayout();
+                board.Fit();
+                panel.UpdateLayout();
+                var rtb = new RenderTargetBitmap(1280, (int)Math.Ceiling(panel.DesiredSize.Height), 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(panel);
+                var enc = new PngBitmapEncoder();
+                enc.Frames.Add(BitmapFrame.Create(rtb));
+                using var fs = File.Create(path);
+                enc.Save(fs);
+            }
+            catch (Exception e) { File.WriteAllText(path + ".hata.txt", e.ToString()); }
+            app.Shutdown();
+        };
+        return app.Run();
+    }
+
     /// <summary>Her hazır altyazı stilini açık-koyu bir sahnenin üstünde tek görselde çizer.</summary>
     private static void StylesSheet(string path)
     {

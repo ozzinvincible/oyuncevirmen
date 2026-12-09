@@ -1,4 +1,4 @@
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using OyunCevirmen.Core.Settings;
@@ -14,7 +14,9 @@ public sealed class SubtitleBoard : Border
 {
     private static readonly Thickness Pad = new(24, 14, 24, 14);
     private readonly StackPanel _stack = new() { VerticalAlignment = VerticalAlignment.Center };
-    private readonly TextBlock _prev, _source;
+    private readonly TextBlock _prev, _source, _packLabel;
+    private readonly Border _badgeHost = new() { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 8, 0), IsHitTestVisible = false };
+    private PackTag? _pack;
     private readonly ContentControl _mainHost = new() { Focusable = false, IsTabStop = false };
     private AppSettings? _s;
     private string _main = "";
@@ -29,7 +31,19 @@ public sealed class SubtitleBoard : Border
         _stack.Children.Add(_prev);
         _stack.Children.Add(_mainHost);
         _stack.Children.Add(_source);
-        Child = new Border { Padding = Pad, Child = _stack };
+        _packLabel = new TextBlock
+        {
+            Text = "✓ Hazır yama",
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Color.FromRgb(0x5E, 0xEA, 0xD4)),
+            Margin = new Thickness(0, 6, 0, 0),
+            Visibility = Visibility.Collapsed,
+        };
+        _stack.Children.Add(_packLabel);
+        var grid = new Grid();
+        grid.Children.Add(new Border { Padding = Pad, Child = _stack });
+        grid.Children.Add(_badgeHost);
+        Child = grid;
         SizeChanged += (_, _) => Fit();
     }
 
@@ -44,6 +58,8 @@ public sealed class SubtitleBoard : Border
         var fg = new SolidColorBrush(OverlayWindow.ParseColor(st.TextColor, Colors.White));
         var family = SubtitleVisual.FamilyOf(st, s.FontFamily);
         var align = SubtitleVisual.AlignOf(st);
+        _packLabel.FontFamily = family;
+        _packLabel.TextAlignment = align;
         foreach (var t in new[] { _prev, _source })
         {
             t.Foreground = fg;
@@ -55,8 +71,10 @@ public sealed class SubtitleBoard : Border
     }
 
     /// <summary>Gösterilecek yazılar. Boş olanlar gizlenir.</summary>
-    public void SetText(string prev, string main, string source)
+    public void SetText(string prev, string main, string source, PackTag? pack = null)
     {
+        _pack = pack;
+        _packLabel.Visibility = pack is null ? Visibility.Collapsed : Visibility.Visible;
         _prev.Text = prev;
         _prev.Visibility = prev.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         _source.Text = source;
@@ -78,9 +96,12 @@ public sealed class SubtitleBoard : Border
             _mainHost.Content = _main.Length > 0 ? SubtitleVisual.MainText(st, _main, size, width) : null;
             _prev.FontSize = size * 0.62;
             _source.FontSize = size * 0.5;
+            _packLabel.FontSize = Math.Max(11, size * 0.42);
             _stack.Measure(new Size(width, double.PositiveInfinity));
             if (_stack.DesiredSize.Height <= height || size <= 12) break;
             size *= 0.9;
         }
+        // Sağ üst köşede oyunun ikonu (hazır yamadan gelen çeviride).
+        _badgeHost.Child = _pack is null ? null : GameIcons.Badge(_pack, Math.Clamp(size * 1.1, 24, 72));
     }
 }

@@ -255,22 +255,22 @@ public sealed class OverlayWindow : Window
 
     // ---------------- Altyazı (bölge takibi) ----------------
 
-    private (string Text, string? Source, TextBox? Box, double LineHeight)? _lastSubtitle;
+    private (string Text, string? Source, TextBox? Box, double LineHeight, PackTag? Pack)? _lastSubtitle;
     private DispatcherTimer? _sampleTimer;
 
     /// <summary>
     /// Altyazı çevirisi: ayara göre bölgenin üstüne örter, üstüne ya da ekranın altına bant olarak koyar. Görünüm
     /// (renk, kenarlık, gölge, boyut, kaydırma, hizalama) ayarlardaki altyazı stilinden gelir.
     /// </summary>
-    public void ShowSubtitle(string text, string? source, TextBox? textBox, double lineHeight) =>
+    public void ShowSubtitle(string text, string? source, TextBox? textBox, double lineHeight, PackTag? pack = null) =>
         // Aynı cümlenin iyileşen çevirisi (hızlı → kaliteli) söndürülüp yeniden yakılmaz; titreme yapar.
-        ShowSubtitle(text, source, textBox, lineHeight, animate: _bar is null || _lastSubtitle?.Source != source);
+        ShowSubtitle(text, source, textBox, lineHeight, animate: _bar is null || _lastSubtitle?.Source != source, pack);
 
-    private void ShowSubtitle(string text, string? source, TextBox? textBox, double lineHeight, bool animate)
+    private void ShowSubtitle(string text, string? source, TextBox? textBox, double lineHeight, bool animate, PackTag? pack = null)
     {
         _sampleTimer?.Stop();
         RemoveBar(fade: animate);
-        _lastSubtitle = (text, source, textBox, lineHeight);
+        _lastSubtitle = (text, source, textBox, lineHeight, pack);
         var s = _settings();
         // Altyazı ayrı pencerede (ikinci monitör / kasa ekranı) gösteriliyor: oyunun üstüne çizme (istenmedikçe).
         if (!_keyer && s.SubtitleWindow is { Enabled: true, AlsoOnGame: false }) return;
@@ -290,7 +290,7 @@ public sealed class OverlayWindow : Window
             : Math.Max(textBox!.Value.Width * w * 1.15, Math.Min(widthLimit, 520 * scale));
         maxWidth = Math.Min(maxWidth, w - 16);
 
-        _bar = SubtitleVisual.Build(st, text, s.ShowSourceInBar ? source : null, fontSize, maxWidth);
+        _bar = SubtitleVisual.Build(st, text, s.ShowSourceInBar ? source : null, fontSize, maxWidth, pack);
         _canvas.Children.Add(_bar);
         _bar.Measure(new Size(w, h));
         // Üstünü örterken İngilizce yazının tamamı kapansın (arka plan varsa).
@@ -334,7 +334,7 @@ public sealed class OverlayWindow : Window
     public void RefreshSubtitle()
     {
         if (_bar is null || _lastSubtitle is not { } l) return;
-        ShowSubtitle(l.Text, l.Source, l.Box, l.LineHeight, animate: false);
+        ShowSubtitle(l.Text, l.Source, l.Box, l.LineHeight, animate: false, l.Pack);
     }
 
     /// <summary>

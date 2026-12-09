@@ -495,6 +495,16 @@ public sealed class AppController : IDisposable
         catch (Exception e) { Log.Error("Oyun tanıma", e); }
     }
 
+    /// <summary>Yüklü hazır yamanın oyunu (altyazı kutusundaki "Hazır yama" etiketi ve ikonu için); yoksa null.</summary>
+    public Overlay.PackTag? CurrentPackTag()
+    {
+        if (Packs.LoadedPath is not { } path) return null;
+        var name = Path.GetFileName(path);
+        var id = name.EndsWith(".json.gz", StringComparison.OrdinalIgnoreCase) ? name[..^8] : Path.GetFileNameWithoutExtension(name);
+        var title = PackEntry.CleanTitle(Packs.Title);
+        return new Overlay.PackTag(id, title.Length > 0 ? title : id);
+    }
+
     /// <summary>Etkin profilin yamasını arka planda yükler (büyük yamalar pencereyi dondurmasın).</summary>
     public string LoadPack()
     {
@@ -1170,8 +1180,9 @@ public sealed class AppController : IDisposable
                             shownSeq = mySeq;
                             shownAt = DateTime.UtcNow;
                             shownText = u.Translation;
-                            ForEachOverlay(o => o.ShowSubtitle(u.Translation, source, box, myLh));
-                            Hub.Publish("altyazi", new[] { new SharedItem(source, u.Translation, box is { } b ? SharedBox.From(b) : null, myLh) });
+                            var tag = u.Origin == TranslationOrigin.Pack ? CurrentPackTag() : null;
+                            ForEachOverlay(o => o.ShowSubtitle(u.Translation, source, box, myLh, tag));
+                            Hub.Publish("altyazi", new[] { new SharedItem(source, u.Translation, box is { } b ? SharedBox.From(b) : null, myLh, tag?.Title, tag?.Id) });
                             LastSource = source;
                             LastTranslation = u.Translation;
                             TranslationChanged?.Invoke();

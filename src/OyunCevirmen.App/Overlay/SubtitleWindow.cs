@@ -230,9 +230,11 @@ public sealed class SubtitleWindow : Window
         var w = _settings().SubtitleWindow;
         var state = _hub.Snapshot();
         string main = "", source = "";
+        PackTag? pack = null;
         if (state.Mode == "altyazi" && state.Items.Count > 0)
         {
             main = string.Join("\n", state.Items.Select(i => i.Translation));
+            if (state.Items[0] is { PackId: { } pid } first) pack = new PackTag(pid, first.Pack ?? pid);
             source = string.Join("\n", state.Items.Select(i => i.Source));
         }
         // Geçmişin ilk satırı ekrandaki altyazının kendisidir; bir önceki onun altındaki.
@@ -245,6 +247,7 @@ public sealed class SubtitleWindow : Window
         {
             (main, source) = sample;
             prev = "";
+            pack = null;
         }
         else if (_editing && main.Length == 0)
         {
@@ -258,7 +261,7 @@ public sealed class SubtitleWindow : Window
         // Çeviri kapalıyken bilgisayar ekranında boş zemin ya da eski altyazı kalmasın.
         bool hasLive = state.Mode == "altyazi" && state.Items.Count > 0;
         _panel.Visibility = _editing || _sample is not null || hasLive || _isActive() ? Visibility.Visible : Visibility.Hidden;
-        _panel.SetText(prev, main, w.ShowSource ? source : "");
+        _panel.SetText(prev, main, w.ShowSource ? source : "", main.Length > 0 ? pack : null);
         _shownMain = main;
         _shownSource = source;
         if (newLine && main.Length > 0 && !_editing)
