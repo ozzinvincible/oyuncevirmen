@@ -97,12 +97,22 @@ public sealed class Updater
     public bool UpdateReady => _downloaded && _pending is not null || _previewReady;
     /// <summary>Yeni sürüm bulundu (indiriliyor ya da hazır).</summary>
     public bool UpdateFound => _pending is not null || _previewVersion is not null;
+    /// <summary>GitHub'da görülen yeni sürüm (henüz indirilmemiş olabilir; oyun sırasında yalnız haber verilir).</summary>
+    public string? AnnouncedVersion { get; private set; }
+    /// <summary>Kullanıcıya gösterilecek bir güncelleme var mı (haber, indirme ya da hazır)?</summary>
+    public bool UpdateAnnounced => UpdateFound || AnnouncedVersion is not null;
     /// <summary>İndirme yüzdesi (0-100); indirme sürmüyorsa null.</summary>
     public int? DownloadProgress { get; private set; }
 
     /// <summary>Yalnız ekran görüntüsü testleri için: kartın durumlarını gerçek indirme olmadan gösterir.</summary>
-    internal void PreviewForTest(string version, int? progress)
+    internal void PreviewForTest(string version, int? progress, bool announceOnly = false)
     {
+        if (announceOnly)
+        {
+            AnnouncedVersion = version;
+            Changed?.Invoke();
+            return;
+        }
         _previewVersion = version;
         DownloadProgress = progress;
         _previewReady = progress is null;
@@ -110,7 +120,7 @@ public sealed class Updater
     }
     private string? _previewVersion;
     private bool _previewReady;
-    public string? PendingVersion => _pending?.TargetFullRelease.Version.ToString() ?? _previewVersion;
+    public string? PendingVersion => _pending?.TargetFullRelease.Version.ToString() ?? _previewVersion ?? AnnouncedVersion;
     /// <summary>Hazır güncellemenin sürüm notları (GitHub sürüm açıklaması); yoksa boş.</summary>
     public string PendingNotes => _pending?.TargetFullRelease.NotesMarkdown?.Trim() ?? "";
     /// <summary>Güncelleme indirilip kurulmaya hazır olunca (arka plan iş parçacığından) tetiklenir.</summary>
@@ -157,6 +167,12 @@ public sealed class Updater
         using var doc = System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync());
         var tag = doc.RootElement.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
         _probeNewer = IsNewer(tag, CurrentVersion);
+        var announced = _probeNewer ? tag.TrimStart('v', 'V') : null;
+        if (announced != AnnouncedVersion)
+        {
+            AnnouncedVersion = announced;
+            Changed?.Invoke();
+        }
         return _probeNewer;
     }
 

@@ -252,6 +252,9 @@ public static class UiShots
                 var w = new MainWindow(c) { Left = -3000, Top = 0, ShowActivated = false, Width = 1400, Height = 950 };
                 w.Show();
                 await Task.Delay(1500);
+                c.Updater.PreviewForTest("1.0.4", null, announceOnly: true);
+                await Task.Delay(500);
+                Save(w, Path.Combine(dir, "haber.png"));
                 c.Updater.PreviewForTest("1.0.4", 42);
                 await Task.Delay(500);
                 Save(w, Path.Combine(dir, "indiriliyor.png"));

@@ -205,21 +205,24 @@ public partial class MainWindow
     private void RefreshUpdateCard()
     {
         var u = _c.Updater;
-        if (!u.UpdateFound)
+        if (!u.UpdateAnnounced)
         {
             UpdateCard.Visibility = Visibility.Collapsed;
             return;
         }
         bool ready = u.UpdateReady;
-        UpdateTitle.Text = ready ? $"Güncelleme var: {u.PendingVersion}" : $"Güncelleme indiriliyor: {u.PendingVersion}";
+        bool downloading = !ready && u.UpdateFound;
+        UpdateTitle.Text = downloading ? $"Güncelleme indiriliyor: {u.PendingVersion}" : $"Güncelleme var: {u.PendingVersion}";
         UpdateText.Text = ready
             ? "Kurmak için dokun. Dokunmazsan çeviri kapalıyken kendiliğinden kurulur; uygulama birkaç saniyede yeniden açılır, ayarların korunur."
-            : $"Arka planda indiriliyor (%{u.DownloadProgress ?? 0}). Bitince buradan kurabilirsin; çeviri kapalıysa kendiliğinden kurulur.";
+            : downloading
+                ? $"Arka planda indiriliyor (%{u.DownloadProgress ?? 0}). Bitince buradan kurabilirsin; çeviri kapalıysa kendiliğinden kurulur."
+                : "Oyun sürerken indirilmez. Çeviri kapanınca arka planda indirilip kurulur; hemen kurmak istersen dokun.";
         UpdateProgress.Value = u.DownloadProgress ?? 100;
-        UpdateProgress.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
-        UpdateNowButton.IsEnabled = ready;
-        UpdateNowButton.Content = ready ? "Şimdi güncelle" : "İndiriliyor…";
-        UpdateCard.Cursor = ready ? System.Windows.Input.Cursors.Hand : null;
+        UpdateProgress.Visibility = downloading ? Visibility.Visible : Visibility.Collapsed;
+        UpdateNowButton.IsEnabled = !downloading;
+        UpdateNowButton.Content = ready ? "Şimdi güncelle" : downloading ? "İndiriliyor…" : "Şimdi indir ve kur";
+        UpdateCard.Cursor = downloading ? null : System.Windows.Input.Cursors.Hand;
         string notes = u.PendingNotes;
         UpdateNotes.Text = notes;
         UpdateNotesButton.Visibility = notes.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -230,7 +233,7 @@ public partial class MainWindow
     private void UpdateCard_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (e.OriginalSource is DependencyObject d && FindParent<Button>(d) is not null) return;
-        if (_c.Updater.UpdateReady) ApplyUpdate_Click(sender, e);
+        if (_c.Updater.UpdateReady || _c.Updater.UpdateAnnounced && !_c.Updater.UpdateFound) ApplyUpdate_Click(sender, e);
     }
 
     private static T? FindParent<T>(DependencyObject d) where T : DependencyObject

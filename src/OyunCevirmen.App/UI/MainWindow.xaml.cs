@@ -1443,7 +1443,7 @@ public partial class MainWindow : Window
         ApplyUpdate.IsEnabled = _c.Updater.UpdateReady;
     }
 
-    private void ApplyUpdate_Click(object sender, RoutedEventArgs e) => _c.Updater.ApplyAndRestart(Services.Updater.UpdatedArg);
+    private void ApplyUpdate_Click(object sender, RoutedEventArgs e) => _c.InstallUpdateNow();
     private void OpenLog_Click(object sender, RoutedEventArgs e) { if (File.Exists(Log.PathName)) SystemCheck.Open(Log.PathName); }
     private void OpenData_Click(object sender, RoutedEventArgs e) => SystemCheck.Open(SettingsStore.DataDirectory);
 

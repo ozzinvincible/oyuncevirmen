@@ -179,22 +179,22 @@ public sealed class AppController : IDisposable
     private async Task UpdateLoopAsync()
     {
         await Task.Delay(TimeSpan.FromSeconds(8));
-        bool first = true;
         while (true)
         {
             try
             {
-                // Oyun sırasında (çeviri ya da PS5 yayını açıkken) hiç sorulmaz: o sırada zaten kurulmaz, ek yük olmasın.
+                // Oyun sırasında (çeviri ya da PS5 yayını açıkken) yalnız yoklanır ve haber verilir; indirme ve kurulum
+                // oyun bitince yapılır.
                 bool busy = IsActive || LiveRunning || RemotePlay.Streaming;
-                if (!Updater.UpdateFound && !busy)
+                if (!Updater.UpdateFound)
                 {
                     _lastProbe = DateTime.UtcNow;
-                    if (first || await Updater.HasNewReleaseAsync())
+                    bool newer = await Updater.HasNewReleaseAsync();
+                    if (newer && !busy)
                     {
                         var msg = await Updater.CheckAndDownloadAsync();
                         if (Updater.UpdateFound) Log.Info(msg);
                     }
-                    first = false;
                 }
                 if (Updater.UpdateReady) await _ui.InvokeAsync(TryApplyUpdate);
             }
@@ -204,6 +204,30 @@ public sealed class AppController : IDisposable
             }
             // Güncelleme hazırsa oyun bitene kadar yarım dakikada bir bakılır; yoksa 2 dakika (ya da pencere öne gelene dek) beklenir.
             await _updateWake.WaitAsync(Updater.UpdateReady ? TimeSpan.FromSeconds(30) : UpdateProbeInterval);
+        }
+    }
+
+    /// <summary>
+    /// Kullanıcı karttan "Şimdi indir ve kur"a bastı: oyun sürse bile indirilir ve kurulur (uygulama yeniden açılır).
+    /// </summary>
+    public async void InstallUpdateNow()
+    {
+        try
+        {
+            if (!Updater.UpdateReady)
+            {
+                Status("Güncelleme indiriliyor…");
+                var msg = await Task.Run(Updater.CheckAndDownloadAsync);
+                if (!Updater.UpdateReady) { Status(msg, overlaySeconds: 5); return; }
+            }
+            bool visible = System.Windows.Application.Current?.Windows.OfType<UI.MainWindow>().Any(w => w.IsVisible) == true;
+            SaveSettings();
+            Updater.ApplyAndRestart(visible ? new[] { Updater.UpdatedArg } : new[] { Updater.UpdatedArg, Updater.BackgroundArg });
+        }
+        catch (Exception e)
+        {
+            Log.Error("Güncelleme kurulumu", e);
+            Status("Güncelleme kurulamadı: " + e.Message, overlaySeconds: 5);
         }
     }
 
