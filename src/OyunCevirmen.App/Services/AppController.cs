@@ -106,7 +106,7 @@ public sealed class AppController : IDisposable
         Translation = new TranslationService(() => Settings, engines, Cache, Packs);
         Translation.Status += msg => Status(msg, overlaySeconds: 5);
         Translation.SourceObserver = ObserveForGame;
-        Server = new SubtitleServer(Hub);
+        Server = new SubtitleServer(Hub, () => Settings) { IconProvider = GameIcons.PngFor };
     }
 
     public void Initialize()

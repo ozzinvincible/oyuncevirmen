@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using OyunCevirmen.Core.Settings;
 using OyunCevirmen.Core.Text;
 
 namespace OyunCevirmen.Core.Server;
@@ -37,6 +38,44 @@ public sealed record SharedState(
     [property: JsonPropertyName("mod")] string Mode,
     [property: JsonPropertyName("items")] IReadOnlyList<SharedItem> Items,
     [property: JsonPropertyName("gecmis")] IReadOnlyList<HistoryLine> History);
+
+/// <summary>
+/// Telefon/TV sayfasının bilgisayardaki ayrı altyazı penceresiyle aynı görünmesi için altyazı stili (renkler, yazı tipi,
+/// kalınlık, dış çizgi, gölge, konuşan adı rengi, hizalama) ve pencere ayarları (yazı boyutu, zemin koyuluğu, İngilizce
+/// aslı, bir önceki satır).
+/// </summary>
+public sealed record WebLook(
+    [property: JsonPropertyName("yazi")] string Text,
+    [property: JsonPropertyName("zemin")] string Background,
+    [property: JsonPropertyName("koyuluk")] int BackgroundOpacity,
+    [property: JsonPropertyName("font")] string Font,
+    [property: JsonPropertyName("kalinlik")] int Weight,
+    [property: JsonPropertyName("cizgi")] double Outline,
+    [property: JsonPropertyName("cizgiRenk")] string OutlineColor,
+    [property: JsonPropertyName("golge")] bool Shadow,
+    [property: JsonPropertyName("konusan")] bool ColorSpeaker,
+    [property: JsonPropertyName("konusanRenk")] string SpeakerColor,
+    [property: JsonPropertyName("hiza")] string Align,
+    [property: JsonPropertyName("satir")] double LineSpacing,
+    [property: JsonPropertyName("boyut")] double FontSize,
+    [property: JsonPropertyName("asil")] bool ShowSource,
+    [property: JsonPropertyName("onceki")] bool ShowPrevious)
+{
+    public static WebLook From(AppSettings s)
+    {
+        var st = s.Subtitle ?? new SubtitleStyle();
+        var w = s.SubtitleWindow ?? new SubtitleWindowSettings();
+        return new WebLook(
+            st.TextColor, st.BackgroundColor, Math.Clamp(w.BackgroundOpacity, 0, 100),
+            string.IsNullOrWhiteSpace(st.FontFamily) ? s.FontFamily : st.FontFamily,
+            st.Weight switch { SubtitleWeight.Normal => 400, SubtitleWeight.Bold => 700, SubtitleWeight.Black => 900, _ => 600 },
+            Math.Max(0, st.Outline), st.OutlineColor, st.Shadow, st.ColorSpeaker, st.SpeakerColor,
+            st.Align switch { SubtitleAlign.Left => "left", SubtitleAlign.Right => "right", _ => "center" },
+            Math.Clamp(st.LineSpacing, 0.8, 2.0),
+            Math.Clamp(w.FontSize, SubtitleWindowSettings.MinFont, SubtitleWindowSettings.MaxFont),
+            w.ShowSource, w.ShowPrevious);
+    }
+}
 
 /// <summary>Gösterilen çevirilerin paylaşılan hali; ikinci ekran, OBS ve TV uygulaması buradan okur.</summary>
 public sealed class SubtitleHub
@@ -120,13 +159,19 @@ public sealed class SubtitleServer : IDisposable
     };
 
     private readonly SubtitleHub _hub;
+    private readonly Func<AppSettings>? _settings;
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
 
-    public SubtitleServer(SubtitleHub hub)
+    /// <param name="settings">Altyazı görünümü (telefon sayfası bilgisayardaki altyazı penceresi gibi görünsün diye).</param>
+    public SubtitleServer(SubtitleHub hub, Func<AppSettings>? settings = null)
     {
         _hub = hub;
+        _settings = settings;
     }
+
+    /// <summary>Hazır yamanın oyun ikonu (PNG): yama kimliği ve oyunun adı verilir. Uygulama doldurur.</summary>
+    public Func<string, string, byte[]?>? IconProvider { get; set; }
 
     public int Port { get; private set; }
     public bool IsRunning => _listener is not null;
@@ -240,6 +285,25 @@ public sealed class SubtitleServer : IDisposable
                         var state = known > 0 ? await _hub.WaitAsync(known, TimeSpan.FromSeconds(20), ct) : _hub.Snapshot();
                         await WriteAsync(stream, 200, "application/json; charset=utf-8",
                             JsonSerializer.SerializeToUtf8Bytes(state, JsonOptions), ct);
+                        break;
+                    case "/api/gorunum":
+                        var look = WebLook.From(_settings?.Invoke() ?? new AppSettings());
+                        await WriteAsync(stream, 200, "application/json; charset=utf-8", JsonSerializer.SerializeToUtf8Bytes(look, JsonOptions), ct);
+                        break;
+                    case "/api/ikon":
+                        string id = "", title = "";
+                        foreach (var part in query.Split('&'))
+                        {
+                            if (part.StartsWith("id=")) id = Uri.UnescapeDataString(part[3..]);
+                            else if (part.StartsWith("ad=")) title = Uri.UnescapeDataString(part[3..].Replace('+', ' '));
+                        }
+                        byte[]? png = null;
+                        if (id.Length is > 0 and < 120 && IconProvider is { } icons)
+                        {
+                            try { png = icons(id, title.Length > 0 ? title : id); } catch { png = null; }
+                        }
+                        if (png is null) await WriteAsync(stream, 404, "text/plain", Array.Empty<byte>(), ct);
+                        else await WriteAsync(stream, 200, "image/png", png, ct);
                         break;
                     case "/api/ping":
                         await WriteAsync(stream, 200, "application/json", Encoding.UTF8.GetBytes("{\"uygulama\":\"OyunCevirmen\",\"surum\":1}"), ct);

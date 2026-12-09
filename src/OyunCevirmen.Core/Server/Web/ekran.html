@@ -4,88 +4,167 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>Oyun Çevirmen — İkinci Ekran</title>
+<title>Oyun Çevirmen — Altyazı</title>
 <style>
-  :root { --bg:#000; --fg:#f4f6f8; --dim:#8b95a1; --accent:#4cc38a; --size: 6vmin; }
+  /* Bilgisayardaki ayrı altyazı penceresinin aynısı: renkler, yazı tipi ve boyut uygulamadaki ayarlardan gelir. */
   * { box-sizing: border-box; }
-  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
-    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
-  body { display:flex; flex-direction:column; }
-  header { display:flex; align-items:center; gap:12px; padding:10px 16px; color:var(--dim); font-size:14px; }
-  header .dot { width:10px; height:10px; border-radius:50%; background:#c0392b; }
-  header .dot.ok { background:var(--accent); }
-  header .grow { flex:1; }
-  header button { background:#1b222c; color:var(--fg); border:1px solid #2a3340; border-radius:8px; padding:6px 12px; font-size:14px; }
-  main { flex:1; overflow:auto; padding: 8px 4vw 4vh; display:flex; flex-direction:column; gap: 2.2vmin; }
-  .now { font-size: var(--size); line-height:1.3; font-weight:600; }
-  .now .en { display:block; font-size: 0.45em; color: var(--dim); font-weight:400; margin-top: 0.3em; }
-  .item { padding: 1.4vmin 0; border-bottom:1px solid #1c232d; }
-  .old { font-size: calc(var(--size) * 0.55); color:#c9d1d9; opacity:.75; }
-  .empty { color:var(--dim); font-size: calc(var(--size)*0.5); text-align:center; margin-top:20vh; }
-  body.light { --bg:#f6f7f9; --fg:#111; --dim:#555; }
-  body.light .item { border-color:#ddd; }
-  body.light .old { color:#333; }
+  html, body { margin:0; height:100%; background:#000; overflow:hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; -webkit-text-size-adjust:100%; }
+  #board { position:fixed; inset:0; display:flex; align-items:center; justify-content:center;
+    padding: max(14px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); }
+  #stack { width:100%; max-height:100%; }
+  #stack > div { white-space:pre-wrap; overflow-wrap:anywhere; }
+  #prev { opacity:.45; margin-bottom:.35em; }
+  #main { paint-order: stroke fill; }
+  #main.in { animation: in .16s ease-out; }
+  @keyframes in { from { opacity:0 } to { opacity:1 } }
+  #src { opacity:.6; margin-top:.4em; }
+  #pack { color:#5EEAD4; font-weight:600; margin-top:.45em; }
+  #badge { position:fixed; top:max(8px, env(safe-area-inset-top)); right:max(8px, env(safe-area-inset-right)); border-radius:24%;
+    border:1px solid rgba(255,255,255,.63); background:center/cover no-repeat; box-shadow:0 3px 10px rgba(0,0,0,.6); display:none; }
+  #wait { color:#8b95a1; font-size:clamp(15px, 4vmin, 26px); text-align:center; }
+  #bar { position:fixed; left:0; right:0; bottom:0; display:flex; gap:8px; align-items:center; padding:10px 14px;
+    padding-bottom:max(10px, env(safe-area-inset-bottom)); background:linear-gradient(transparent, rgba(0,0,0,.85));
+    color:#8b95a1; font-size:13px; transition:opacity .3s; }
+  #bar.hide { opacity:0; pointer-events:none; }
+  #bar .dot { width:9px; height:9px; border-radius:50%; background:#c0392b; flex:none; }
+  #bar .dot.ok { background:#4cc38a; }
+  #bar .grow { flex:1; }
+  #bar button { background:#1b222c; color:#f4f6f8; border:1px solid #2a3340; border-radius:8px; padding:7px 12px; font-size:14px; }
 </style>
 </head>
 <body>
-<header>
+<div id="board"><div id="stack">
+  <div id="prev" hidden></div>
+  <div id="main"></div>
+  <div id="src" hidden></div>
+  <div id="pack" hidden>✓ Hazır yama</div>
+  <div id="wait">Oyun Çevirmen'de çeviri başlatıldığında altyazı burada görünecek.</div>
+</div></div>
+<div id="badge"></div>
+<div id="bar">
   <span class="dot" id="dot"></span><span id="status">Bağlanıyor…</span><span class="grow"></span>
   <button id="smaller" aria-label="Yazıyı küçült">A−</button>
   <button id="bigger" aria-label="Yazıyı büyüt">A+</button>
-  <button id="orig" aria-label="İngilizceyi göster/gizle">EN</button>
-  <button id="theme" aria-label="Açık/koyu">◐</button>
-</header>
-<main id="main"><div class="empty">Oyun Çevirmen'de çeviri başlatıldığında altyazılar burada görünecek.</div></main>
+  <button id="full" aria-label="Tam ekran">⛶</button>
+</div>
 <script>
 (() => {
-  const main = document.getElementById('main');
-  const dot = document.getElementById('dot');
-  const status = document.getElementById('status');
+  const $ = id => document.getElementById(id);
+  const board = $('board'), stack = $('stack'), prevEl = $('prev'), mainEl = $('main'), srcEl = $('src'),
+        packEl = $('pack'), waitEl = $('wait'), badge = $('badge'), bar = $('bar');
   const store = window.localStorage;
-  let size = parseFloat(store.getItem('oc-size') || '6');
-  let showEn = store.getItem('oc-en') === '1';
-  if (store.getItem('oc-light') === '1') document.body.classList.add('light');
-  const apply = () => document.documentElement.style.setProperty('--size', size + 'vmin');
-  apply();
-  document.getElementById('bigger').onclick = () => { size = Math.min(14, size + 0.6); store.setItem('oc-size', size); apply(); };
-  document.getElementById('smaller').onclick = () => { size = Math.max(2.5, size - 0.6); store.setItem('oc-size', size); apply(); };
-  document.getElementById('orig').onclick = () => { showEn = !showEn; store.setItem('oc-en', showEn ? '1' : '0'); render(last); };
-  document.getElementById('theme').onclick = () => { const l = document.body.classList.toggle('light'); store.setItem('oc-light', l ? '1' : '0'); };
+  let zoom = parseFloat(store.getItem('oc-zoom') || '1');
+  let look = { yazi:'#FFFFFF', zemin:'#0E1218', koyuluk:85, font:'Segoe UI', kalinlik:600, cizgi:0, cizgiRenk:'#000000',
+               golge:true, konusan:true, konusanRenk:'#FFD60A', hiza:'center', satir:1, boyut:56, asil:false, onceki:false };
+  let last = null, shown = '', shownSrc = '';
 
   const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  let last = null;
-  function render(state) {
-    if (!state) return;
-    last = state;
-    let html = '';
-    for (const it of state.items) {
-      html += `<div class="item now">${esc(it.tr).replace(/\n/g,'<br>')}${showEn ? `<span class="en">${esc(it.en)}</span>` : ''}</div>`;
-    }
-    const current = new Set(state.items.map(i => i.tr));
-    for (const h of state.gecmis) {
-      if (current.has(h.tr)) continue;
-      html += `<div class="item old">${esc(h.tr)}</div>`;
-    }
-    main.innerHTML = html || '<div class="empty">Ekranda çevrilecek yazı bekleniyor…</div>';
-    main.scrollTop = 0;
+  const rgba = (hex, a) => {
+    const m = /^#?([0-9a-f]{6}|[0-9a-f]{8})$/i.exec(hex || '');
+    if (!m) return `rgba(14,18,24,${a})`;
+    let h = m[1]; if (h.length === 8) h = h.slice(2); // #AARRGGBB (WPF)
+    return `rgba(${parseInt(h.slice(0,2),16)},${parseInt(h.slice(2,4),16)},${parseInt(h.slice(4,6),16)},${a})`;
+  };
+  const col = hex => rgba(hex, 1);
+  // Bilgisayardaki ile aynı kural: baştaki 1-4 büyük harfli sözcük ve iki nokta ("Jason:", "ARTHUR MORGAN:").
+  const speaker = /^([A-ZÇĞİÖŞÜ][\p{L}0-9.'’\-]*(?:\s+[A-ZÇĞİÖŞÜ0-9][\p{L}0-9.'’\-]*){0,3}\s*:)(?=\s+\S)/u;
+
+  function applyLook() {
+    board.style.background = rgba(look.zemin, (look.koyuluk || 0) / 100);
+    stack.style.textAlign = look.hiza;
+    stack.style.fontFamily = `"${look.font}", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif`;
+    stack.style.color = col(look.yazi);
+    mainEl.style.fontWeight = prevEl.style.fontWeight = look.kalinlik;
+    mainEl.style.lineHeight = (1.25 * look.satir).toFixed(2);
+    fit();
   }
 
+  function setText() {
+    const s = last;
+    let main = '', source = '', pack = null;
+    if (s && s.mod === 'altyazi' && s.items.length) {
+      main = s.items.map(i => i.tr).join('\n');
+      source = s.items.map(i => i.en).join('\n');
+      if (s.items[0].yamaId) pack = { id: s.items[0].yamaId, ad: s.items[0].yama || s.items[0].yamaId };
+    }
+    let prev = '';
+    if (s && look.onceki) { const h = s.gecmis[main ? 1 : 0]; if (h && h.tr !== main) prev = h.tr; }
+    main = main.trim();
+    const m = look.konusan ? speaker.exec(main) : null;
+    mainEl.innerHTML = m
+      ? `<span style="color:${col(look.konusanRenk)}">${esc(m[1])}</span>${esc(main.slice(m[1].length))}`
+      : esc(main);
+    prevEl.textContent = prev; prevEl.hidden = !prev;
+    srcEl.textContent = look.asil ? source : ''; srcEl.hidden = !(look.asil && source);
+    packEl.hidden = !(pack && main);
+    waitEl.hidden = !!main;
+    if (pack && main) {
+      badge.style.backgroundImage = `url("/api/ikon?id=${encodeURIComponent(pack.id)}&ad=${encodeURIComponent(pack.ad)}")`;
+      badge.title = pack.ad; badge.style.display = 'block';
+    } else badge.style.display = 'none';
+    const newLine = main !== shown && (source !== shownSrc || !shown);
+    if (newLine && main) { mainEl.classList.remove('in'); void mainEl.offsetWidth; mainEl.classList.add('in'); }
+    shown = main; shownSrc = source;
+    fit();
+  }
+
+  // Bilgisayardaki gibi: yazı boyutu ayardaki değerdir (ekrana oranla), sığmıyorsa sığana kadar küçülür.
+  function fit() {
+    const h = board.clientHeight - 28, w = board.clientWidth;
+    let size = (look.boyut / 56) * Math.min(w * 0.105, h * 0.3) * zoom;
+    for (let i = 0; i < 30; i++) {
+      mainEl.style.fontSize = size + 'px';
+      prevEl.style.fontSize = size * 0.62 + 'px';
+      srcEl.style.fontSize = size * 0.5 + 'px';
+      packEl.style.fontSize = Math.max(11, size * 0.42) + 'px';
+      const stroke = Math.max(0, look.cizgi) * size / 30;
+      mainEl.style.webkitTextStroke = stroke > 0 ? `${stroke * 2}px ${col(look.cizgiRenk)}` : '';
+      mainEl.style.textShadow = look.golge ? `0 ${Math.max(1, size * 0.05)}px ${Math.max(4, size * 0.28) / 2}px rgba(0,0,0,.9)` : 'none';
+      if (stack.scrollHeight <= h || size <= 12) break;
+      size *= 0.9;
+    }
+    const b = Math.min(72, Math.max(24, size * 1.1));
+    badge.style.width = badge.style.height = b + 'px';
+  }
+
+  $('bigger').onclick = () => { zoom = Math.min(3, zoom * 1.12); store.setItem('oc-zoom', zoom); fit(); };
+  $('smaller').onclick = () => { zoom = Math.max(0.3, zoom / 1.12); store.setItem('oc-zoom', zoom); fit(); };
+  $('full').onclick = () => { const d = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : (d.requestFullscreen || d.webkitRequestFullscreen).call(d))?.catch?.(() => {}); };
+  // Düğmeler birkaç saniye sonra gizlenir; ekrana dokununca geri gelir.
+  let hideTimer;
+  const showBar = () => { bar.classList.remove('hide'); clearTimeout(hideTimer); hideTimer = setTimeout(() => bar.classList.add('hide'), 4000); };
+  document.addEventListener('pointerdown', showBar); showBar();
+  window.addEventListener('resize', fit);
+
+  async function lookLoop() {
+    while (true) {
+      try {
+        const r = await fetch('/api/gorunum', { cache: 'no-store' });
+        const l = await r.json();
+        if (JSON.stringify(l) !== JSON.stringify(look)) { look = l; applyLook(); setText(); }
+      } catch (e) {}
+      await new Promise(r => setTimeout(r, 2000));
+    }
+  }
   let v = 0;
   async function loop() {
     while (true) {
       try {
         const r = await fetch('/api/durum?v=' + v, { cache: 'no-store' });
         const s = await r.json();
-        dot.classList.add('ok'); status.textContent = 'Bağlı';
-        if (s.v !== v) { v = s.v; render(s); }
+        $('dot').classList.add('ok'); $('status').textContent = 'Bağlı';
+        if (s.v !== v) { v = s.v; last = s; setText(); }
       } catch (e) {
-        dot.classList.remove('ok'); status.textContent = 'Bağlantı yok — bilgisayarda Oyun Çevirmen açık mı?';
+        $('dot').classList.remove('ok'); $('status').textContent = 'Bağlantı yok — bilgisayarda Oyun Çevirmen açık mı?';
+        showBar();
         await new Promise(r => setTimeout(r, 2000));
       }
     }
   }
-  // Ekran kapanmasın (destekleyen tarayıcılarda)
   if ('wakeLock' in navigator) { const lock = () => navigator.wakeLock.request('screen').catch(() => {}); lock(); document.addEventListener('visibilitychange', lock); }
+  applyLook();
+  lookLoop();
   loop();
 })();
 </script>

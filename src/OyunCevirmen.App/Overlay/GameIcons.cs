@@ -38,6 +38,27 @@ public static partial class GameIcons
 
     public static ImageSource For(PackTag tag) => Cache.GetOrAdd(tag.Id, _ => Load(tag));
 
+    private static readonly ConcurrentDictionary<string, byte[]> PngCache = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>İkonun PNG hali (telefon/TV sayfası için). WPF çizimi arayüz iş parçacığında yapılır.</summary>
+    public static byte[]? PngFor(string id, string title)
+    {
+        if (PngCache.TryGetValue(id, out var cached)) return cached;
+        var app = Application.Current;
+        if (app is null) return null;
+        var bytes = app.Dispatcher.Invoke(() =>
+        {
+            if (For(new PackTag(id, title)) is not BitmapSource src) return null;
+            var enc = new PngBitmapEncoder();
+            enc.Frames.Add(BitmapFrame.Create(src));
+            using var ms = new MemoryStream();
+            enc.Save(ms);
+            return ms.ToArray();
+        });
+        if (bytes is not null) PngCache[id] = bytes;
+        return bytes;
+    }
+
     private static ImageSource Load(PackTag tag)
     {
         try

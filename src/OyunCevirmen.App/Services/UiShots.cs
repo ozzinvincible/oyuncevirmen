@@ -508,6 +508,55 @@ public static class UiShots
         return 0;
     }
 
+    /// <summary>
+    /// --webtest port saniye klasör: kullanıcının ayarlarına dokunmadan, fotoğraftaki görünümle (siyah zemin, sarı yazı,
+    /// turkuaz konuşan adı) bir sunucu açar, GTA VI hazır yamasından örnek altyazı yayınlar ve aynı içeriği bilgisayardaki
+    /// pencerenin çizimiyle kaydeder (pc-pencere.png). Telefon sayfası tarayıcıda açılıp karşılaştırılır.
+    /// </summary>
+    public static int WebPageTest(string[] args)
+    {
+        int i = Array.IndexOf(args, "--webtest");
+        int port = i + 1 < args.Length && int.TryParse(args[i + 1], out var pp) ? pp : 8799;
+        int secs = i + 2 < args.Length && int.TryParse(args[i + 2], out var ss) ? ss : 120;
+        var dir = i + 3 < args.Length ? args[i + 3] : ".";
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.Startup += async (_, _) =>
+        {
+            try
+            {
+                var s = new Core.Settings.AppSettings();
+                s.Subtitle = new Core.Settings.SubtitleStyle { TextColor = "#FFE14D", BackgroundColor = "#000000", Weight = Core.Settings.SubtitleWeight.Bold, Shadow = true, ColorSpeaker = true, SpeakerColor = "#2FD3A8", Outline = 0 };
+                s.SubtitleWindow = new Core.Settings.SubtitleWindowSettings { Enabled = true, FontSize = 56, BackgroundOpacity = 100 };
+                var hub = new Core.Server.SubtitleHub();
+                var server = new Core.Server.SubtitleServer(hub, () => s) { IconProvider = Overlay.GameIcons.PngFor };
+                server.Start(port);
+                var pack = Core.Translation.PackCatalog.Scan(AppController.PackFolders).FirstOrDefault(p => p.Id.Contains("gta", StringComparison.OrdinalIgnoreCase) && p.GameTitle.Contains("VI"));
+                const string tr = "Jason: Sesinin o kadar ince çıkabildiğini bilmiyordum valla...";
+                const string en = "Jason: I didn't know his voice could go that high, actually...";
+                hub.Publish("altyazi", new[] { new Core.Server.SharedItem(en, tr, null, 0.035, pack?.GameTitle, pack?.Id) });
+                var board = new Overlay.SubtitleBoard { Width = 1100, Height = 240 };
+                board.ApplyStyle(s);
+                board.SetText("", tr, "", pack is null ? null : new Overlay.PackTag(pack.Id, pack.GameTitle));
+                board.Measure(new Size(1100, 240));
+                board.Arrange(new Rect(0, 0, 1100, 240));
+                board.UpdateLayout();
+                board.Fit();
+                board.UpdateLayout();
+                var rtb = new RenderTargetBitmap(1100, 240, 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(board);
+                var enc = new PngBitmapEncoder();
+                enc.Frames.Add(BitmapFrame.Create(rtb));
+                using (var fs = File.Create(Path.Combine(dir, "pc-pencere.png"))) enc.Save(fs);
+                File.WriteAllText(Path.Combine(dir, "webtest.txt"), $"port {port} acik: {server.IsRunning} {server.LastError} yama: {pack?.Id}");
+                await Task.Delay(TimeSpan.FromSeconds(secs));
+                server.Stop();
+            }
+            catch (Exception e) { File.WriteAllText(Path.Combine(dir, "webtest.hata.txt"), e.ToString()); }
+            app.Shutdown();
+        };
+        return app.Run();
+    }
+
     /// <summary>--packbadgetest dosya.png: her hazır yamanın "Hazır yama" etiketli, ikonlu altyazı kutusunu ve ayrı pencereyi çizer.</summary>
     public static int PackBadgeTest(string[] args)
     {
