@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Windows.Threading;
 using OyunCevirmen.App.Native;
+using OyunCevirmen.Core.RemotePlay;
 using OyunCevirmen.Core.Settings;
 
 namespace OyunCevirmen.App.Services;
@@ -23,11 +24,24 @@ public sealed class GameDetector : IDisposable
     /// <summary>En son algılanan oyunun adı (yoksa null).</summary>
     public string? CurrentGame { get; private set; }
 
+    /// <summary>
+    /// Oyunun resmî kaynaktan (PC'de mağaza kaydı, PS5'te konsolun yanıtı) okunan kimliği; kesin tanınmadıysa null.
+    /// Topluluk havuzu yalnız bu kimlikle (ya da depodan yüklü yamayla) satır alır.
+    /// </summary>
+    public GameIdentity? CurrentIdentity { get; private set; }
+
+    private readonly Dispatcher _dispatcher;
+    private readonly Dictionary<uint, GameIdentity?> _identities = new();
+    private DateTime _nextPs5Check;
+    private int _ps5Checking;
+    private static readonly TimeSpan Ps5CheckEvery = TimeSpan.FromSeconds(60);
+
     public event Action? Changed;
 
     public GameDetector(AppController controller, Dispatcher dispatcher)
     {
         _c = controller;
+        _dispatcher = dispatcher;
         _timer = new DispatcherTimer(TimeSpan.FromSeconds(2), DispatcherPriority.Background, (_, _) => Tick(), dispatcher);
         RemoveFalseDetections();
     }
@@ -68,6 +82,7 @@ public sealed class GameDetector : IDisposable
             if (!string.Equals(_candidate, name, StringComparison.OrdinalIgnoreCase)) { _candidate = name; _candidateTicks = 1; return; }
             if (++_candidateTicks != 2) return;
 
+            var identity = IdentityOf(pid, path);
             var profile = GameDetection.MatchProfile(s.Profiles, name);
             if (profile is null)
             {
@@ -76,12 +91,15 @@ public sealed class GameDetector : IDisposable
                 profile = new GameProfile { Name = GameDetection.FriendlyName(name, product, Win32.WindowTitle(hwnd)), Processes = { name } };
                 s.Profiles.Add(profile);
                 _c.SaveSettings();
+                SetIdentity(identity);
                 Announce(profile, name, product, isNew: true);
             }
             else if (profile.Id != s.ActiveProfileId)
             {
+                SetIdentity(identity);
                 Announce(profile, name, product, isNew: false);
             }
+            SetIdentity(identity);
             _game = (pid, name);
             if (CurrentGame != profile.Name)
             {
@@ -103,6 +121,7 @@ public sealed class GameDetector : IDisposable
         _candidate = null;
         var name = CurrentGame;
         CurrentGame = null;
+        CurrentIdentity = null;
         Changed?.Invoke();
         Log.Info($"Oyun kapandı: {name} ({g.Name}).");
         if (_c.Settings.StopWhenGameCloses && (_c.IsActive || _c.LiveRunning))
@@ -133,16 +152,73 @@ public sealed class GameDetector : IDisposable
             GameDetection.EnsureConsoleProfile(s);
             _c.SwitchProfile(GameDetection.ConsoleProfileId);
         }
-        if (CurrentGame != "PS5")
+        if (CurrentIdentity is { Source: not "ps5" }) CurrentIdentity = null;
+        var label = CurrentIdentity is { } g ? $"PS5 · {g.Title}" : "PS5";
+        if (CurrentGame != label)
         {
-            CurrentGame = "PS5";
+            CurrentGame = label;
             Changed?.Invoke();
         }
+        PollPs5();
+    }
+
+    /// <summary>Exe'nin mağaza kaydından kimliği (süreç başına bir kez okunur).</summary>
+    private GameIdentity? IdentityOf(uint pid, string? path)
+    {
+        if (_identities.TryGetValue(pid, out var known)) return known;
+        var id = StoreManifests.Identify(path);
+        if (_identities.Count > 200) _identities.Clear();
+        _identities[pid] = id;
+        return id;
+    }
+
+    private void SetIdentity(GameIdentity? identity)
+    {
+        if (identity?.Id == CurrentIdentity?.Id && identity?.Source == CurrentIdentity?.Source) return;
+        CurrentIdentity = identity;
+        Log.Info(identity is null ? "Oyun mağaza kaydından tanınamadı; satırlar havuza gönderilmeyecek."
+                                  : $"Oyun tanındı ({identity.Source}): {identity.Title} → {identity.Id}");
+    }
+
+    /// <summary>
+    /// PS5'e dakikada bir "hangi oyun açık" diye sorar (eşleştirilmiş konsol varsa). Konsol oyun adını verirse
+    /// kimlik değişir ve hazır yama kendiliğinden seçilir.
+    /// </summary>
+    private void PollPs5()
+    {
+        var host = _c.Settings.RemotePlay?.Host;
+        if (string.IsNullOrWhiteSpace(host) || DateTime.UtcNow < _nextPs5Check) return;
+        if (Interlocked.Exchange(ref _ps5Checking, 1) == 1) return;
+        _nextPs5Check = DateTime.UtcNow + Ps5CheckEvery;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var found = await Ps5Discovery.SearchAsync(TimeSpan.FromSeconds(1.5), host);
+                var ps5 = found.FirstOrDefault(c => c.IsPs5 && c.Address == host) ?? found.FirstOrDefault(c => c.IsPs5);
+                if (ps5 is null) return; // yanıt yok: son bilinen oyun kalsın
+                var id = GameIdentity.FromPs5(ps5.RunningAppId, ps5.RunningApp);
+                await _dispatcher.InvokeAsync(() => ApplyPs5Identity(id));
+            }
+            catch (Exception e) { Log.Error("PS5'te açık oyun sorulamadı", e); }
+            finally { Interlocked.Exchange(ref _ps5Checking, 0); }
+        });
+    }
+
+    private void ApplyPs5Identity(GameIdentity? id)
+    {
+        if (_c.Settings.ActiveProfileId != GameDetection.ConsoleProfileId) return;
+        if (id?.Id == CurrentIdentity?.Id) return;
+        SetIdentity(id);
+        CurrentGame = id is null ? "PS5" : $"PS5 · {id.Title}";
+        Changed?.Invoke();
+        if (id is not null && _c.AttachConsolePack(id) is { } pack)
+            _c.Status($"PS5'te {id.Title} açık. Hazır yama: {pack.GameTitle}.", overlaySeconds: 4);
     }
 
     private void Announce(GameProfile profile, string process, string? product, bool isNew)
     {
-        var pack = _c.AutoAttachPack(profile, process, product);
+        var pack = _c.AutoAttachPack(profile, process, product, CurrentIdentity);
         _c.SwitchProfile(profile.Id);
         var s = _c.Settings;
         var packNote = pack is not null ? $" Hazır yama bulundu: {pack.GameTitle}."

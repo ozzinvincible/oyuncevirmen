@@ -15,7 +15,7 @@ namespace OyunCevirmen.Core.RemotePlay;
 public sealed class RemotePlayException(string message, Exception? inner = null) : Exception(message, inner);
 
 /// <summary>Ağda bulunan konsol.</summary>
-public sealed record DiscoveredConsole(string Address, string Name, string Type, string Id, bool Awake, string? RunningApp)
+public sealed record DiscoveredConsole(string Address, string Name, string Type, string Id, bool Awake, string? RunningApp, string? RunningAppId = null)
 {
     public bool IsPs5 => Type.Equals("PS5", StringComparison.OrdinalIgnoreCase);
 }
@@ -95,7 +95,8 @@ public static class Ps5Discovery
         }
         if (!h.TryGetValue("host-type", out var type)) return null;
         return new DiscoveredConsole(address, h.GetValueOrDefault("host-name") ?? type, type,
-            h.GetValueOrDefault("host-id") ?? "", code == 200, h.GetValueOrDefault("running-app-name"));
+            h.GetValueOrDefault("host-id") ?? "", code == 200, h.GetValueOrDefault("running-app-name"),
+            h.GetValueOrDefault("running-app-titleid"));
     }
 
     private static UdpClient Bind()

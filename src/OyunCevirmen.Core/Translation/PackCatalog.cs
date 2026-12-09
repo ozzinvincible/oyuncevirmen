@@ -146,17 +146,31 @@ public static class PackCatalog
         int bestScore = 0;
         foreach (var p in packs)
         {
-            var title = Simplify(p.GameTitle);
-            var id = Simplify(p.Id.Replace("pool-", ""));
-            int score = 0;
-            if (title == game || id == game) score = 3;
-            // "Elden Ring + Shadow of the Erdtree" ↔ "ELDEN RING", "Death Stranding 2: On the Beach" ↔ "Death Stranding 2"
-            else if (title.StartsWith(game) && !char.IsDigit(title[game.Length])) score = 2;
-            else if (game.StartsWith(title) && title.Length >= 6 && !char.IsDigit(game[title.Length])) score = 1;
+            int score = Score(p.GameTitle, p.Id.Replace("pool-", ""), game);
             if (score > 0 && p.IsPool) score--;
             if (score > bestScore) { best = p; bestScore = score; }
         }
         return best;
+    }
+
+    /// <summary>Yama başlığı ve kimliği ile oyun adının ne kadar örtüştüğü (0 = başka oyun, 3 = aynı ad). game Simplify edilmiş olmalı.</summary>
+    private static int Score(string packTitle, string packId, string game)
+    {
+        var title = Simplify(packTitle);
+        var id = Simplify(packId);
+        if (game.Length == 0) return 0;
+        if (title == game || id == game) return 3;
+        // "Elden Ring + Shadow of the Erdtree" ↔ "ELDEN RING", "Death Stranding 2: On the Beach" ↔ "Death Stranding 2"
+        if (title.Length > game.Length && title.StartsWith(game) && !char.IsDigit(title[game.Length])) return 2;
+        if (game.Length > title.Length && game.StartsWith(title) && title.Length >= 6 && !char.IsDigit(game[title.Length])) return 1;
+        return 0;
+    }
+
+    /// <summary>Yama (başlık ya da kimlik) bu oyuna mı ait?</summary>
+    public static bool SameGame(string? packTitle, string? packId, string? gameName)
+    {
+        var game = Simplify(gameName);
+        return game.Length >= 4 && Score(PackEntry.CleanTitle(packTitle ?? ""), (packId ?? "").Replace("-", ""), game) > 0;
     }
 
     /// <summary>Ana yamayla birlikte yüklenecek "ek satırlar" havuzları.</summary>

@@ -156,12 +156,15 @@ public sealed class AppController : IDisposable
     private void ReportToPool(string source, TranslationOrigin origin)
     {
         if (!Settings.SharePoolLines || origin is TranslationOrigin.Pack or TranslationOrigin.Unchanged or TranslationOrigin.None) return;
-        if (CurrentPackTag() is not { } tag || !Store.Remote.TryGetValue(tag.Id, out var remote) || remote.Pool) return;
         try
         {
+            // Oyun kimliği: depodan yüklü yama (aynı oyunsa) ya da mağaza kaydından / PS5'ten kesin tanınan oyun.
+            var tag = CurrentPackTag();
+            var gid = GameIdentity.PoolGameId(tag?.Id, tag?.Title, tag is not null && Store.Remote.ContainsKey(tag.Id), Games?.CurrentIdentity);
+            if (gid is null) return;
             // Çok satırlı altyazıda her satır ayrı gönderilir.
             foreach (var line in source.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                if (Packs.Lookup(line) is null) Pool.Add(tag.Id, line);
+                if (Packs.Lookup(line) is null) Pool.Add(gid, line);
         }
         catch (Exception e) { Log.Error("Topluluk havuzu", e); }
     }
@@ -672,15 +675,41 @@ public sealed class AppController : IDisposable
     }
 
     /// <summary>Profilin yaması yoksa ada/programa göre uygun yamayı bulup bağlar.</summary>
-    public PackEntry? AutoAttachPack(GameProfile profile, string? process, string? productName)
+    public PackEntry? AutoAttachPack(GameProfile profile, string? process, string? productName, GameIdentity? identity = null)
     {
-        if (!Settings.AutoSelectPack || !string.IsNullOrWhiteSpace(profile.PackPath)) return null;
+        if (!Settings.AutoSelectPack) return null;
+        // Profile bağlı yama yalnız topluluk havuzuysa (pool-…), o oyunun tam yaması çıkınca ona geçilir.
+        var current = profile.PackPath;
+        bool onPool = !string.IsNullOrWhiteSpace(current) && Path.GetFileName(current).StartsWith("pool-", StringComparison.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(current) && !onPool) return null;
         RefreshPacks();
-        var match = PackCatalog.Match(AvailablePacks, productName ?? profile.Name, process)
-                    ?? PackCatalog.Match(AvailablePacks, profile.Name, process);
+        IReadOnlyList<PackEntry> candidates = onPool ? AvailablePacks.Where(p => !p.IsPool).ToList() : AvailablePacks;
+        var match = (identity is null ? null : PackCatalog.Match(candidates, identity.Title, process))
+                    ?? PackCatalog.Match(candidates, productName ?? profile.Name, process)
+                    ?? PackCatalog.Match(candidates, profile.Name, process);
         if (match is null) return null;
+        if (onPool)
+        {
+            var pool = AvailablePacks.FirstOrDefault(p => string.Equals(p.Path, current, StringComparison.OrdinalIgnoreCase));
+            if (pool is null || !PackCatalog.SameGame(match.GameTitle, match.Id, pool.GameTitle)) return null;
+            Log.Info($"Topluluk havuzundan tam yamaya geçildi: {match.GameTitle}");
+        }
         profile.PackPath = match.Path;
         SaveSettings();
+        return match;
+    }
+
+    /// <summary>PS5'te açık oyun değişince PS5 profiline o oyunun hazır yamasını bağlar (bulunursa) ve yükler.</summary>
+    public PackEntry? AttachConsolePack(GameIdentity game)
+    {
+        if (!Settings.AutoSelectPack) return null;
+        var profile = Settings.ActiveProfile;
+        RefreshPacks();
+        var match = PackCatalog.Match(AvailablePacks, game.Title, null);
+        if (match is null || string.Equals(match.Path, profile.PackPath, StringComparison.OrdinalIgnoreCase)) return null;
+        profile.PackPath = match.Path;
+        SaveSettings();
+        LoadPack();
         return match;
     }
 
