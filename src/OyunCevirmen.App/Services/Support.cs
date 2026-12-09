@@ -125,6 +125,53 @@ public sealed class Updater
         return _manager;
     }
 
+    private static readonly System.Net.Http.HttpClient Http = CreateHttp();
+    private string? _etag;
+    private bool _probeNewer;
+
+    private static System.Net.Http.HttpClient CreateHttp()
+    {
+        var h = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("OyunCevirmen");
+        h.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return h;
+    }
+
+    /// <summary>
+    /// GitHub'da daha yeni bir sürüm yayınlandı mı? Çok hafif bir yoklamadır: son yanıtın etiketi (ETag) gönderilir;
+    /// sürüm değişmediyse GitHub içeriksiz "değişmedi" (304) yanıtı verir ve bu istek sorgu sınırından düşülmez.
+    /// Yeni sürüm görülürse asıl denetim ve indirme <see cref="CheckAndDownloadAsync"/> ile yapılır.
+    /// </summary>
+    public async Task<bool> HasNewReleaseAsync()
+    {
+        var m = Manager();
+        if (m is null || !m.IsInstalled) return false;
+        var path = RepoPath(UpdateConfig.Repository);
+        if (path is null) return false;
+        using var req = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Get, $"https://api.github.com/repos/{path}/releases/latest");
+        if (_etag is not null) req.Headers.TryAddWithoutValidation("If-None-Match", _etag);
+        using var res = await Http.SendAsync(req);
+        if (res.StatusCode == System.Net.HttpStatusCode.NotModified) return _probeNewer;
+        if (!res.IsSuccessStatusCode) return false;
+        _etag = res.Headers.ETag?.ToString();
+        using var doc = System.Text.Json.JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+        var tag = doc.RootElement.TryGetProperty("tag_name", out var t) ? t.GetString() ?? "" : "";
+        _probeNewer = IsNewer(tag, CurrentVersion);
+        return _probeNewer;
+    }
+
+    /// <summary>"v1.0.5" etiketi şu anki sürümden yeni mi?</summary>
+    public static bool IsNewer(string tag, string current) =>
+        Version.TryParse(tag.TrimStart('v', 'V').Split('-', '+')[0], out var a)
+        && Version.TryParse(current.Split('-', '+')[0], out var b) && a > b;
+
+    /// <summary>"https://github.com/sahip/depo(.git)" → "sahip/depo".</summary>
+    public static string? RepoPath(string url)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(url ?? "", @"github\.com[/:]([^/\s]+)/([^/\s]+?)(?:\.git)?/?$");
+        return m.Success ? $"{m.Groups[1].Value}/{m.Groups[2].Value}" : null;
+    }
+
     /// <summary>Denetler ve indirir. Dönen metin kullanıcıya gösterilir.</summary>
     public async Task<string> CheckAndDownloadAsync()
     {

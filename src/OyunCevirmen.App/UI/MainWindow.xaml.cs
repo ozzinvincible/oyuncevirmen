@@ -36,6 +36,8 @@ public partial class MainWindow : Window
 
         // Pencere her görünür olduğunda (tepsiden, alan seçiminden dönünce) ve görev çubuğundan geri açılınca ekranın ortasında.
         IsVisibleChanged += (_, e) => { if (e.NewValue is true && IsLoaded) ScreenCenter.CenterWhenShown(this); };
+        // Pencere öne gelince hemen yeni sürüm yoklaması (en çok yarım dakikada bir).
+        Activated += (_, _) => _c.WakeUpdateCheck();
         var lastState = WindowState;
         StateChanged += (_, _) =>
         {

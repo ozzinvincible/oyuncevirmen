@@ -156,27 +156,45 @@ public sealed class AppController : IDisposable
 
     // ===================== Otomatik güncelleme =====================
 
-    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromMinutes(30);
+    /// <summary>GitHub'a "yeni sürüm var mı" yoklamasının aralığı (yoklama çok hafiftir, bkz. Updater.HasNewReleaseAsync).</summary>
+    private static readonly TimeSpan UpdateProbeInterval = TimeSpan.FromMinutes(2);
     private bool _updateApplying;
+    private readonly SemaphoreSlim _updateWake = new(0, 1);
+    private DateTime _lastProbe = DateTime.MinValue;
+
+    /// <summary>Pencere öne gelince hemen bir yoklama yapılsın (en çok yarım dakikada bir).</summary>
+    public void WakeUpdateCheck()
+    {
+        if (DateTime.UtcNow - _lastProbe < TimeSpan.FromSeconds(30)) return;
+        try { if (_updateWake.CurrentCount == 0) _updateWake.Release(); }
+        catch (SemaphoreFullException) { }
+    }
 
     /// <summary>
-    /// Açılıştan kısa süre sonra ve yarım saatte bir yeni sürümü denetler ve indirir. İndirilen sürüm, çeviri
+    /// Açılıştan kısa süre sonra denetler, sonra 2 dakikada bir (ve pencere öne gelince) GitHub'a hafifçe "yeni sürüm
+    /// var mı" diye sorar; varsa indirir. İndirilen sürüm, çeviri
     /// kullanılmıyorken kendiliğinden kurulur; uygulama kaldığı gibi (pencere açık ya da tepside) yeniden açılır.
     /// Kullanıcı yeniden başlatmak ya da "güncellemeleri denetle"ye basmak zorunda kalmaz.
     /// </summary>
     private async Task UpdateLoopAsync()
     {
         await Task.Delay(TimeSpan.FromSeconds(8));
-        var lastCheck = DateTime.MinValue;
+        bool first = true;
         while (true)
         {
             try
             {
-                if (!Updater.UpdateReady && DateTime.UtcNow - lastCheck >= UpdateCheckInterval)
+                // Oyun sırasında (çeviri ya da PS5 yayını açıkken) hiç sorulmaz: o sırada zaten kurulmaz, ek yük olmasın.
+                bool busy = IsActive || LiveRunning || RemotePlay.Streaming;
+                if (!Updater.UpdateFound && !busy)
                 {
-                    lastCheck = DateTime.UtcNow;
-                    var msg = await Updater.CheckAndDownloadAsync();
-                    if (Updater.UpdateReady) Log.Info(msg);
+                    _lastProbe = DateTime.UtcNow;
+                    if (first || await Updater.HasNewReleaseAsync())
+                    {
+                        var msg = await Updater.CheckAndDownloadAsync();
+                        if (Updater.UpdateFound) Log.Info(msg);
+                    }
+                    first = false;
                 }
                 if (Updater.UpdateReady) await _ui.InvokeAsync(TryApplyUpdate);
             }
@@ -184,8 +202,8 @@ public sealed class AppController : IDisposable
             {
                 Log.Error("Otomatik güncelleme", e);
             }
-            // Güncelleme hazırsa oyun bitene kadar yarım dakikada bir bakılır.
-            await Task.Delay(Updater.UpdateReady ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(1));
+            // Güncelleme hazırsa oyun bitene kadar yarım dakikada bir bakılır; yoksa 2 dakika (ya da pencere öne gelene dek) beklenir.
+            await _updateWake.WaitAsync(Updater.UpdateReady ? TimeSpan.FromSeconds(30) : UpdateProbeInterval);
         }
     }
 
