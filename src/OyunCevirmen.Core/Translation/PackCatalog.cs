@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -11,7 +11,11 @@ public sealed record PackEntry(string Id, string Title, string Path, long SizeBy
     public bool IsPool => Id.StartsWith("pool-", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Havuzun ait olduğu oyunun adı ("Red Dead Redemption 2 (ek satırlar)" → "Red Dead Redemption 2").</summary>
-    public string GameTitle => Regex.Replace(Title, @"\s*\((ek satırlar|extra lines)\)\s*$", "", RegexOptions.IgnoreCase).Trim();
+    public string GameTitle => CleanTitle(Title);
+
+    /// <summary>Yama başlığından "(ek satırlar)" gibi ekleri atar.</summary>
+    public static string CleanTitle(string title) =>
+        Regex.Replace(title ?? "", @"\s*\((ek satırlar|extra lines)\)\s*$", "", RegexOptions.IgnoreCase).Trim();
 
     public string SizeText => SizeBytes >= 1024 * 1024 ? $"{SizeBytes / 1024.0 / 1024.0:0.#} MB" : $"{Math.Max(1, SizeBytes / 1024)} KB";
 }

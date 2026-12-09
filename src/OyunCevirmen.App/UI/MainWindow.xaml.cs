@@ -74,7 +74,7 @@ public partial class MainWindow : Window
 
         if (_c.Access is { } access) access.Changed += () => Dispatcher.InvokeAsync(RefreshAccount);
         // Oyun algılanınca profil açılmış ya da yenisi oluşturulmuş olabilir: listeler ve özet yenilensin.
-        _c.PacksChanged += () => Dispatcher.InvokeAsync(() => { ShowPackFor(SelectedProfile); RefreshSummary(); });
+        _c.PacksChanged += () => Dispatcher.InvokeAsync(() => { ShowPackFor(SelectedProfile); RefreshSummary(); RefreshHome(); });
         if (_c.Games is { } games) games.Changed += () => Dispatcher.InvokeAsync(() =>
         {
             RefreshProfileLists();

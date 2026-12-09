@@ -97,6 +97,15 @@ public partial class MainWindow
             CardScreenValue.Text = ps5 ? "PS5 görüntüsü" : "Pencere";
             CardScreenSub.Text = ps5 ? "Remote Play" : s.WindowTitle;
         }
+        // Oyun tanındıysa (program adından ya da altyazıdan) kartta oyunun adı görünür.
+        var game = _c.Packs.LoadedPath is null ? "" : OyunCevirmen.Core.Translation.PackEntry.CleanTitle(_c.Packs.Title);
+        if (game.Length > 0)
+        {
+            CardScreenSub.Text = CardScreenValue.Text + " · hazır yama";
+            CardScreenValue.Text = game;
+            CardScreen.ToolTip = $"Oyun: {game}. Hazır çeviri kullanılıyor; yerel çeviri yalnız yamada olmayan satırlarda.";
+        }
+        else CardScreen.ToolTip = null;
 
         HomeLiveDot.Fill = _c.LiveRunning || full ? Teal : Idle;
         RefreshHomeSub();

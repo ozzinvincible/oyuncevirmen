@@ -252,6 +252,12 @@ public static class UiShots
                 var w = new MainWindow(c) { Left = -3000, Top = 0, ShowActivated = false, Width = 1400, Height = 950 };
                 w.Show();
                 await Task.Delay(1500);
+                if (args.Contains("--oyun") && c.RefreshPacks().FirstOrDefault(p => p.Id.Contains("gta", StringComparison.OrdinalIgnoreCase)) is { } gta)
+                {
+                    await Task.Run(() => c.Packs.Load(gta.Path, Array.Empty<string>()));
+                    typeof(MainWindow).GetMethod("RefreshHome", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, null);
+                    await Task.Delay(300);
+                }
                 c.Updater.PreviewForTest("1.0.4", null, announceOnly: true);
                 await Task.Delay(500);
                 Save(w, Path.Combine(dir, "haber.png"));
