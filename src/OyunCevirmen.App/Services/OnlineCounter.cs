@@ -25,7 +25,13 @@ public sealed class OnlineCounter : IDisposable
     /// <summary>Sayılar değişti (iş parçacığı havuzundan tetiklenir).</summary>
     public event Action? Changed;
 
-    public OnlineCounter(Func<AppSettings> settings) => _settings = settings;
+    private readonly Func<string>? _version;
+
+    public OnlineCounter(Func<AppSettings> settings, Func<string>? version = null)
+    {
+        _settings = settings;
+        _version = version;
+    }
 
     public static bool Available => CounterConfig.Enabled;
 
@@ -67,7 +73,7 @@ public sealed class OnlineCounter : IDisposable
         {
             var s = _settings();
             HttpResponseMessage response = s.InstallId.Length == 32
-                ? await _http.PostAsJsonAsync(CounterConfig.Url + "/ping", new { id = s.InstallId }, _cts.Token)
+                ? await _http.PostAsJsonAsync(CounterConfig.Url + "/ping", new { id = s.InstallId, surum = _version?.Invoke() ?? "" }, _cts.Token)
                 : await _http.GetAsync(CounterConfig.Url + "/sayi", _cts.Token);
             using (response)
             {

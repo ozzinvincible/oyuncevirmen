@@ -1,13 +1,14 @@
 ﻿namespace OyunCevirmen.App;
 
 /// <summary>
-/// Ana ekrandaki "şu an kaç kişi kullanıyor" sayacının sunucusu (Cloudflare Worker, bkz. sunucu/sayac/BENIOKU.md).
+/// Ana ekrandaki "şu an kaç kişi kullanıyor" sayacının sunucusu: oyuncevirmen.com/api/sayac.php (site/api/sayac.php;
+/// sayılar oyuncevirmen.com/yonetim panelinde). sunucu/sayac'taki Cloudflare sayacı aynı protokolü konuşur.
 /// Boşsa sayaç kapalıdır ve ana ekranda görünmez.
 /// </summary>
 public static class CounterConfig
 {
     /// <summary>Örnek: https://oyuncevirmen-sayac.hesabiniz.workers.dev</summary>
-    public const string CounterUrl = "";
+    public const string CounterUrl = "https://oyuncevirmen.com/api/sayac.php";
 
     /// <summary>Kullanılan adres: yukarıdaki sabit ya da derlemeye gömülen değer (GitHub depo değişkeni COUNTER_URL).</summary>
     public static string Url => BuildInfo.Pick(CounterUrl, "CounterUrl").TrimEnd('/');
