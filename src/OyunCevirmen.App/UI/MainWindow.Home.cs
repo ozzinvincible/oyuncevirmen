@@ -40,7 +40,13 @@ public partial class MainWindow
             HomeBars.Children.Add(_bars[i]);
         }
         _c.StatsChanged += () => Dispatcher.InvokeAsync(RefreshStats);
-        _c.Updater.Changed += () => Dispatcher.InvokeAsync(RefreshUpdateCard);
+        _c.Updater.Changed += () => Dispatcher.InvokeAsync(() =>
+        {
+            RefreshUpdateCard();
+            // Ayarlardaki güncelleme satırı da kendiliğinden güncellensin.
+            ApplyUpdate.IsEnabled = _c.Updater.UpdateReady;
+            if (_c.Updater.UpdateReady) UpdateInfo.Text = $"Yeni sürüm hazır: {_c.Updater.PendingVersion}. Çeviri kullanılmadığında kendiliğinden kurulur.";
+        });
         // Dilimler zamanla kaysın; yalnız ana sayfa açıkken.
         _statsTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
         _statsTimer.Tick += (_, _) => { if (Tabs.SelectedItem is TabItem { Tag: "ana" } && IsVisible) RefreshStats(); };

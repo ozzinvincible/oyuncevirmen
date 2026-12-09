@@ -716,7 +716,7 @@
                                             <TextBlock x:Name="UpdateTitle" Margin="10,0,0,0" FontSize="14.5" FontWeight="Bold" Foreground="#F8CD6B" />
                                         </StackPanel>
                                         <TextBlock Margin="0,6,0,12" FontSize="12.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap"
-                                                   Text="Arka planda indirildi. Kurmak birkaç saniye sürer, ayarların korunur." />
+                                                   Text="Arka planda indirildi. Çeviri kullanılmadığında kendiliğinden kurulur ve uygulama yeniden açılır; ayarların korunur." />
                                         <StackPanel Orientation="Horizontal">
                                             <Button Style="{StaticResource PressButton}" ui:Nav.Radius="10" Padding="16,9" Background="#F5B83D" Foreground="#1D1503" BorderThickness="0"
                                                     FontWeight="Bold" Content="Şimdi güncelle" Click="ApplyUpdate_Click" />

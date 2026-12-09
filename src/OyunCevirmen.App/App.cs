@@ -111,9 +111,17 @@ public sealed class App : Application
         }) { IsBackground = true };
         t.Start();
 
-        if (!_controller.Settings.StartMinimized || !_controller.Settings.FirstRunDone)
+        bool updated = e.Args.Contains(Updater.UpdatedArg);
+        if (updated)
         {
-            if (_controller.Settings.SplashEnabled && !e.Args.Contains("--sessiz"))
+            Log.Info($"Oyun Çevirmen {_controller.Updater.CurrentVersion} sürümüne güncellendi.");
+            _controller.Status($"Oyun Çevirmen {_controller.Updater.CurrentVersion} sürümüne güncellendi.", overlaySeconds: 5);
+        }
+        bool background = e.Args.Contains(Updater.BackgroundArg);
+        if (!background && (!_controller.Settings.StartMinimized || !_controller.Settings.FirstRunDone))
+        {
+            // Güncellemeden sonra kendiliğinden yeniden açılışta açılış animasyonu oynatılmaz.
+            if (_controller.Settings.SplashEnabled && !e.Args.Contains("--sessiz") && !updated)
             {
                 // Açılış animasyonu, bitince (ya da tıklanınca) ana pencere.
                 var splash = new SplashWindow(_controller.Settings.SplashSound);
@@ -123,6 +131,7 @@ public sealed class App : Application
             }
             else ShowMain();
         }
+        else if (updated) _tray!.ShowBalloonTip(3000, "Oyun Çevirmen", $"{_controller.Updater.CurrentVersion} sürümüne güncellendi. Arka planda çalışıyor.", Forms.ToolTipIcon.Info);
         else _tray!.ShowBalloonTip(3000, "Oyun Çevirmen", $"Arka planda çalışıyor. {_controller.Settings.HotkeyScreen}: ekranı çevir.", Forms.ToolTipIcon.Info);
     }
 

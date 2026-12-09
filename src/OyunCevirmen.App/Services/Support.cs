@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
@@ -63,7 +63,7 @@ public static class Log
 
 /// <summary>
 /// Otomatik güncelleme (Velopack + GitHub Releases). Uygulama Velopack kurulumuyla kurulduysa açılışta yeni sürümü
-/// denetler, arka planda indirir; kullanıcı "Yeniden başlat ve güncelle" dediğinde kurar.
+/// ve sonra yarım saatte bir denetler, arka planda indirir; çeviri kullanılmıyorken kendiliğinden kurup yeniden açar.
 /// </summary>
 public sealed class Updater
 {
@@ -132,11 +132,16 @@ public sealed class Updater
         }
     }
 
-    public void ApplyAndRestart()
+    public void ApplyAndRestart(params string[] restartArgs)
     {
         if (_pending is null || _manager is null) return;
-        _manager.ApplyUpdatesAndRestart(_pending);
+        _manager.ApplyUpdatesAndRestart(_pending.TargetFullRelease, restartArgs);
     }
+
+    /// <summary>Yeniden açılan uygulamaya "güncellendi" bildirimi göstermesi için verilen bağımsız değişken.</summary>
+    public const string UpdatedArg = "--guncellendi";
+    /// <summary>Güncelleme öncesi pencere gizliyse (sistem tepsisinde) yeniden açılınca da gizli kalsın.</summary>
+    public const string BackgroundArg = "--arka";
 
     /// <summary>Uygulama kapanırken indirilmiş güncelleme varsa sessizce kurulsun.</summary>
     public void ApplyOnExit()

@@ -148,13 +148,75 @@ public sealed class AppController : IDisposable
         // Yerel çeviri seçiliyse modeli şimdiden ekran kartına yükle: ilk çeviri beklemesin.
         if ((Settings.MainEngine == EngineKind.LocalGpu || Settings.FastEngine == EngineKind.LocalGpu) && OyunCevirmen.App.Translation.MarianTranslator.ModelsPresent())
             _ = Local.WarmUpAsync().ContinueWith(t => { if (t.Exception is not null) Log.Error("Yerel çeviri ön yükleme", t.Exception); });
+        _ = Task.Run(UpdateLoopAsync);
+    }
+
+    // ===================== Otomatik güncelleme =====================
+
+    private static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromMinutes(30);
+    private bool _updateApplying;
+
+    /// <summary>
+    /// Açılıştan kısa süre sonra ve yarım saatte bir yeni sürümü denetler ve indirir. İndirilen sürüm, çeviri
+    /// kullanılmıyorken kendiliğinden kurulur; uygulama kaldığı gibi (pencere açık ya da tepside) yeniden açılır.
+    /// Kullanıcı yeniden başlatmak ya da "güncellemeleri denetle"ye basmak zorunda kalmaz.
+    /// </summary>
+    private async Task UpdateLoopAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(8));
+        var lastCheck = DateTime.MinValue;
+        while (true)
+        {
+            try
+            {
+                if (!Updater.UpdateReady && DateTime.UtcNow - lastCheck >= UpdateCheckInterval)
+                {
+                    lastCheck = DateTime.UtcNow;
+                    var msg = await Updater.CheckAndDownloadAsync();
+                    if (Updater.UpdateReady) Log.Info(msg);
+                }
+                if (Updater.UpdateReady) await _ui.InvokeAsync(TryApplyUpdate);
+            }
+            catch (Exception e)
+            {
+                Log.Error("Otomatik güncelleme", e);
+            }
+            // Güncelleme hazırsa oyun bitene kadar yarım dakikada bir bakılır.
+            await Task.Delay(Updater.UpdateReady ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(1));
+        }
+    }
+
+    /// <summary>Çeviri ya da PS5 yayını sürmüyorsa güncellemeyi kurar (UI iş parçacığında). Kurmaya başladıysa true.</summary>
+    private bool TryApplyUpdate()
+    {
+        if (_updateApplying) return true;
+        if (IsActive || LiveRunning || RemotePlay.Streaming) return false;
+        _updateApplying = true;
+        var version = Updater.PendingVersion;
+        bool visible = System.Windows.Application.Current?.Windows.OfType<UI.MainWindow>().Any(w => w.IsVisible) == true;
+        Log.Info($"Yeni sürüm {version} kendiliğinden kuruluyor.");
+        Status($"Oyun Çevirmen {version} sürümüne güncelleniyor; birkaç saniye içinde yeniden açılacak.", overlaySeconds: 5);
         _ = Task.Run(async () =>
         {
-            await Task.Delay(TimeSpan.FromSeconds(8));
-            var msg = await Updater.CheckAndDownloadAsync();
-            Log.Info(msg);
-            if (Updater.UpdateReady) Status(msg);
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            await _ui.InvokeAsync(() =>
+            {
+                // Bu arada çeviri başlatıldıysa güncelleme sonraya kalır.
+                if (IsActive || LiveRunning || RemotePlay.Streaming) { _updateApplying = false; return; }
+                try
+                {
+                    SaveSettings();
+                    var args = visible ? new[] { Updater.UpdatedArg } : new[] { Updater.UpdatedArg, Updater.BackgroundArg };
+                    Updater.ApplyAndRestart(args);
+                }
+                catch (Exception e)
+                {
+                    Log.Error("Güncelleme kurulumu", e);
+                    _updateApplying = false;
+                }
+            });
         });
+        return true;
     }
 
     // ===================== Ayarlar =====================
