@@ -51,6 +51,9 @@ public sealed class RemotePlayService : IDisposable
     /// <summary>Uygulama içi PS5 görüntüsünün en son karesi (yoksa null). Okuma ve önizleme bunu kullanır.</summary>
     public Capture.Frame? LatestFrame() => _native?.Latest();
 
+    /// <summary>Uygulama içi PS5 görüntüsü kare kaynağı olarak (yoksa null).</summary>
+    public Capture.IFrameFeed? Feed => _native;
+
     /// <summary>Uygulama içi görüntü kullanılabilir (DLL var); değilse chiaki-ng motoru indirilir.</summary>
     public static bool InAppVideo => NativeStream.Available;
     /// <summary>Gizli yayın penceresi (okuma bunu kaynak alır).</summary>

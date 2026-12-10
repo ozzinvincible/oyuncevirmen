@@ -194,6 +194,9 @@ public static class LiveTest
 
                 game = Process.Start(new ProcessStartInfo(Environment.ProcessPath!, "--fakegame") { UseShellExecute = false });
                 await Task.Delay(1500);
+                // Pencere araması kendi exe'mizin pencerelerini atlar; sahte oyun aynı exe olduğu için doğrudan verilir.
+                for (int k = 0; k < 20 && game.MainWindowHandle == IntPtr.Zero; k++) { await Task.Delay(100); game.Refresh(); }
+                c.PinWindowForTest(WindowTitle, game.MainWindowHandle);
 
                 var s = c.Settings;
                 s.Source = CaptureSourceKind.Window;

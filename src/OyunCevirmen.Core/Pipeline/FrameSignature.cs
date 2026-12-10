@@ -55,37 +55,60 @@ public static class FrameSignature
     }
 }
 
-/// <summary>Hangi karede OCR yapılacağını seçer: bölge değişmediyse son okuma tekrar kullanılır.</summary>
+/// <summary>
+/// Hangi karede OCR yapılacağını seçer: bölge değişmediyse son okuma tekrar kullanılır.
+/// Kare, bir önceki kareyle değil <b>son okunan</b> kareyle karşılaştırılır: yavaş beliren (daktilo gibi, solarak gelen)
+/// yazıda her kare bir öncekinden az farklıdır ama toplam fark büyüktür; öncekiyle karşılaştırınca hiç okunmazdı.
+/// Büyük bir değişimden sonra yazı belirmeye devam edebilir: sonraki iki karede küçük fark da okunur.
+/// </summary>
 public sealed class ReadScheduler
 {
+    private const int FollowUps = 2;
     private readonly int _threshold;
+    private readonly int _followThreshold;
     private readonly int _maxReuse;
-    private byte[]? _previous;
+    private byte[]? _lastRead;
     private int _reused;
+    private int _follow;
 
     public ReadScheduler(int threshold = 12, int maxReuse = 20)
     {
         _threshold = threshold;
+        _followThreshold = Math.Max(2, threshold / 3);
         _maxReuse = maxReuse;
     }
 
-    /// <summary>true: OCR çalıştırılmalı. false: kare öncekiyle aynı.</summary>
+    /// <summary>true: OCR çalıştırılmalı. false: kare son okunan kareyle aynı sayılır.</summary>
     public bool ShouldRead(byte[] signature)
     {
-        bool changed = FrameSignature.Changed(_previous, signature, _threshold);
-        _previous = signature;
-        if (!changed && _reused < _maxReuse)
+        bool read;
+        if (_lastRead is null || FrameSignature.Changed(_lastRead, signature, _threshold))
+        {
+            read = true;
+            // İlk kare değişim değildir; ek okumalar yalnız gerçek bir değişimden sonra.
+            _follow = _lastRead is null ? 0 : FollowUps;
+        }
+        else if (_follow > 0 && FrameSignature.Changed(_lastRead, signature, _followThreshold))
+        {
+            read = true;
+            _follow--;
+        }
+        else read = _reused >= _maxReuse;
+
+        if (!read)
         {
             _reused++;
             return false;
         }
         _reused = 0;
+        _lastRead = signature;
         return true;
     }
 
     public void Reset()
     {
-        _previous = null;
+        _lastRead = null;
         _reused = 0;
+        _follow = 0;
     }
 }

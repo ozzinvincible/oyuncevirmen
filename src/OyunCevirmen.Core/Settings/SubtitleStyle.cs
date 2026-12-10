@@ -2,6 +2,9 @@
 
 public enum SubtitleAlign { Left, Center, Right }
 
+/// <summary>Konuşan adının rengi: yazıyla aynı, tek renk, karaktere göre (her karakterin kendi rengi), tüm satır karakterin renginde.</summary>
+public enum SpeakerColorMode { SameAsText, Single, PerCharacter, WholeLine }
+
 /// <summary>Yazı kalınlığı. Arayüzde ve kayıtta ad olarak tutulur.</summary>
 public enum SubtitleWeight { Normal, SemiBold, Bold, Black }
 
@@ -24,9 +27,35 @@ public sealed class SubtitleStyle
     public string OutlineColor { get; set; } = "#000000";
     /// <summary>Yazının arkasında yumuşak gölge.</summary>
     public bool Shadow { get; set; } = true;
-    /// <summary>"ARTHUR: …" gibi satırlarda konuşanın adını ayrı renkte göster.</summary>
-    public bool ColorSpeaker { get; set; } = true;
+    /// <summary>"ARTHUR: …" gibi satırlarda konuşanın adı satırın başında gösterilsin (kapalıysa ad gizlenir).</summary>
+    public bool ShowSpeaker { get; set; } = true;
+    /// <summary>Konuşan adının nasıl renkleneceği.</summary>
+    public SpeakerColorMode SpeakerMode { get; set; } = SpeakerColorMode.PerCharacter;
+    /// <summary>
+    /// Eski ayar: konuşanın adı ayrı renkte mi. Artık <see cref="SpeakerMode"/>'dan türer; eski kayıtta false ise
+    /// kip "yazıyla aynı" olur.
+    /// </summary>
+    public bool ColorSpeaker
+    {
+        get => SpeakerMode != SpeakerColorMode.SameAsText;
+        set
+        {
+            if (!value) SpeakerMode = SpeakerColorMode.SameAsText;
+            else if (SpeakerMode == SpeakerColorMode.SameAsText) SpeakerMode = SpeakerColorMode.Single;
+        }
+    }
+    /// <summary>"Tek renk" kipinde adın rengi.</summary>
     public string SpeakerColor { get; set; } = "#FFD60A";
+    private Dictionary<string, string> _speakerColors = SpeakerPalette.Defaults();
+    /// <summary>
+    /// "Karaktere göre" kipinde karakter adı → renk. İlk açılışta GTA VI'nın sık konuşanlarıyla dolu gelir; kullanıcı
+    /// oyuna girmeden ekleyip renk seçebilir. Oyunda görülen yeni karakterlere boştaki renk verilir.
+    /// </summary>
+    public Dictionary<string, string> SpeakerColors
+    {
+        get => _speakerColors;
+        set => _speakerColors = new(value ?? new(), StringComparer.OrdinalIgnoreCase);
+    }
     public SubtitleAlign Align { get; set; } = SubtitleAlign.Center;
     /// <summary>Altyazının en fazla genişliği, ekran genişliğinin yüzdesi.</summary>
     public int MaxWidthPercent { get; set; } = 80;
@@ -41,7 +70,12 @@ public sealed class SubtitleStyle
 
     public const double MinScale = 0.5, MaxScale = 3.0;
 
-    public SubtitleStyle Clone() => (SubtitleStyle)MemberwiseClone();
+    public SubtitleStyle Clone()
+    {
+        var c = (SubtitleStyle)MemberwiseClone();
+        c._speakerColors = new(_speakerColors, StringComparer.OrdinalIgnoreCase);
+        return c;
+    }
 
     /// <summary>Hazır stilin renk ve yazı ayarlarını uygular; boyut, konum ve hizalama kullanıcıda kalır.</summary>
     public void ApplyLook(SubtitleStyle preset)

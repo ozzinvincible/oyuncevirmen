@@ -98,9 +98,11 @@ public static partial class SubtitleVisual
     /// Baştaki konuşan adının uzunluğu ("ARTHUR: …", "Arthur Morgan: …" → iki nokta dahil). Renklendirme kapalıysa ya da
     /// ad yoksa 0. Çeviride ad yalnız büyük harfliyse ayrılır (bkz. Speaker); görünümde baş harfi büyük adlar da renklenir.
     /// </summary>
-    public static int SpeakerLength(SubtitleStyle st, string text)
+    public static int SpeakerLength(SubtitleStyle st, string text) => st.ColorSpeaker ? NameLength(text) : 0;
+
+    /// <summary>Baştaki konuşan adının uzunluğu (iki nokta dahil), renk ayarından bağımsız; ad yoksa 0.</summary>
+    public static int NameLength(string text)
     {
-        if (!st.ColorSpeaker) return 0;
         var m = DisplaySpeaker().Match(text);
         return m.Success ? m.Groups["name"].Length : 0;
     }
@@ -113,13 +115,25 @@ public static partial class SubtitleVisual
     public static SubtitleText MainText(SubtitleStyle st, string text, double fontSize, double maxWidth)
     {
         text = text.Trim();
-        int speakerLength = SpeakerLength(st, text);
+        // Konuşan adı: gizlenebilir; tek renk, karaktere göre ya da tüm satır karakterin renginde gösterilebilir.
+        int nameLength = NameLength(text);
+        string? nameColor = null;
+        if (nameLength > 0)
+        {
+            if (!st.ShowSpeaker)
+            {
+                text = text[nameLength..].TrimStart();
+                nameLength = 0;
+            }
+            else nameColor = SpeakerPalette.NameColor(st, text[..(nameLength - 1)].Trim());
+        }
+        int speakerLength = nameColor is null ? 0 : st.SpeakerMode == SpeakerColorMode.WholeLine ? text.Length : nameLength;
         double stroke = Math.Max(0, st.Outline) * fontSize / 30.0;
         var t = new SubtitleText
         {
             Text = text,
             SpeakerLength = speakerLength,
-            SpeakerBrush = speakerLength > 0 ? Frozen(new SolidColorBrush(OverlayWindow.ParseColor(st.SpeakerColor, Colors.Gold))) : null,
+            SpeakerBrush = speakerLength > 0 ? Frozen(new SolidColorBrush(OverlayWindow.ParseColor(nameColor!, Colors.Gold))) : null,
             TextSize = fontSize,
             Family = FamilyOf(st),
             Weight = WeightOf(st),

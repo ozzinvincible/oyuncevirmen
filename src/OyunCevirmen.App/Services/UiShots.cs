@@ -152,6 +152,12 @@ public static class UiShots
                 w.SubtitleFontBox.BringIntoView();
                 await Task.Delay(600);
                 Save(w, Path.Combine(dir, "gorunum-yazi.png"));
+                // Karakter adı kartı: örnek karakterlerle (ayar dosyasına yazılmaz; yalnız görüntü).
+                c.Settings.Subtitle.SpeakerColors = Core.Settings.SpeakerPalette.Defaults();
+                w.LoadSpeakerControls();
+                w.SpeakerShow.BringIntoView();
+                await Task.Delay(600);
+                Save(w, Path.Combine(dir, "gorunum-karakter.png"));
                 StylesSheet(Path.Combine(dir, "altyazi-stilleri.png"));
                 // Geçiş animasyonunun ortasından bir kare (sayfa süzülüyor, menü vurgusu kayıyor).
                 w.SelectTab("ana");

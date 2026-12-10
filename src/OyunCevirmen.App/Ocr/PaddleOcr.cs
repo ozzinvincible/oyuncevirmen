@@ -32,6 +32,15 @@ public sealed class PaddleOcr : IOcrEngine, IDisposable
     private InferenceSession? _rec;
     private string[] _chars = DefaultChars.Select(c => c.ToString()).ToArray();
     private bool _gpu;
+    private int _timedReads; // ilk birkaç okumanın süresi günlüğe yazılır
+
+    /// <summary>Ortalama güveni bunun altında kalan satırlar (gürültü, desen, yarım harf) atılır.</summary>
+    public const float MinLineConfidence = 0.55f;
+    /// <summary>Tek tanıma çalıştırmasında işlenen en çok satır.</summary>
+    private const int RecBatchSize = 6;
+    /// <summary>Tanıma modelinin giriş yüksekliği.</summary>
+    private const int RecHeight = 48;
+    private const int TimedReadCount = 3;
 
     public string Name => _gpu ? "PaddleOCR (ekran kartı)" : "PaddleOCR (işlemci)";
     public bool IsLoaded => _det is not null && _rec is not null;
@@ -101,6 +110,7 @@ public sealed class PaddleOcr : IOcrEngine, IDisposable
                 if (!list.Contains(" ")) list.Add(" ");
                 _chars = list.ToArray();
             }
+            _timedReads = 0;
             return true;
         }
         catch (Exception e)
@@ -128,17 +138,28 @@ public sealed class PaddleOcr : IOcrEngine, IDisposable
     private OcrReading Read(Frame frame, CancellationToken ct)
     {
         if (!IsLoaded) throw new InvalidOperationException("PaddleOCR yüklenmedi.");
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         var boxes = Detect(frame);
+        long detMs = sw.ElapsedMilliseconds;
+        ct.ThrowIfCancellationRequested();
+        var (texts, confidences, runs) = Recognize(frame, boxes, ct);
+        long recMs = sw.ElapsedMilliseconds - detMs;
+
         var lines = new List<OcrLine>();
-        foreach (var box in boxes)
+        int dropped = 0;
+        for (int i = 0; i < boxes.Count; i++)
         {
-            ct.ThrowIfCancellationRequested();
-            var text = Recognize(frame, box);
-            if (text.Trim().Length == 0) continue;
-            lines.Add(new OcrLine(text.Trim(), new TextBox(
+            var text = texts[i].Trim();
+            if (text.Length == 0) continue;
+            if (confidences[i] < MinLineConfidence) { dropped++; continue; }
+            var box = boxes[i];
+            lines.Add(new OcrLine(text, new TextBox(
                 (double)box.X0 / frame.Width, (double)box.Y0 / frame.Height,
                 (double)box.X1 / frame.Width, (double)box.Y1 / frame.Height)));
         }
+        if (Interlocked.Increment(ref _timedReads) <= TimedReadCount)
+            Services.Log.Info($"PaddleOCR ({(_gpu ? "ekran kartı" : "işlemci")}) {frame.Width}x{frame.Height}: algılama {detMs} ms, " +
+                $"tanıma {recMs} ms ({boxes.Count} kutu, {runs} çalıştırma, {dropped} düşük güvenli satır atıldı)");
         return new OcrReading(lines.OrderBy(l => l.Box.Top).ThenBy(l => l.Box.Left).ToList());
     }
 
@@ -146,34 +167,58 @@ public sealed class PaddleOcr : IOcrEngine, IDisposable
 
     // ---------------- Algılama (DB) ----------------
 
+    /// <summary>
+    /// Algılama girişinin boyutu: uzun kenar en çok 960 (kare 1100 pikselden büyükse 1280); küçük kareler
+    /// büyütülmez. Boyutlar 32'nin katı.
+    /// </summary>
+    internal static (int W, int H) DetInputSize(int width, int height)
+    {
+        int longSide = Math.Max(width, height);
+        double maxSide = longSide > 1100 ? 1280 : 960;
+        double scale = Math.Min(1.0, maxSide / longSide);
+        int w = Math.Max(32, (int)Math.Round(width * scale / 32) * 32);
+        int h = Math.Max(32, (int)Math.Round(height * scale / 32) * 32);
+        return (w, h);
+    }
+
     private List<PixelBox> Detect(Frame frame)
     {
-        // Uzun kenar en çok 1920; boyutlar 32'nin katı.
-        double scale = Math.Min(1.0, 1920.0 / Math.Max(frame.Width, frame.Height));
-        int w = Math.Max(32, (int)Math.Round(frame.Width * scale / 32) * 32);
-        int h = Math.Max(32, (int)Math.Round(frame.Height * scale / 32) * 32);
+        var (w, h) = DetInputSize(frame.Width, frame.Height);
         double rx = (double)frame.Width / w, ry = (double)frame.Height / h;
 
-        var input = new DenseTensor<float>(new[] { 1, 3, h, w });
-        float[] mean = [0.485f, 0.456f, 0.406f], std = [0.229f, 0.224f, 0.225f];
+        // Düz dizi (NCHW): her kanal ayrı bir düzlem; DenseTensor dizinleyicisinden çok daha hızlı.
+        int plane = w * h;
+        var data = new float[3 * plane];
         var px = frame.Pixels;
+        int fw = frame.Width;
+        var srcX = new int[w];
+        for (int x = 0; x < w; x++) srcX[x] = Math.Min(fw - 1, (int)(x * rx)) * 4;
+        // (v / 255 - mean) / std  =  v * a + b ; BGR sırası (PaddleOCR gibi)
+        const float m0 = 0.485f, m1 = 0.456f, m2 = 0.406f, s0 = 0.229f, s1 = 0.224f, s2 = 0.225f;
+        const float a0 = 1f / (255f * s0), a1 = 1f / (255f * s1), a2 = 1f / (255f * s2);
+        const float b0 = -m0 / s0, b1 = -m1 / s1, b2 = -m2 / s2;
         Parallel.For(0, h, y =>
         {
-            int sy = Math.Min(frame.Height - 1, (int)(y * ry));
+            int rowStart = Math.Min(frame.Height - 1, (int)(y * ry)) * fw * 4;
+            var c0 = data.AsSpan(y * w, w);
+            var c1 = data.AsSpan(plane + y * w, w);
+            var c2 = data.AsSpan(2 * plane + y * w, w);
             for (int x = 0; x < w; x++)
             {
-                int sx = Math.Min(frame.Width - 1, (int)(x * rx));
-                int i = (sy * frame.Width + sx) * 4;
-                for (int c = 0; c < 3; c++) input[0, c, y, x] = (px[i + c] / 255f - mean[c]) / std[c]; // BGR sırası (PaddleOCR gibi)
+                int i = rowStart + srcX[x];
+                c0[x] = px[i] * a0 + b0;
+                c1[x] = px[i + 1] * a1 + b1;
+                c2[x] = px[i + 2] * a2 + b2;
             }
         });
+        var input = new DenseTensor<float>(data, new[] { 1, 3, h, w });
 
         using var results = _det!.Run(new[] { NamedOnnxValue.CreateFromTensor(_det.InputMetadata.Keys.First(), input) });
         var prob = results.First().AsTensor<float>();
         int ph = prob.Dimensions[2], pw = prob.Dimensions[3];
         var map = new float[ph * pw];
-        int k = 0;
-        foreach (var v in prob) { if (k < map.Length) map[k++] = v; }
+        if (prob is DenseTensor<float> dense) dense.Buffer.Span[..map.Length].CopyTo(map);
+        else { int k = 0; foreach (var v in prob) { if (k < map.Length) map[k++] = v; } }
 
         var boxes = new List<PixelBox>();
         var visited = new bool[map.Length];
@@ -222,52 +267,120 @@ public sealed class PaddleOcr : IOcrEngine, IDisposable
 
     // ---------------- Tanıma (CTC) ----------------
 
-    private string Recognize(Frame frame, PixelBox box)
+    /// <summary>Satırın tanıma girişindeki genişliği (yükseklik 48'e ölçeklenince).</summary>
+    private static int RecWidth(PixelBox box) =>
+        Math.Clamp((int)Math.Ceiling(RecHeight * (double)(box.X1 - box.X0) / (box.Y1 - box.Y0)), 16, 3200);
+
+    /// <summary>
+    /// Kutuları toplu olarak tanır: en/boy oranına göre sıralanır, her çalıştırmada en çok <see cref="RecBatchSize"/>
+    /// satır, topluluğun en geniş satırına göre sağdan sıfırla (gri) doldurulur. Sonuçlar kutu sırasıyla döner.
+    /// </summary>
+    private (string[] Texts, float[] Confidences, int Runs) Recognize(Frame frame, List<PixelBox> boxes, CancellationToken ct)
     {
-        const int H = 48;
+        var texts = new string[boxes.Count];
+        var confidences = new float[boxes.Count];
+        if (boxes.Count == 0) return (texts, confidences, 0);
+
+        var widths = boxes.Select(RecWidth).ToArray();
+        var order = Enumerable.Range(0, boxes.Count).OrderBy(i => widths[i]).ToArray(); // yükseklik sabit: genişlik = oran
+        int runs = 0;
+        for (int start = 0; start < order.Length; start += RecBatchSize)
+        {
+            ct.ThrowIfCancellationRequested();
+            int n = Math.Min(RecBatchSize, order.Length - start);
+            int maxW = 0;
+            for (int j = 0; j < n; j++) maxW = Math.Max(maxW, widths[order[start + j]]);
+
+            int imageSize = 3 * RecHeight * maxW;
+            var data = new float[n * imageSize]; // 0 = normalleştirilmiş gri; dolgu kendiliğinden hazır
+            Parallel.For(0, n, j =>
+            {
+                int idx = order[start + j];
+                FillRecInput(frame, boxes[idx], widths[idx], data.AsSpan(j * imageSize, imageSize), maxW);
+            });
+            var input = new DenseTensor<float>(data, new[] { n, 3, RecHeight, maxW });
+
+            using var results = _rec!.Run(new[] { NamedOnnxValue.CreateFromTensor(_rec.InputMetadata.Keys.First(), input) });
+            runs++;
+            var output = results.First().AsTensor<float>();
+            int steps = output.Dimensions[1], classes = output.Dimensions[2];
+            float[] flat = output is DenseTensor<float> dense ? dense.Buffer.ToArray() : output.ToArray();
+            for (int j = 0; j < n; j++)
+            {
+                int idx = order[start + j];
+                (texts[idx], confidences[idx]) = CtcDecode(flat.AsSpan(j * steps * classes, steps * classes), steps, classes);
+            }
+        }
+        return (texts, confidences, runs);
+    }
+
+    /// <summary>Kutuyu çift doğrusal ölçekle 48 × w'ye indirip düz NCHW diliminine yazar ((v/255 - 0.5) / 0.5).</summary>
+    private static void FillRecInput(Frame frame, PixelBox box, int w, Span<float> dst, int stride)
+    {
         int bw = box.X1 - box.X0, bh = box.Y1 - box.Y0;
-        int w = Math.Clamp((int)Math.Ceiling(H * (double)bw / bh), 16, 3200);
-        var input = new DenseTensor<float>(new[] { 1, 3, H, w });
         var px = frame.Pixels;
-        double sx = (double)bw / w, sy = (double)bh / H;
-        for (int y = 0; y < H; y++)
+        int fw = frame.Width;
+        int plane = RecHeight * stride;
+        double sx = (double)bw / w, sy = (double)bh / RecHeight;
+
+        // Sütun başına kaynak konumları ve ağırlıklar bir kez hesaplanır.
+        Span<int> xa = w <= 1024 ? stackalloc int[w] : new int[w];
+        Span<int> xb = w <= 1024 ? stackalloc int[w] : new int[w];
+        Span<float> wxs = w <= 1024 ? stackalloc float[w] : new float[w];
+        for (int x = 0; x < w; x++)
+        {
+            double fx = box.X0 + (x + 0.5) * sx - 0.5;
+            int x0 = Math.Clamp((int)fx, box.X0, box.X1 - 1), x1 = Math.Min(x0 + 1, box.X1 - 1);
+            xa[x] = x0 * 4;
+            xb[x] = x1 * 4;
+            wxs[x] = (float)Math.Clamp(fx - x0, 0, 1);
+        }
+
+        const float scale = 2f / 255f;
+        for (int y = 0; y < RecHeight; y++)
         {
             double fy = box.Y0 + (y + 0.5) * sy - 0.5;
             int y0 = Math.Clamp((int)fy, box.Y0, box.Y1 - 1), y1 = Math.Min(y0 + 1, box.Y1 - 1);
-            double wy = Math.Clamp(fy - y0, 0, 1);
+            float wy = (float)Math.Clamp(fy - y0, 0, 1);
+            int r0 = y0 * fw * 4, r1 = y1 * fw * 4;
+            int row = y * stride;
             for (int x = 0; x < w; x++)
             {
-                double fx = box.X0 + (x + 0.5) * sx - 0.5;
-                int x0 = Math.Clamp((int)fx, box.X0, box.X1 - 1), x1 = Math.Min(x0 + 1, box.X1 - 1);
-                double wx = Math.Clamp(fx - x0, 0, 1);
-                int a = (y0 * frame.Width + x0) * 4, b = (y0 * frame.Width + x1) * 4;
-                int c = (y1 * frame.Width + x0) * 4, d = (y1 * frame.Width + x1) * 4;
+                float wx = wxs[x];
+                int a = r0 + xa[x], b = r0 + xb[x], c = r1 + xa[x], d = r1 + xb[x];
                 for (int ch = 0; ch < 3; ch++)
                 {
-                    double v = (px[a + ch] * (1 - wx) + px[b + ch] * wx) * (1 - wy) + (px[c + ch] * (1 - wx) + px[d + ch] * wx) * wy;
-                    input[0, ch, y, x] = (float)((v / 255.0 - 0.5) / 0.5);
+                    float top = px[a + ch] + (px[b + ch] - px[a + ch]) * wx;
+                    float bottom = px[c + ch] + (px[d + ch] - px[c + ch]) * wx;
+                    dst[ch * plane + row + x] = (top + (bottom - top) * wy) * scale - 1f;
                 }
             }
         }
+    }
 
-        using var results = _rec!.Run(new[] { NamedOnnxValue.CreateFromTensor(_rec.InputMetadata.Keys.First(), input) });
-        var output = results.First().AsTensor<float>();
-        int steps = output.Dimensions[1], classes = output.Dimensions[2];
+    /// <summary>CTC açgözlü çözüm: boşluk (0) ve tekrarlar atılır; güven = yazılan karakterlerin ortalama olasılığı.</summary>
+    private (string Text, float Confidence) CtcDecode(ReadOnlySpan<float> output, int steps, int classes)
+    {
         var sb = new System.Text.StringBuilder();
         int last = 0;
+        double sum = 0;
+        int count = 0;
         for (int t = 0; t < steps; t++)
         {
+            var row = output.Slice(t * classes, classes);
             int best = 0;
             float bestV = float.MinValue;
-            for (int c = 0; c < classes; c++)
+            for (int c = 0; c < row.Length; c++)
+                if (row[c] > bestV) { bestV = row[c]; best = c; }
+            if (best != 0 && best != last && best - 1 < _chars.Length)
             {
-                float v = output[0, t, c];
-                if (v > bestV) { bestV = v; best = c; }
+                sb.Append(_chars[best - 1]);
+                sum += bestV;
+                count++;
             }
-            if (best != 0 && best != last && best - 1 < _chars.Length) sb.Append(_chars[best - 1]);
             last = best;
         }
-        return sb.ToString();
+        return (sb.ToString(), count == 0 ? 0f : (float)(sum / count));
     }
 
     public void Dispose()

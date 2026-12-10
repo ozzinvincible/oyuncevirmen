@@ -27,6 +27,16 @@ public sealed class SubtitleStabilizer
     private string _sent = "";
     private int _sentNoise;
     private int _emptyCount;
+    private DateTime? _emptySince;
+    private string _cleared = "";
+    private DateTime _clearedAt;
+
+    /// <summary>Zamanlı kipte satır, bu kadar süre boş okunursa ekrandan kalkmış sayılır.</summary>
+    public static readonly TimeSpan ClearAfter = TimeSpan.FromMilliseconds(800);
+    /// <summary>Okuma boş ama bölge görüntüsü değişmediyse (OCR yazıyı kaçırdı) satır en çok bu kadar tutulur.</summary>
+    public static readonly TimeSpan HoldWhenUnchanged = TimeSpan.FromSeconds(4);
+    /// <summary>Kalktıktan sonra bu süre içinde geri gelen satır ilk karede yeniden gösterilir (onay beklemez).</summary>
+    public static readonly TimeSpan RestoreWithin = TimeSpan.FromMilliseconds(1500);
 
     public SubtitleStabilizer(double similarity = 0.85, int stableFrames = 2, int emptyFramesToClear = 3)
     {
@@ -37,13 +47,20 @@ public sealed class SubtitleStabilizer
 
     public string LastSent => _sent;
 
+    /// <summary>Yeni bir altyazı görüldü ama henüz onaylanmadı (bir sonraki kare beklenmeden okunmalı).</summary>
+    public bool Unsettled => _candidateCount > 0 && _candidateCount < _stableFrames && !TextMatch.IsSimilar(_candidate, _sent, _similarity);
+
     /// <summary>
     /// Son <see cref="Feed"/> sonrasında: ekranda yeni beliren ama henüz kararlı sayılmayan altyazı (yoksa null).
     /// Çağıran bunu önden çevirmeye başlayabilir; altyazı bir sonraki karede onaylanırsa çeviri beklemeden gösterilir.
     /// </summary>
     public string? Pending { get; private set; }
 
-    public StabilizerAction Feed(string rawText)
+    /// <param name="now">Verilirse zamanlı kip: satırın kalkması kare sayısına değil süreye bağlanır (okuma yavaşken de
+    /// hızlıyken de aynı sürede kalkar). Verilmezse eski kare sayısı kuralı geçerlidir.</param>
+    /// <param name="regionUnchanged">Okunan bölgenin görüntüsü son gönderilen altyazıdan beri değişmedi mi. Öyleyse boş
+    /// okuma OCR'ın yazıyı kaçırması sayılır ve satır <see cref="HoldWhenUnchanged"/> boyunca ekranda tutulur.</param>
+    public StabilizerAction Feed(string rawText, DateTime? now = null, bool regionUnchanged = false)
     {
         var text = TextMatch.Normalize(rawText);
         Pending = null;
@@ -52,15 +69,28 @@ public sealed class SubtitleStabilizer
             _candidate = "";
             _candidateCount = 0;
             _emptyCount++;
-            if (_emptyCount == _emptyFramesToClear && _sent.Length > 0)
+            if (_sent.Length == 0) return StabilizerAction.None;
+            bool clear;
+            if (now is { } t)
             {
+                _emptySince ??= t;
+                var empty = t - _emptySince.Value;
+                clear = empty >= (regionUnchanged ? HoldWhenUnchanged : ClearAfter);
+            }
+            else clear = _emptyCount == _emptyFramesToClear;
+            if (clear)
+            {
+                _cleared = _sent;
+                _clearedAt = now ?? DateTime.MinValue;
                 _sent = "";
+                _emptySince = null;
                 return StabilizerAction.Clear;
             }
             return StabilizerAction.None;
         }
 
         _emptyCount = 0;
+        _emptySince = null;
         if (TextMatch.IsSimilar(text, _candidate, _similarity))
         {
             _candidateCount++;
@@ -76,6 +106,10 @@ public sealed class SubtitleStabilizer
         // aynı satırı her karede başka bozar; bozuk sözcüklü okuma ikinci karede doğrulanmadan ekrana çıkmaz.
         int noise = OcrCleaner.NoiseCount(rawText);
         bool ready = _candidateCount == _stableFrames || (_candidateCount == 1 && noise == 0 && Sentences.EndsSentence(rawText.Trim()));
+        // Az önce kalkan satır geri geldi (sahne kesildi, OCR bir anlık kaçırdı): yeniden onay beklemeden gösterilir.
+        if (!ready && now is { } tn && _cleared.Length > 0 && tn - _clearedAt <= RestoreWithin
+            && (TextMatch.IsSimilar(text, _cleared, _similarity) || TextMatch.IsSameSubtitle(text, _cleared)))
+            ready = true;
         Pending = null;
         if (!ready)
         {
@@ -131,6 +165,8 @@ public sealed class SubtitleStabilizer
         _candidate = "";
         _candidateCount = 0;
         _emptyCount = 0;
+        _emptySince = null;
+        _cleared = "";
         _sent = "";
     }
 }

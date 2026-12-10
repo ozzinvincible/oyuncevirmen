@@ -957,13 +957,18 @@ public sealed partial class AppController : IDisposable
     /// <summary>Canlı altyazı döngüsünün son hedefi gizli PS5 penceresi mi.</summary>
     private volatile bool _liveHiddenStream;
 
+#if DEBUG
+    /// <summary>Yalnız deneme kipleri: pencere aramasının atladığı (kendi exe'mizden açılan) sahte oyun penceresini hedef yapar.</summary>
+    internal void PinWindowForTest(string title, IntPtr hwnd) => _windowCache = (title, hwnd);
+#endif
+
     public CaptureTarget? ResolveTarget(out string error)
     {
         error = "";
         var s = Settings;
         // Uygulama içi PS5 görüntüsü (DLL): kareler doğrudan gelir.
         if (RemotePlay is { NativeStreaming: true } nrp)
-            return new CaptureTarget("PS5 (uygulama içi)", DefaultTarget().Bounds, IntPtr.Zero, nrp.LatestFrame);
+            return new CaptureTarget("PS5 (uygulama içi)", DefaultTarget().Bounds, IntPtr.Zero, nrp.Feed);
         // Uygulama içinden PS5 görüntüsü aktarılıyorsa kaynak her zaman o gizli yayın penceresidir.
         if (RemotePlay?.Window is { } rpw && rpw != IntPtr.Zero && Win32.IsWindow(rpw))
         {
@@ -1046,6 +1051,18 @@ public sealed partial class AppController : IDisposable
     /// <summary>Son yakalamanın yolu (günlük ve tanılama için): "ekran", "pencere", "gizleyerek".</summary>
     public string LastCaptureMode { get; private set; } = "";
 
+    /// <summary>
+    /// Katmanı oyunun yerine taşır. Canlı döngü her karede çağırır; yer değişmediyse arayüz iş parçacığına hiç gidilmez
+    /// (her karede arayüzü beklemek okumayı geciktiriyordu).
+    /// </summary>
+    private Task SetOverlayTargetAsync(RECT bounds)
+    {
+        var now = Overlay.Target;
+        if (bounds.Left == now.Left && bounds.Top == now.Top && bounds.Width == now.Width && bounds.Height == now.Height)
+            return Task.CompletedTask;
+        return _ui.InvokeAsync(() => Overlay.SetTarget(bounds)).Task;
+    }
+
     private async Task<Frame> CaptureAsync(CaptureTarget target, TextBox? region = null)
     {
         // Katman ekran yakalamada görünüyorsa (Parsec/OBS uyumu ya da eski Windows) kendi yazımızı okumamalıyız.
@@ -1056,8 +1073,14 @@ public sealed partial class AppController : IDisposable
         if (target.Feed is not null)
         {
             LastCaptureMode = "PS5";
-            var f = await Task.Run(() => ScreenCapture.Capture(target));
-            return region is { } fr ? f.Crop(fr) : f;
+            return await Task.Run(() => target.Feed.Latest(region)) ?? throw new InvalidOperationException("PS5 görüntüsü henüz gelmedi.");
+        }
+        // Pencere hedefinde önce GPU yolu (Windows.Graphics.Capture): pencere arkada kalsa da okunur, üstündeki
+        // katmanımız görüntüye girmez, katmanı gizlemek gerekmez. Kare gelmezse (~150 ms) aşağıdaki eski yol çalışır.
+        if (target.IsWindow && await Task.Run(() => WindowStream.TryCapture(target.Window)) is { } gpu)
+        {
+            LastCaptureMode = "pencere (GPU)";
+            return region is { } gr ? gpu.Crop(gr) : gpu;
         }
         bool overlayInCapture = !Overlay.ExcludedFromCapture && !OverlayHidden;
         if (overlayInCapture)
@@ -1610,6 +1633,9 @@ public sealed partial class AppController : IDisposable
     {
         var scheduler = new ReadScheduler();
         var stabilizer = new SubtitleStabilizer();
+        byte[]? sentSig = null;
+        IFrameFeed? liveFeed = null;
+        long feedSeen = 0;
         var timing = new LiveTiming();
         LiveTimingInfo = timing;
         var cover = new CoverLifecycle();
@@ -1645,20 +1671,23 @@ public sealed partial class AppController : IDisposable
                 }
                 lastError = "";
                 _liveHiddenStream = HiddenStream(target);
-                await _ui.InvokeAsync(() => Overlay.SetTarget(OverlayBounds(target)));
+                await SetOverlayTargetAsync(OverlayBounds(target));
                 if (started >= nextAutoScan && AutoRegionWanted(started - lastSubtitleSeen))
                 {
                     nextAutoScan = started.AddSeconds(1);
                     await AutoRegionScanAsync(target, learner, ct);
                 }
                 var region = Settings.EffectiveRegion;
+                liveFeed = target.Feed;
+                feedSeen = liveFeed?.FrameCount ?? 0;
                 var frame = await CaptureAsync(target, region);
                 if (LastCaptureMode != captureMode)
                 {
                     captureMode = LastCaptureMode;
                     Log.Info($"Canlı altyazı okuma yolu: {captureMode}" + (captureMode == "gizleyerek" ? " (katman okuma anında gizleniyor, titreyebilir)" : ""));
                 }
-                if (scheduler.ShouldRead(frame.Signature()))
+                var frameSig = frame.Signature();
+                if (scheduler.ShouldRead(frameSig))
                 {
                     var readClock = System.Diagnostics.Stopwatch.StartNew();
                     var reading = await ReadAsync(frame, ct);
@@ -1708,7 +1737,12 @@ public sealed partial class AppController : IDisposable
                 {
                     var textBox = lastBox;
                     double lh = lastLh;
-                    var action = stabilizer.Feed(lastText);
+                    // Satırın kalkması saate bağlı; okuma boş ama bölge gönderilen altyazıdan beri değişmediyse
+                    // OCR yazıyı kaçırmış sayılır ve satır bir süre daha tutulur.
+                    bool regionUnchanged = sentSig is not null && !FrameSignature.Changed(sentSig, frameSig, 12);
+                    var action = stabilizer.Feed(lastText, DateTime.UtcNow, regionUnchanged);
+                    if (action.Kind == StabilizerKind.Translate) sentSig = frameSig;
+                    else if (action.Kind == StabilizerKind.Clear) sentSig = null;
                     if (action.Kind == StabilizerKind.Translate)
                     {
                         long mySeq = ++seq;
@@ -1853,13 +1887,29 @@ public sealed partial class AppController : IDisposable
             }
 
             var period = TimeSpan.FromMilliseconds(1000.0 / Math.Clamp(Settings.LiveFps, 1, 15));
-            var wait = period - (DateTime.UtcNow - started);
-            if (wait > TimeSpan.Zero)
+            var elapsed = DateTime.UtcNow - started;
+            // Yeni beliren altyazı ikinci kareyle onaylanmayı bekliyor: o kare hemen okunur (Türkçe bir dönem erken gelir).
+            // Okuma uzun sürüyorsa (işlemci yüklü) acele edilmez.
+            if (stabilizer.Unsettled && elapsed < period * 2) period = MinLivePeriod;
+            var wait = period - elapsed;
+            if (wait < MinLivePeriod - elapsed) wait = MinLivePeriod - elapsed;
+            try
             {
-                try { await Task.Delay(wait, ct); } catch (OperationCanceledException) { break; }
+                if (liveFeed is { } lf)
+                {
+                    // PS5 karesi kendisi geliyor: sabit süre beklemek yerine yeni kare gelince okunur (en geç bir dönem).
+                    if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
+                    await lf.WaitNextAsync(feedSeen, period, ct);
+                    feedSeen = lf.FrameCount;
+                }
+                else if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
             }
+            catch (OperationCanceledException) { break; }
         }
     }
+
+    /// <summary>Canlı döngünün iki okuması arasındaki en kısa süre (işlemciyi boşuna yakmamak için).</summary>
+    private static readonly TimeSpan MinLivePeriod = TimeSpan.FromMilliseconds(40);
 
     // ===================== Ctrl+F10: Canlı tam ekran =====================
 
@@ -1951,7 +2001,7 @@ public sealed partial class AppController : IDisposable
                     await Task.Delay(1500, ct);
                     continue;
                 }
-                await _ui.InvokeAsync(() => Overlay.SetTarget(target.Bounds));
+                await SetOverlayTargetAsync(target.Bounds);
                 var frame = await CaptureAsync(target);
                 if (scheduler.ShouldRead(frame.Signature()))
                 {
@@ -2200,7 +2250,7 @@ public sealed partial class AppController : IDisposable
         ForEachOverlay(o =>
         {
             if (sampleIfEmpty)
-                o.PreviewSubtitle("ARTHUR: Altyazı bu boyutta ve bu yerde görünecek.", "ARTHUR: The subtitle will look like this.", box, 0.035);
+                o.PreviewSubtitle("KARAKTER: Altyazı bu boyutta ve bu yerde görünecek.", "KARAKTER: The subtitle will look like this.", box, 0.035);
             else
                 o.RefreshSubtitle();
         });
@@ -2215,10 +2265,10 @@ public sealed partial class AppController : IDisposable
         {
             o.AddItem(new OverlayItem("g-ornek1", "Görev: Kasabanın batısındaki eski değirmene git", new TextBox(0.03, 0.12, 0.33, 0.16), 0.028));
             o.AddItem(new OverlayItem("g-ornek2", "Envanter\nHaritalar\nAyarlar", new TextBox(0.78, 0.3, 0.92, 0.42), 0.03));
-            o.ShowSubtitle("ARTHUR: Acele et, şerif adamları her an burada olabilir!", "ARTHUR: Hurry up, the sheriff's men could be here any minute!",
+            o.ShowSubtitle("KARAKTER: Acele et, şerif adamları her an burada olabilir!", "KARAKTER: Hurry up, the sheriff's men could be here any minute!",
                 Settings.Placement == SubtitlePlacement.BottomBar ? null : Settings.EffectiveRegion, 0.035);
         });
-        SubtitleWin?.ShowSample("ARTHUR: Acele et, şerif adamları her an burada olabilir!", "ARTHUR: Hurry up, the sheriff's men could be here any minute!", TimeSpan.FromSeconds(6));
+        SubtitleWin?.ShowSample("KARAKTER: Acele et, şerif adamları her an burada olabilir!", "KARAKTER: Hurry up, the sheriff's men could be here any minute!", TimeSpan.FromSeconds(6));
         ScreenShown = true;
         StateChanged?.Invoke();
         _screenHideTimer?.Stop();
@@ -2275,6 +2325,7 @@ public sealed partial class AppController : IDisposable
         _liveCts?.Cancel();
         _liveScreenCts?.Cancel();
         _phoneCts?.Cancel();
+        WindowStream.Reset();
         _screenCts?.Cancel();
         _streamTimer?.Stop();
         Games?.Dispose();

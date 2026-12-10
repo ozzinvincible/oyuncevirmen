@@ -50,6 +50,8 @@ public static class Program
             return LiveTest.OverlayTest(args);
         if (args.Contains("--regiontest"))
             return LiveTest.RegionTest(args);
+        if (args.Contains("--wgctest"))
+            return WgcTest.Run(args);
         if (args.Contains("--fakegame"))
             return LiveTest.FakeGame();
         if (args.Contains("--iconexport"))

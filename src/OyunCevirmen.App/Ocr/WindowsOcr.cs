@@ -61,13 +61,27 @@ public sealed class WindowsOcr : IOcrEngine
         return any is null ? null : new WindowsOcr(any, any.RecognizerLanguage.LanguageTag);
     }
 
+    /// <summary>Bu yükseklikten (piksel) küçük satırlar Windows OCR'da güvenilir okunmaz: bölge 2× büyütülüp yeniden okunur.</summary>
+    private const double SmallLinePx = 16;
+
     public async Task<OcrReading> ReadAsync(Frame frame, CancellationToken ct)
     {
-        // Küçük bölgelerde (altyazı şeridi) yazı küçük: büyütmek okumayı belirgin iyileştirir.
-        var input = frame;
         uint max = OcrEngine.MaxImageDimension;
-        if (frame.Height < 360 && frame.Width * 2 <= max) input = frame.Scale(2.0);
-        else if (frame.Width > max || frame.Height > max) input = frame.Scale(Math.Min((double)max / frame.Width, (double)max / frame.Height) * 0.99);
+        var input = frame;
+        if (frame.Width > max || frame.Height > max) input = frame.Scale(Math.Min((double)max / frame.Width, (double)max / frame.Height) * 0.99);
+        var reading = await RecognizeAsync(input, ct);
+        // Önce olduğu gibi okunur (büyütmek okumayı yaklaşık iki kat yavaşlatır). Küçük bölgede hiç yazı çıkmadıysa ya da
+        // satırlar çok küçükse 2× büyütülüp bir kez daha okunur.
+        if (frame.Height < 360 && frame.Width * 2 <= max)
+        {
+            double lineH = reading.Lines.Count == 0 ? 0 : reading.Lines.Average(l => (l.Box.Bottom - l.Box.Top) * input.Height);
+            if (reading.Lines.Count == 0 || lineH < SmallLinePx) reading = await RecognizeAsync(frame.Scale(2.0), ct);
+        }
+        return reading;
+    }
+
+    private async Task<OcrReading> RecognizeAsync(Frame input, CancellationToken ct)
+    {
 
         var buffer = CryptographicBuffer.CreateFromByteArray(input.Pixels);
         using var bitmap = SoftwareBitmap.CreateCopyFromBuffer(buffer, BitmapPixelFormat.Bgra8, input.Width, input.Height, BitmapAlphaMode.Premultiplied);

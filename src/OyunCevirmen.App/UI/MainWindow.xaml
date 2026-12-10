@@ -1879,11 +1879,100 @@
                                 <TextBlock Grid.Row="4" Style="{StaticResource Field}" Margin="0,12,12,0" Text="Kenarlık rengi" />
                                 <ui:ColorField Grid.Row="4" Grid.Column="1" Margin="0,12,0,0" Value="{Binding Subtitle.OutlineColor}" />
 
-                                <CheckBox Grid.Row="5" Margin="0,14,12,0" VerticalAlignment="Center" IsChecked="{Binding Subtitle.ColorSpeaker}" Content="Konuşanın adı ayrı renkte" />
-                                <ui:ColorField Grid.Row="5" Grid.Column="1" Margin="0,12,0,0" Value="{Binding Subtitle.SpeakerColor}" />
-
                                 <CheckBox Grid.Row="6" Margin="0,14,0,0" IsChecked="{Binding Subtitle.Shadow}" Content="Yazının arkasında gölge" />
                             </Grid>
+
+                            <!-- Karakter adı: gösterilsin mi, rengi nasıl olsun -->
+                            <Border Style="{StaticResource Card}" Margin="0,18,0,0" Padding="20,16" MaxWidth="720" HorizontalAlignment="Left" IsVisibleChanged="SpeakerCard_IsVisibleChanged">
+                                <Border.Resources>
+                                    <Style x:Key="SpeakerSwitch" TargetType="CheckBox">
+                                        <Setter Property="Cursor" Value="{DynamicResource ThemeHandCursor}" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="CheckBox">
+                                                    <Border x:Name="Track" Width="44" Height="24" CornerRadius="12" Background="{DynamicResource ThemeTrack}" BorderBrush="{DynamicResource ThemeBorderStrong}" BorderThickness="1">
+                                                        <Ellipse x:Name="Knob" Width="16" Height="16" Fill="#9AA3B2" HorizontalAlignment="Left" Margin="4,0" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsChecked" Value="True">
+                                                            <Setter TargetName="Track" Property="Background" Value="#F5B83D" />
+                                                            <Setter TargetName="Track" Property="BorderBrush" Value="#F8CB6B" />
+                                                            <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
+                                                            <Setter TargetName="Knob" Property="Fill" Value="White" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                    <Style x:Key="SpeakerSegment" TargetType="RadioButton">
+                                        <Setter Property="Cursor" Value="{DynamicResource ThemeHandCursor}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource ThemeMuted}" />
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="RadioButton">
+                                                    <Border x:Name="Seg" CornerRadius="12" Padding="10,9" Margin="3" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                                                        <TextBlock x:Name="Label" Text="{TemplateBinding Content}" HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold" Foreground="{TemplateBinding Foreground}" />
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="Seg" Property="Background" Value="{DynamicResource ThemeTint12}" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsChecked" Value="True">
+                                                            <Setter TargetName="Seg" Property="Background" Value="#3A4150" />
+                                                            <Setter TargetName="Seg" Property="BorderBrush" Value="#55FFFFFF" />
+                                                            <Setter TargetName="Label" Property="Foreground" Value="White" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </Border.Resources>
+                                <StackPanel>
+                                    <TextBlock Text="Karakter Adı" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,14" />
+                                    <DockPanel>
+                                        <CheckBox x:Name="SpeakerShow" Style="{StaticResource SpeakerSwitch}" VerticalAlignment="Top" Margin="0,2,14,0"
+                                                  IsChecked="{Binding Subtitle.ShowSpeaker}" Click="SpeakerOption_Changed" />
+                                        <StackPanel>
+                                            <TextBlock Text="Adı Göster" FontSize="14" FontWeight="SemiBold" />
+                                            <TextBlock Text="Konuşan karakterin adı satırın başına yazılır." Foreground="{DynamicResource ThemeMuted}" Margin="0,3,0,0" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                    <StackPanel x:Name="SpeakerColorArea">
+                                        <TextBlock Text="Ad Rengi" FontSize="14" FontWeight="SemiBold" Margin="0,18,0,8" />
+                                        <Border CornerRadius="15" Background="{DynamicResource ThemeTint12}" Padding="2">
+                                            <UniformGrid Rows="1">
+                                                <RadioButton x:Name="SpeakerModeSame" Style="{StaticResource SpeakerSegment}" GroupName="SpeakerMode" Tag="SameAsText" Content="Yazıyla Aynı" Checked="SpeakerMode_Checked" />
+                                                <RadioButton x:Name="SpeakerModeSingle" Style="{StaticResource SpeakerSegment}" GroupName="SpeakerMode" Tag="Single" Content="Tek Renk" Checked="SpeakerMode_Checked" />
+                                                <RadioButton x:Name="SpeakerModeChar" Style="{StaticResource SpeakerSegment}" GroupName="SpeakerMode" Tag="PerCharacter" Content="Karaktere Göre" Checked="SpeakerMode_Checked" />
+                                                <RadioButton x:Name="SpeakerModeLine" Style="{StaticResource SpeakerSegment}" GroupName="SpeakerMode" Tag="WholeLine" Content="Tüm Satır" Checked="SpeakerMode_Checked" />
+                                            </UniformGrid>
+                                        </Border>
+                                        <StackPanel x:Name="SpeakerSinglePanel" Orientation="Horizontal" Margin="0,14,0,0">
+                                            <TextBlock Text="Adın rengi" VerticalAlignment="Center" Width="110" />
+                                            <ui:ColorField Value="{Binding Subtitle.SpeakerColor}" />
+                                        </StackPanel>
+                                        <StackPanel x:Name="SpeakerCharPanel" Margin="0,14,0,0">
+                                            <StackPanel x:Name="SpeakerColorList" />
+                                            <DockPanel Margin="0,12,0,0">
+                                                <TextBlock DockPanel.Dock="Left" Text="Karakter ekle" Width="120" VerticalAlignment="Center" />
+                                                <Button DockPanel.Dock="Right" Content="Ekle" Padding="14,4" Margin="8,0,0,0" Click="SpeakerAdd_Click" />
+                                                <TextBox x:Name="SpeakerNewName" KeyDown="SpeakerNewName_KeyDown" VerticalContentAlignment="Center" MinHeight="30"
+                                                         ToolTip="Oyunda göründüğü gibi yazın (ör. Lucia, Cal, Boone). Büyük-küçük harf fark etmez." />
+                                            </DockPanel>
+                                            <DockPanel Margin="0,10,0,0">
+                                                <Button DockPanel.Dock="Right" Content="Listeyi temizle" Padding="10,4" Margin="8,0,0,0" Click="SpeakerClear_Click"
+                                                        ToolTip="Kayıtlı karakterleri ve renklerini siler." />
+                                                <Button DockPanel.Dock="Right" Content="Hazır listeyi ekle" Padding="10,4" Click="SpeakerDefaults_Click"
+                                                        ToolTip="GTA VI'nın sık konuşanlarını (Local, Driver, Tourist, Lucia, Jason) listede yoksa ekler." />
+                                                <Border />
+                                            </DockPanel>
+                                            <TextBlock x:Name="SpeakerListHint" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="{DynamicResource ThemeMuted}" Text="Yeni karakterlere sırayla renk verilir." />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
 
                             <TextBlock Style="{StaticResource H2}" Text="Yazı" />
                             <Grid>

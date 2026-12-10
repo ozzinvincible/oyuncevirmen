@@ -9,7 +9,7 @@ namespace OyunCevirmen.App.Services;
 /// PS5'e bağlanır, H.264 görüntüyü çözer ve kareleri doğrudan bize verir. Ayrı program, pencere ya da indirme yoktur.
 /// Ses ve kumanda kapalıdır: oyun TV'de oynanır, bilgisayar yalnız görüntüyü okur.
 /// </summary>
-public sealed class NativeStream : IDisposable
+public sealed class NativeStream : IFrameFeed, IDisposable
 {
     private const string Lib = "couchsubs_native";
     private const int EventConnected = 0, EventQuit = 1, EventLoginPin = 2;
@@ -63,6 +63,8 @@ public sealed class NativeStream : IDisposable
     private int _w, _h;
     private long _frames;
     private string? _lastLog;
+    // Yeni kare gelince tamamlanır; okuma döngüsü sabit süre beklemek yerine bunu bekler.
+    private TaskCompletionSource _next = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Bağlantı kuruldu (CONNECTED olayı).</summary>
     public bool Connected { get; private set; }
@@ -100,7 +102,10 @@ public sealed class NativeStream : IDisposable
     private void OnFrame(IntPtr bgra, int width, int height, int stride, IntPtr user)
     {
         if (width <= 0 || height <= 0) return;
-        lock (_frameLock)
+        // Okuyucu o an son kareden bölge kopyalıyorsa bu kare atlanır: çözücü iş parçacığı hiç beklemez, sıradaki kare
+        // birkaç on milisaniye içinde gelir.
+        if (!Monitor.TryEnter(_frameLock)) return;
+        try
         {
             int row = width * 4;
             if (_buffer is null || _buffer.Length != row * height) _buffer = new byte[row * height];
@@ -109,7 +114,9 @@ public sealed class NativeStream : IDisposable
             _w = width;
             _h = height;
         }
+        finally { Monitor.Exit(_frameLock); }
         Interlocked.Increment(ref _frames);
+        Interlocked.Exchange(ref _next, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult();
     }
 
     private void OnEvent(int ev, int quitReason, IntPtr reasonText, IntPtr user)
@@ -146,13 +153,25 @@ public sealed class NativeStream : IDisposable
     }
 
     /// <summary>En son çözülen kare (kopya); henüz kare yoksa null.</summary>
-    public Frame? Latest()
+    public Frame? Latest() => Latest(null);
+
+    /// <summary>En son kare ya da yalnız istenen bölgesi (kopya). Altyazı şeridi tam karenin onda biri kadardır.</summary>
+    public Frame? Latest(Core.Text.TextBox? region)
     {
         lock (_frameLock)
         {
             if (_buffer is null) return null;
-            return new Frame(_w, _h, (byte[])_buffer.Clone());
+            var full = new Frame(_w, _h, _buffer);
+            return region is { } r ? full.Crop(r) : new Frame(_w, _h, (byte[])_buffer.Clone());
         }
+    }
+
+    public async Task WaitNextAsync(long seen, TimeSpan max, CancellationToken ct)
+    {
+        var next = Volatile.Read(ref _next).Task;
+        if (FrameCount > seen) return;
+        await Task.WhenAny(next, Task.Delay(max, ct)).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
     }
 
     public void Dispose()

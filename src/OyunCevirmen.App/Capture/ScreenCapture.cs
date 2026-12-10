@@ -79,9 +79,20 @@ public sealed class Frame
     }
 }
 
+/// <summary>Kareleri kendisi gönderen kaynak (uygulama içi PS5 görüntüsü).</summary>
+public interface IFrameFeed
+{
+    /// <summary>En son kare; bölge verilirse yalnız o bölge kopyalanır (tam kareyi kopyalamaktan çok daha ucuz).</summary>
+    Frame? Latest(TextBox? region);
+    /// <summary>Şimdiye dek gelen kare sayısı.</summary>
+    long FrameCount { get; }
+    /// <summary>Sayaç <paramref name="seen"/> değerini geçene (yeni kare gelene) ya da süre dolana dek bekler.</summary>
+    Task WaitNextAsync(long seen, TimeSpan max, CancellationToken ct);
+}
+
 /// <summary>Neyin yakalanacağı: bir ekran dikdörtgeni ya da bir pencere.</summary>
 /// <param name="Feed">Ekran ya da pencere yerine kareleri doğrudan veren kaynak (uygulama içi PS5 görüntüsü).</param>
-public sealed record CaptureTarget(string Name, RECT Bounds, IntPtr Window, Func<Frame?>? Feed = null)
+public sealed record CaptureTarget(string Name, RECT Bounds, IntPtr Window, IFrameFeed? Feed = null)
 {
     public bool IsWindow => Window != IntPtr.Zero;
 }
@@ -170,7 +181,7 @@ public static class ScreenCapture
     }
 
     public static Frame Capture(CaptureTarget target) =>
-        target.Feed is { } feed ? feed() ?? throw new InvalidOperationException("PS5 görüntüsü henüz gelmedi.")
+        target.Feed is { } feed ? feed.Latest(null) ?? throw new InvalidOperationException("PS5 görüntüsü henüz gelmedi.")
         : target.IsWindow ? CaptureWindow(target.Window) : CaptureScreen(target.Bounds);
 
     private static Frame CaptureWith(IntPtr compatibleWith, int width, int height, Func<IntPtr, bool> draw)

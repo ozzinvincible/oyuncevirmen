@@ -1,0 +1,24 @@
+{
+  "title": "Örnek Oyun",
+  "terms": {
+    "bounty": "ödül",
+    "Dead Eye": "Ölüm Gözü",
+    "camp": "kamp",
+    "Pinkerton agents": "Pinkerton ajanları",
+    "outlaw": "kanun kaçağı"
+  },
+  "keep": [
+    "Arthur",
+    "Dutch",
+    "Valentine",
+    "Saint Denis",
+    "Van der Linde"
+  ],
+  "rules": [
+    "Çete üyeleri birbirine 'sen' der; Dutch çeteye 'çocuklar' diye seslenir.",
+    "Kanun adamları ve yabancılar Arthur'a ilk karşılaşmada 'siz' der; tartışma kızışınca 'sen'e geçer.",
+    "Küfür eşlemesi: 'fuck' → 'siktir' / 'sikeyim'; 'shit' → 'boktan' / 'siktir'; 'son of a bitch' → 'orospu çocuğu'; 'damn' → 'lanet olsun'.",
+    "Ton: 1899 Vahşi Batı; argo serbest ama günümüz internet dili yok ('kanka', 'bro' kullanma).",
+    "Para tutarları '$250' biçiminde aynen kalır."
+  ]
+}

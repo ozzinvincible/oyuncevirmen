@@ -19,6 +19,14 @@ public sealed class PhoneWindow : Window
     private static readonly Brush Bg = new SolidColorBrush(Color.FromRgb(0x12, 0x14, 0x1A));
     private static readonly Brush Card = new SolidColorBrush(Color.FromRgb(0x1E, 0x22, 0x2B));
     private static readonly Brush Accent = new SolidColorBrush(Color.FromRgb(0x2F, 0xD3, 0xA8));
+
+    /// <summary>Gönderen adı: altyazıda "karaktere göre" renk seçildiyse o karakterin rengi, değilse vurgu rengi.</summary>
+    private Brush SenderBrush(string sender)
+    {
+        var st = _c.Settings.Subtitle;
+        if (st.SpeakerMode is not (Core.Settings.SpeakerColorMode.PerCharacter or Core.Settings.SpeakerColorMode.WholeLine)) return Accent;
+        return new SolidColorBrush(OverlayWindow.ParseColor(Core.Settings.SpeakerPalette.ColorFor(st, sender), Colors.Gold));
+    }
     private static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(0x8A, 0x93, 0xA3));
 
     private readonly AppController _c;
@@ -173,7 +181,7 @@ public sealed class PhoneWindow : Window
         {
             var stack = new StackPanel();
             if (line.Sender is { Length: > 0 } sender)
-                stack.Children.Add(new TextBlock { Text = sender, Foreground = Accent, FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 3) });
+                stack.Children.Add(new TextBlock { Text = sender, Foreground = SenderBrush(sender), FontSize = 12, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 3) });
             if (line.Source.Length > 0) stack.Children.Add(new TextBlock
             {
                 Text = line.Turkish ?? line.Source,

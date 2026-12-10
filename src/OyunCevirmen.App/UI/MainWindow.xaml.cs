@@ -238,8 +238,8 @@ public partial class MainWindow : Window
 
     // ===================== Altyazı görünümü =====================
 
-    private const string PreviewText = "ARTHUR: Acele et, şerif adamları her an burada olabilir!";
-    private const string PreviewSource = "ARTHUR: Hurry up, the sheriff's men could be here any minute!";
+    private const string PreviewText = "KARAKTER: Acele et, şerif adamları her an burada olabilir!";
+    private const string PreviewSource = "KARAKTER: Hurry up, the sheriff's men could be here any minute!";
 
     private void LoadSubtitleControls()
     {

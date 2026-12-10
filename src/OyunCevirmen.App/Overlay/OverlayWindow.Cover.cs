@@ -159,9 +159,7 @@ public sealed partial class OverlayWindow
     internal static string SpeakerOnOwnLine(SubtitleStyle st, string text)
     {
         text = text.Trim();
-        var probe = st.Clone();
-        probe.ColorSpeaker = true;
-        int colon = SubtitleVisual.SpeakerLength(probe, text) - 1;
+        int colon = SubtitleVisual.NameLength(text) - 1;
         if (colon <= 0 || colon + 1 >= text.Length) return text;
         return text[..(colon + 1)] + "\n" + text[(colon + 1)..].TrimStart();
     }
