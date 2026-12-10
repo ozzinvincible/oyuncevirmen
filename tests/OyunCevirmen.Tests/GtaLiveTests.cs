@@ -259,3 +259,156 @@ public class PackDetectionTests
         Assert.Equal("gta-6", pick!.Id);
     }
 }
+
+/// <summary>GTA 6 PS5 oturumu (2026-12-10): Windows OCR'ın yayın görüntüsünde bozduğu okumalar.</summary>
+public class GtaPs5NoiseTests
+{
+    [Fact]
+    public void Noisy_single_frame_waits_for_a_second_read()
+    {
+        var st = new SubtitleStabilizer();
+        // Noktalamayla bitse de bozuk sözcüklü tek kare hemen çevrilmez (eskiden "Dayum&Vho is ThatQ" çıkıyordu).
+        Assert.Equal(StabilizerKind.None, st.Feed("Lucia: Dayum, whqis that?").Kind);
+        Assert.Equal(StabilizerKind.Translate, st.Feed("Lucia: Dayum, whqis that?").Kind);
+    }
+
+    [Fact]
+    public void Clean_single_frame_is_still_translated_at_once()
+    {
+        var st = new SubtitleStabilizer();
+        Assert.Equal(StabilizerKind.Translate, st.Feed("Lucia: Dayum, who is that?").Kind);
+    }
+
+    [Fact]
+    public void Noisy_first_frame_is_not_prefetched()
+    {
+        var st = new SubtitleStabilizer();
+        st.Feed("Lucia: lldt go n on arou d here");
+        Assert.Null(st.Pending);
+        // Temiz okunan yeni satır önden çevrilmeye devam eder.
+        var clean = new SubtitleStabilizer();
+        clean.Feed("Lucia: Lot goin' on around here");
+        Assert.NotNull(clean.Pending);
+    }
+
+    [Theory]
+    [InlineData("Their locatíons are not disclosed.")]
+    [InlineData("Andy: Thëy're like our little helpers.")]
+    [InlineData("Lucía: Their locations are not disclosed.")]
+    public void Accented_misreads_still_hit_hashed_pack(string read)
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"oc-pack-{Guid.NewGuid():N}.json");
+        try
+        {
+            var entries = new System.Text.Json.Nodes.JsonObject
+            {
+                [PackLibrary.HashKey("Their locations are not disclosed.")] = "Yerleri açıklanmıyor.",
+                [PackLibrary.HashKey("They're like our little helpers.")] = "Küçük yardımcılarımız gibiler.",
+            };
+            File.WriteAllText(path, new System.Text.Json.Nodes.JsonObject { ["format"] = 2, ["entries"] = entries }.ToJsonString());
+            var lib = new PackLibrary();
+            lib.Load(path);
+            var tr = lib.Lookup(read);
+            Assert.NotNull(tr);
+            Assert.True(tr!.Contains("Yerleri") || tr.Contains("yardımcılarımız"), tr);
+        }
+        finally { File.Delete(path); }
+    }
+}
+
+/// <summary>Şifreli yamada bozuk okumanın en yakın satırını bulma (harf üçlüsü izleri).</summary>
+public class PackNearIndexTests
+{
+    private static readonly (string En, string Tr)[] Lines =
+    [
+        ("They're like our little helpers. They're all super hot.", "Küçük yardımcılarımız gibiler. Hepsi çok seksi."),
+        ("So we just call them Tenders.", "Biz de onlara Tenders diyoruz."),
+        ("Their locations are not disclosed. Fancy.", "Yerleri açıklanmıyor. Ne şık."),
+        ("Would you escort her to the mansion, please?", "Onu malikaneye kadar götürür müsün lütfen?"),
+        ("We gotta get out of here right now.", "Hemen buradan çıkmamız lazım."),
+        ("I didn't know none of this shit was gonna happen.", "Bu bokların olacağını bilmiyordum."),
+        ("Move.", "Yürü."),
+    ];
+
+    private static PackLibrary Load(out string path)
+    {
+        path = Path.Combine(Path.GetTempPath(), $"oc-near-{Guid.NewGuid():N}.json");
+        var entries = new System.Text.Json.Nodes.JsonObject();
+        foreach (var (en, tr) in Lines) entries[PackLibrary.HashKey(en)] = tr;
+        var root = new System.Text.Json.Nodes.JsonObject
+        {
+            ["format"] = 2,
+            ["entries"] = entries,
+            ["fuzzy"] = PackNearIndex.Build(Lines.Select(l => l.En)),
+        };
+        File.WriteAllText(path, root.ToJsonString());
+        var lib = new PackLibrary();
+        lib.Load(path);
+        return lib;
+    }
+
+    [Theory]
+    [InlineData("they re like qr little helpers b t ey re all super hot", "Küçük yardımcılarımız")]
+    [InlineData("Andy: They're like our little helper they're all super hot", "Küçük yardımcılarımız")]
+    [InlineData("their loeations are not disclosed fancy", "Yerleri açıklanmıyor")]
+    [InlineData("would you escort her to the mansion pleasc", "malikaneye")]
+    [InlineData("i didn t know none of this shlt was gonna happen", "olacağını")]
+    public void Garbled_read_finds_its_pack_line(string read, string expected)
+    {
+        var lib = Load(out var path);
+        try
+        {
+            var tr = lib.Lookup(read);
+            Assert.NotNull(tr);
+            Assert.Contains(expected, tr);
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Theory]
+    [InlineData("press ctrl o to open stream menu")]          // başka bir şey
+    [InlineData("ocia that")]                                  // çok kısa
+    [InlineData("we gotta call the helpers right now please")] // yalnız birkaç sözcük ortak
+    [InlineData("bilgisayarın ikinci ekran çıkışını açın")]    // Türkçe
+    public void Unrelated_or_short_read_is_not_forced(string read)
+    {
+        var lib = Load(out var path);
+        try { Assert.Null(lib.Lookup(read)); }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public void Built_index_round_trips_bits_and_lengths()
+    {
+        Assert.Equal(64, PackNearIndex.Bits(16));
+        Assert.Equal(64, PackNearIndex.Bits(21));
+        Assert.Equal(128, PackNearIndex.Bits(22));
+        Assert.Equal(256, PackNearIndex.Bits(43));
+        Assert.Equal(256, PackNearIndex.Bits(255));
+        var fz = PackNearIndex.Build(Lines.Select(l => l.En));
+        var keys = Lines.Select(l => PackLibrary.HashKey(l.En)).ToList();
+        var index = PackNearIndex.Decode(fz, keys);
+        Assert.NotNull(index);
+        Assert.Equal(Lines.Count(l => PackNearIndex.Folded(l.En).Count >= PackNearIndex.MinLength), index!.Count);
+        // Sayı tutmazsa (yama ile dizin uyuşmuyor) dizin kullanılmaz.
+        Assert.Null(PackNearIndex.Decode(fz, keys.Skip(1).ToList()));
+    }
+
+    /// <summary>Geliştirici bilgisayarında indirilmiş gerçek GTA 6 yamasıyla (yoksa atlanır).</summary>
+    [Fact]
+    public void Real_gta6_pack_matches_session_misreads()
+    {
+        var path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OyunCevirmen", "yamalar", "gta-6.json.gz");
+        if (!File.Exists(path)) return;
+        var lib = new PackLibrary();
+        lib.Load(path);
+        Assert.Contains("yardımcı", lib.Lookup("they re like qr little helpers b t ey re all super hot"));
+        Assert.Contains("Tenders", lib.Lookup("no at s what we call the tenders"));
+        Assert.Contains("Cecilia", lib.Lookup("please embody all ceciiia i habits"));
+        Assert.Null(lib.Lookup("tis what we call ih andy n tenders"));
+        Assert.Null(lib.Lookup("poe printwindow png"));
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        lib.Lookup("this is such bullshit tender this way and more words here");
+        Assert.True(sw.ElapsedMilliseconds < 200, $"{sw.ElapsedMilliseconds} ms");
+    }
+}

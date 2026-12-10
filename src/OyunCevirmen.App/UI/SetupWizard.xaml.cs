@@ -10,13 +10,22 @@ using OyunCevirmen.Core.Translation;
 namespace OyunCevirmen.App.UI;
 
 /// <summary>
-/// İlk açılış kurulum sihirbazı: hoş geldin → çeviri motoru (bilgisayardaki yerel model) → kısayollar → özet.
+/// İlk açılış kurulum sihirbazı: hoş geldin → çeviri motoru (bilgisayardaki yerel model) → nerede oynuyorsun?
+/// → (PS5 ise) bağlantı yolu: uygulama içi chiaki-ng (hesap + eşleştirme + motor) ya da Sony PS Remote Play
+/// → kısayollar → özet. Adımlar seçimlere göre değişir.
 /// Sonunda motorları "ana: yerel, yedek: ücretsiz internet çevirisi" düzenine getirir. İndirme arka planda sürer;
 /// kullanıcı beklerken sonraki adımlara geçebilir.
 /// </summary>
 public partial class SetupWizard : Window
 {
-    private static readonly string[] StepTitles = ["Hoş geldin", "Çeviri motoru", "Kısayollar", "Hazır"];
+    private static readonly string[] PageTitles =
+        ["Hoş geldin", "Çeviri motoru", "Nerede oynuyorsun?", "Bağlantı yolu", "Hesap ve eşleştirme", "Görüntü motoru", "PS Remote Play", "Kısayollar", "Hazır"];
+    private const int WherePage = 2, MethodPage = 3, PairPage = 4, EnginePage = 5, SonyPage = 6, KeysPage = 7;
+
+    /// <summary>"Nerede oynuyorsun?" cevabı: null (henüz seçilmedi), false PC, true PS5.</summary>
+    private bool? _ps5;
+    /// <summary>PS5 bağlantı yolu seçildi mi (seçilmediyse bağlantı yolu sayfasından ileri gidilmez).</summary>
+    private bool _methodChosen;
 
     private readonly AppController _c;
     private readonly StackPanel[] _pages;
@@ -28,7 +37,13 @@ public partial class SetupWizard : Window
     {
         _c = controller;
         InitializeComponent();
-        _pages = [PageWelcome, PageMain, PageKeys, PageDone];
+        _pages = [PageWelcome, PageMain, PageWhere, PageMethod, PagePair, PageEngine, PageSony, PageKeys, PageDone];
+        if (_c.Settings.RemotePlay.IsPaired)
+        {
+            _ps5 = true;
+            _methodChosen = true;
+            _c.Settings.RemotePlay.Client = Ps5Client.BuiltIn;
+        }
         BuildKeyList();
         Closing += (_, _) =>
         {
@@ -45,31 +60,64 @@ public partial class SetupWizard : Window
     /// <summary>Ekran görüntüsü aracı için: kapanırken ayar kaydetmez.</summary>
     internal bool NoSave { get; init; }
 
+    /// <summary>Seçimlere göre gösterilecek sayfalar (sırayla).</summary>
+    private List<int> Sequence()
+    {
+        var seq = new List<int> { 0, 1, WherePage };
+        if (_ps5 == true)
+        {
+            seq.Add(MethodPage);
+            if (_methodChosen)
+            {
+                if (_c.Settings.RemotePlay.Client == Ps5Client.SonyApp) seq.Add(SonyPage);
+                else { seq.Add(PairPage); seq.Add(EnginePage); }
+            }
+        }
+        seq.Add(KeysPage);
+        seq.Add(_pages.Length - 1);
+        return seq;
+    }
+
     internal void ShowPage(int index)
     {
         _page = Math.Clamp(index, 0, _pages.Length - 1);
         for (int i = 0; i < _pages.Length; i++) _pages[i].Visibility = i == _page ? Visibility.Visible : Visibility.Collapsed;
+        var seq = Sequence();
+        int pos = seq.IndexOf(_page);
+        // Sayfanın üstündeki "ADIM 3 / 7 — ..." satırı (her sayfanın ilk yazısı).
+        if (_pages[_page].Children[0] is TextBlock label)
+        {
+            var tag = _pages[_page].Tag as string;
+            label.Text = $"ADIM {pos + 1} / {seq.Count}" + (string.IsNullOrEmpty(tag) ? "" : " — " + tag);
+        }
         BackButton.Visibility = _page == 0 ? Visibility.Hidden : Visibility.Visible;
         SkipButton.Visibility = _page == 1 ? Visibility.Visible : Visibility.Collapsed;
         NextButton.Content = _page == 0 ? "Başlayalım" : _page == _pages.Length - 1 ? "Uygulamayı kullanmaya başla" : "İleri";
-        BuildStepList();
+        NextButton.IsEnabled = !(_page == WherePage && _ps5 is null) && !(_page == MethodPage && !_methodChosen);
+        BuildStepList(seq);
         if (_page == 1) RefreshMain();
+        if (_page == WherePage || _page == MethodPage) RefreshChoices();
+        if (_page == PairPage) RefreshPs5();
+        if (_page == EnginePage) RefreshEngine();
+        if (_page == SonyPage) RefreshSony();
         if (_page == _pages.Length - 1) BuildSummary();
     }
 
-    private void BuildStepList()
+    private void BuildStepList(List<int> seq)
     {
         StepList.Children.Clear();
-        for (int i = 0; i < StepTitles.Length; i++)
+        int curPos = seq.IndexOf(_page);
+        for (int n = 0; n < seq.Count; n++)
         {
-            bool current = i == _page, done = i < _page;
+            int i = seq[n];
+            bool current = i == _page, done = n < curPos;
             var badge = new Border
             {
                 Width = 26, Height = 26, CornerRadius = new CornerRadius(13), VerticalAlignment = VerticalAlignment.Center,
                 Background = new SolidColorBrush(current ? Color.FromRgb(0x2F, 0xD3, 0xA8) : done ? Color.FromArgb(0x40, 0x2F, 0xD3, 0xA8) : Color.FromArgb(0x14, 255, 255, 255)),
                 Child = new TextBlock
                 {
-                    Text = done ? "✓" : (i + 1).ToString(), FontSize = 12, FontWeight = FontWeights.SemiBold,
+                    Text = done ? "✓" : (n + 1).ToString(), FontSize = 12, FontWeight = FontWeights.SemiBold,
                     HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
                     Foreground = current ? new SolidColorBrush(Color.FromRgb(0x07, 0x0B, 0x17)) : Brushes.White,
                 },
@@ -78,7 +126,7 @@ public partial class SetupWizard : Window
             row.Children.Add(badge);
             row.Children.Add(new TextBlock
             {
-                Text = StepTitles[i], Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13.5,
+                Text = PageTitles[i], Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, FontSize = 13.5,
                 FontWeight = current ? FontWeights.SemiBold : FontWeights.Normal, Opacity = current ? 1 : done ? 0.75 : 0.5,
             });
             StepList.Children.Add(row);
@@ -88,12 +136,19 @@ public partial class SetupWizard : Window
     private void Next_Click(object sender, RoutedEventArgs e)
     {
         if (_page == _pages.Length - 1) Finish();
-        else ShowPage(_page + 1);
+        else Go(+1);
     }
 
-    private void Back_Click(object sender, RoutedEventArgs e) => ShowPage(_page - 1);
+    private void Go(int step)
+    {
+        var seq = Sequence();
+        int pos = seq.IndexOf(_page);
+        ShowPage(seq[Math.Clamp(pos + step, 0, seq.Count - 1)]);
+    }
 
-    private void Skip_Click(object sender, RoutedEventArgs e) => ShowPage(_page + 1);
+    private void Back_Click(object sender, RoutedEventArgs e) => Go(-1);
+
+    private void Skip_Click(object sender, RoutedEventArgs e) => Go(+1);
 
     private void Instagram_Click(object sender, MouseButtonEventArgs e) => Feedback.OpenInstagram();
 
@@ -163,6 +218,274 @@ public partial class SetupWizard : Window
         finally { MainTest.IsEnabled = true; }
     }
 
+    // ===================== PS5 eşleştirme =====================
+
+    private bool _ps5Hooked;
+    private static readonly Brush ChosenBorder = new SolidColorBrush(Color.FromRgb(0x2F, 0xD3, 0xA8));
+
+    private void ChoosePs5_Click(object sender, RoutedEventArgs e)
+    {
+        _ps5 = true;
+        Go(+1);
+    }
+
+    private void ChoosePc_Click(object sender, RoutedEventArgs e)
+    {
+        _ps5 = false;
+        // PC'de oynanıyor: bu bilgisayarın ekranı okunur.
+        _c.Settings.Source = CaptureSourceKind.Screen;
+        _c.SaveSettings();
+        Go(+1);
+    }
+
+    private void ChooseBuiltIn_Click(object sender, RoutedEventArgs e)
+    {
+        _methodChosen = true;
+        _c.Settings.RemotePlay.Client = Ps5Client.BuiltIn;
+        _c.SaveSettings();
+        Go(+1);
+        // Hesap zaten bağlıysa ve konsol eşleşmemişse PS5'i hemen ağda ara.
+        if (_c.RemotePlay.HasAccount && !_c.Settings.RemotePlay.IsPaired && Ps5Console.Text.Trim().Length == 0)
+            _ = SearchPs5Async(quiet: true);
+    }
+
+    private void ChooseSony_Click(object sender, RoutedEventArgs e)
+    {
+        _methodChosen = true;
+        _c.Settings.RemotePlay.Client = Ps5Client.SonyApp;
+        _c.SaveSettings();
+        Go(+1);
+    }
+
+    /// <summary>Ekran görüntüsü aracı için: verilen seçimlerle bir sayfayı gösterir.</summary>
+    internal void PreviewChoice(bool? ps5, Ps5Client? client, int page)
+    {
+        _ps5 = ps5;
+        _methodChosen = client is not null;
+        if (client is { } cl) _c.Settings.RemotePlay.Client = cl;
+        ShowPage(page);
+    }
+
+    private void RefreshChoices()
+    {
+        void Mark(Button b, bool on)
+        {
+            b.BorderBrush = on ? ChosenBorder : null;
+            b.BorderThickness = new Thickness(on ? 2 : 1);
+        }
+        Mark(ChoosePs5, _ps5 == true);
+        Mark(ChoosePc, _ps5 == false);
+        var client = _c.Settings.RemotePlay.Client;
+        Mark(ChooseBuiltIn, _methodChosen && client == Ps5Client.BuiltIn);
+        Mark(ChooseSony, _methodChosen && client == Ps5Client.SonyApp);
+    }
+
+    // ===================== chiaki-ng motoru =====================
+
+    private bool _engineBusy;
+
+    private void RefreshEngine()
+    {
+        var svc = _c.RemotePlay;
+        bool ready = svc.EngineReady;
+        if (!_engineBusy)
+        {
+            EngineStatus.Text = ready ? "✓ chiaki-ng motoru indirilmiş ve hazır" : "Motor henüz indirilmemiş";
+            EngineDetail.Text = ready
+                ? "Bir şey yapmana gerek yok. PS5'te başlat'a bastığında motor arka planda açılır, penceresi görünmez."
+                : "Şimdi indirmek için düğmeye bas (yalnız bir kez, ~120 MB). İndirme sürerken İleri'ye basıp devam edebilirsin; indirmezsen ilk 'PS5'te başlat'ta iner.";
+        }
+        EngineDownload.Visibility = ready ? Visibility.Collapsed : Visibility.Visible;
+        EngineDownload.IsEnabled = !_engineBusy;
+        if (_engineBusy && svc.Progress >= 0)
+        {
+            EngineProgress.Visibility = Visibility.Visible;
+            EngineProgress.Value = svc.Progress;
+            EngineDetail.Text = svc.Status;
+        }
+    }
+
+    private async void EngineDownload_Click(object sender, RoutedEventArgs e)
+    {
+        if (_engineBusy) return;
+        _engineBusy = true;
+        EngineStatus.Text = "İndiriliyor…";
+        HookRemotePlay();
+        RefreshEngine();
+        try
+        {
+            await _c.RemotePlay.EnsureEngineAsync(CancellationToken.None);
+            Log.Info("Kurulum sihirbazı: chiaki-ng motoru indirildi.");
+            _engineBusy = false;
+        }
+        catch (Exception ex)
+        {
+            _engineBusy = false;
+            Log.Error("chiaki-ng indirme (sihirbaz)", ex);
+            EngineStatus.Text = "İndirme tamamlanamadı";
+            EngineDetail.Text = ex.Message + " Tekrar deneyebilir ya da sonra PS5'te başlat'a basarak indirebilirsin.";
+            EngineProgress.Visibility = Visibility.Collapsed;
+            EngineDownload.IsEnabled = true;
+            return;
+        }
+        EngineProgress.Visibility = Visibility.Collapsed;
+        if (_page == EnginePage) RefreshEngine();
+        if (_page == _pages.Length - 1) BuildSummary();
+    }
+
+    // ===================== Sony PS Remote Play =====================
+
+    private void RefreshSony()
+    {
+        var exe = SonyRemotePlay.ExePath();
+        SonyInstallText.Text = exe is not null
+            ? "✓ PS Remote Play bu bilgisayarda kurulu."
+            : "Sony'nin sayfasından Windows sürümünü indir ve kur (ücretsiz). Kurduktan sonra 'Yeniden denetle'ye bas.";
+        SonyDownload.Visibility = exe is null ? Visibility.Visible : Visibility.Collapsed;
+        SonyOpen.IsEnabled = exe is not null;
+        var w = SonyRemotePlay.FindWindow();
+        if (_c.Settings.Source == CaptureSourceKind.Window && _c.Settings.WindowTitle is { Length: > 0 } t && w is not null)
+            SonyStatus.Text = $"✓ Okunacak pencere: {t}";
+        NextButton.Content = "İleri";
+    }
+
+    private void SonyDownload_Click(object sender, RoutedEventArgs e) => SonyRemotePlay.OpenDownloadPage();
+
+    private void SonyRecheck_Click(object sender, RoutedEventArgs e) => RefreshSony();
+
+    private void SonyOpen_Click(object sender, RoutedEventArgs e)
+    {
+        SonyStatus.Text = SonyRemotePlay.Launch()
+            ? "PS Remote Play açılıyor. Oturum açıp PS5'e bağlan, görüntü gelince 'Pencereyi bul'a bas."
+            : "PS Remote Play bulunamadı; önce kur.";
+    }
+
+    private void SonyFind_Click(object sender, RoutedEventArgs e)
+    {
+        var w = SonyRemotePlay.FindWindow();
+        if (w is null)
+        {
+            SonyStatus.Text = "PS Remote Play penceresi bulunamadı. Uygulama açık ve PS5'e bağlı mı? Pencereyi simge durumuna küçültme.";
+            return;
+        }
+        _c.Settings.Source = CaptureSourceKind.Window;
+        _c.Settings.WindowTitle = w.Title;
+        _c.SaveSettings();
+        Log.Info($"Kurulum sihirbazı: PS Remote Play penceresi seçildi ({w.Title}).");
+        SonyStatus.Text = $"✓ Okunacak pencere: {w.Title}. Altyazılar bu pencereden okunacak.";
+    }
+
+    private void HookRemotePlay()
+    {
+        if (_ps5Hooked) return;
+        _ps5Hooked = true;
+        void OnChanged() => Dispatcher.InvokeAsync(() =>
+        {
+            if (_page == PairPage) RefreshPs5();
+            if (_page == EnginePage) RefreshEngine();
+        });
+        _c.RemotePlay.Changed += OnChanged;
+        Closed += (_, _) => _c.RemotePlay.Changed -= OnChanged;
+    }
+
+    private void RefreshPs5()
+    {
+        if (!_ps5Hooked && _c.Settings.RemotePlay.Host.Length > 0 && Ps5Console.Text.Length == 0) Ps5Console.Text = _c.Settings.RemotePlay.Host;
+        HookRemotePlay();
+        var svc = _c.RemotePlay;
+        var rp = _c.Settings.RemotePlay;
+        bool account = svc.HasAccount;
+        Ps5AccountText.Text = account
+            ? $"✓ Giriş yapıldı: {(rp.OnlineId.Length > 0 ? rp.OnlineId : "PlayStation hesabı")}. Yanlış hesapsa yeniden giriş yapabilirsin."
+            : "PS5'e eklediğin İKİNCİ hesapla giriş yap. Şifren yalnız Sony'nin kendi sitesine (sony.com) gider, uygulamaya gelmez.";
+        Ps5LoginButton.Content = account ? "Başka hesapla giriş" : "Sony hesabıyla giriş yap";
+        Ps5PairText.Text = rp.IsPaired
+            ? $"✓ Eşleştirildi: {(rp.Nickname.Length > 0 ? rp.Nickname : "PS5")} ({rp.Host}). İleri'ye basabilirsin."
+            : "PS5'te ikinci hesapla oturum aç: Ayarlar › Sistem › Uzaktan Oynatma › Aygıtı Eşle. Ekrandaki 8 haneli kodu buraya yaz ve Eşleştir'e bas (kod ekranı açık kalsın).";
+        Ps5PairButton.IsEnabled = account && !svc.Busy;
+        Ps5SearchButton.IsEnabled = !svc.Busy;
+        Ps5Status.Text = svc.Status;
+        if (svc.StatusIsError) Ps5Status.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0x8A, 0x7A));
+        else Ps5Status.ClearValue(TextBlock.ForegroundProperty);
+        NextButton.Content = !rp.IsPaired ? "Sonra eşleştiririm, ileri" : "İleri";
+    }
+
+    private void Ps5Login_Click(object sender, RoutedEventArgs e)
+    {
+        var w = new PsnLoginWindow { Owner = this };
+        if (w.ShowDialog() == true && w.Account is { } account)
+        {
+            _c.RemotePlay.SetAccount(account);
+            // Aynı oturum anahtarı PS5'te açık oyunu tanımak için de kullanılır (ikinci giriş istenmez).
+            if (_c.Presence.Connect(account))
+            {
+                _c.Games?.CheckPs5Soon();
+                PsnSuccessDialog.Show(this, account.OnlineId);
+            }
+            Log.Info("Kurulum sihirbazı: PlayStation hesabı bağlandı.");
+            if (!_c.Settings.RemotePlay.IsPaired) _ = SearchPs5Async(quiet: true);
+        }
+        else if (w.Error is { } err) _c.RemotePlay.ReportError(err);
+        RefreshPs5();
+    }
+
+    private async void Ps5Search_Click(object sender, RoutedEventArgs e) => await SearchPs5Async(quiet: false);
+
+    private async Task SearchPs5Async(bool quiet)
+    {
+        _c.RemotePlay.ReportStatus("Ağda PS5 aranıyor…");
+        try
+        {
+            var typed = Ps5Console.Text.Trim();
+            var found = await OyunCevirmen.Core.RemotePlay.Ps5Discovery.SearchAsync(TimeSpan.FromSeconds(2.5), typed.Length > 0 ? typed : null);
+            var ps5 = found.Where(x => x.IsPs5).ToList();
+            Ps5Console.Items.Clear();
+            foreach (var x in ps5) Ps5Console.Items.Add(x.Address);
+            if (ps5.Count == 0)
+            {
+                if (!quiet) _c.RemotePlay.ReportError("Ağda PS5 bulunamadı. PS5 açık ve bu bilgisayarla aynı ağda mı? Bulunamıyorsa PS5'in IP adresini kutuya yaz (PS5: Ayarlar › Ağ › Bağlantı Durumu).");
+                else _c.RemotePlay.ReportStatus("");
+                return;
+            }
+            Ps5Console.Text = ps5[0].Address;
+            _c.RemotePlay.ReportStatus(string.Join("  ·  ", ps5.Select(x => $"Bulundu: {x.Name} ({x.Address}, {(x.Awake ? "açık" : "dinlenme modunda")})")));
+        }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or InvalidOperationException)
+        {
+            _c.RemotePlay.ReportError("PS5 aranamadı: " + ex.Message);
+        }
+    }
+
+    private async void Ps5Pair_Click(object sender, RoutedEventArgs e)
+    {
+        var pin = new string(Ps5Pin.Text.Where(char.IsDigit).ToArray());
+        if (pin.Length != 8)
+        {
+            _c.RemotePlay.ReportError("PS5 ekranındaki 8 haneli kodu yaz.");
+            return;
+        }
+        var host = Ps5Console.Text.Trim();
+        if (host.Length == 0)
+        {
+            await SearchPs5Async(quiet: false);
+            host = Ps5Console.Text.Trim();
+            if (host.Length == 0) return;
+        }
+        try
+        {
+            var result = await _c.RemotePlay.PairAsync(host, pin, CancellationToken.None);
+            Ps5Pin.Text = "";
+            Log.Info($"Kurulum sihirbazı: PS5 eşleştirildi ({result.Nickname}).");
+        }
+        catch (OyunCevirmen.Core.RemotePlay.RemotePlayException ex) { _c.RemotePlay.ReportError(ex.Message); }
+        catch (Exception ex) when (ex is System.Net.Sockets.SocketException or System.IO.IOException or FormatException)
+        {
+            Log.Error("PS5 eşleştirme (sihirbaz)", ex);
+            _c.RemotePlay.ReportError("Eşleştirme başarısız: " + ex.Message);
+        }
+        RefreshPs5();
+    }
+
     // ===================== Kısayollar ve özet =====================
 
     private void BuildKeyList()
@@ -209,6 +532,29 @@ public partial class SetupWizard : Window
         bool mainReady = Translation.MarianTranslator.ModelsPresent();
         Line(mainReady ? "✓" : "○", "Ana motor: yerel çeviri (ekran kartı)",
             mainReady ? "hazır." : _mainBusy ? "indiriliyor; bitince kendiliğinden kullanılacak." : "indirilmedi. Çeviri sekmesinden istediğin zaman indirebilirsin.");
+        bool paddleReady = OyunCevirmen.App.Ocr.PaddleOcr.ModelsPresent();
+        Line(paddleReady ? "✓" : "○", "Yazı okuyucu: PaddleOCR (ekran kartı)",
+            paddleReady ? "hazır. Oyun ve PS5 yazılarını Windows OCR'dan çok daha iyi okur; çalışamazsa Windows OCR yedek olarak devreye girer."
+                        : "indiriliyor (~15 MB); inene kadar Windows OCR okur, sonra kendiliğinden geçilir.");
+        var rpSet = _c.Settings.RemotePlay;
+        if (_ps5 != true)
+            Line("✓", "Oynadığın yer: PC", "bu bilgisayarın ekranı okunur. Ana Sayfa › PC'de başlat ya da " + _c.Settings.HotkeyLive + ".");
+        else if (rpSet.Client == Ps5Client.SonyApp)
+        {
+            bool installed = SonyRemotePlay.Installed;
+            Line(installed ? "✓" : "○", "PS5: Sony PS Remote Play",
+                installed ? "kurulu. Ana Sayfa › PS5'te başlat: PS Remote Play açılır, PS5'e bağlanınca penceresi okunup çeviri başlar."
+                          : "henüz kurulmadı. Kurduktan sonra Ana Sayfa › PS5'te başlat'a basman yeter.");
+        }
+        else
+        {
+            Line(rpSet.IsPaired ? "✓" : "○", "PS5: uygulama içi (chiaki-ng)",
+                rpSet.IsPaired ? $"eşleştirildi ({(rpSet.Nickname.Length > 0 ? rpSet.Nickname : rpSet.Host)}). Ana Sayfa › PS5'te başlat: görüntü gelir, çeviri kendiliğinden açılır."
+                : _c.RemotePlay.HasAccount ? "hesap bağlı, konsol henüz eşleşmedi. PS5 ve İkinci Ekran sekmesinden tamamlayabilirsin."
+                : "bağlanmadı. PS5 ve İkinci Ekran sekmesinden istediğin zaman eşleştirebilirsin.");
+            bool engine = _c.RemotePlay.EngineReady;
+            Line(engine ? "✓" : "○", "Görüntü motoru (chiaki-ng)", engine ? "hazır." : _engineBusy ? "indiriliyor." : "ilk 'PS5'te başlat'ta indirilecek (~120 MB).");
+        }
         Line("✓", "Yedek: ücretsiz internet çevirisi", "yerel model hazır olana kadar ya da bir sorun yaşarsa kullanılır.");
         Line("✓", "Kısayollar", $"{_c.Settings.HotkeySelectRegion}: alan seç, {_c.Settings.HotkeyLive}: canlı altyazı, {_c.Settings.HotkeyScreen}: ekranı çevir.");
     }

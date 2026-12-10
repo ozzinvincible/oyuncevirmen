@@ -11,6 +11,10 @@ namespace OyunCevirmen.App;
 
 public static class Program
 {
+    /// <summary>"Pencereni göster" sinyali; temiz kullanıcı denemesinde (OYUNCEVIRMEN_VERI) kurulu uygulamanınkinden ayrı.</summary>
+    internal static string ShowSignalName =>
+        Environment.GetEnvironmentVariable("OYUNCEVIRMEN_VERI") is { Length: > 0 } ? "OyunCevirmen.Goster.Deneme" : "OyunCevirmen.Goster";
+
     [STAThread]
     public static int Main(string[] args)
     {
@@ -63,11 +67,14 @@ public static class Program
         if (args.Contains("--selftest"))
             return SelfTest.Run(args);
 
-        using var mutex = new Mutex(true, "OyunCevirmen.TekKopya", out bool first);
+        // ShowSignalName de aynı ayrımı yapar.
+        // Ayrı veri klasörüyle (temiz kullanıcı denemesi) açılan kopya, kurulu uygulamayla çakışmasın.
+        var instance = Environment.GetEnvironmentVariable("OYUNCEVIRMEN_VERI") is { Length: > 0 } ? "OyunCevirmen.TekKopya.Deneme" : "OyunCevirmen.TekKopya";
+        using var mutex = new Mutex(true, instance, out bool first);
         if (!first)
         {
             // Zaten açık: açık olana "pencereni göster" de.
-            try { using var e = EventWaitHandle.OpenExisting("OyunCevirmen.Goster"); e.Set(); } catch { }
+            try { using var e = EventWaitHandle.OpenExisting(ShowSignalName); e.Set(); } catch { }
             return 0;
         }
 
@@ -117,7 +124,7 @@ public sealed class App : Application
         _main = new MainWindow(_controller);
         CreateTray();
 
-        _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, "OyunCevirmen.Goster");
+        _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, Program.ShowSignalName);
         var t = new Thread(() =>
         {
             while (_showSignal.WaitOne())

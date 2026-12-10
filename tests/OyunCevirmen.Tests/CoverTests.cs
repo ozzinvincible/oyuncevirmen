@@ -264,6 +264,18 @@ public class CoverSettingsTests
     }
 
     [Fact]
+    public void Ocr_defaults_to_paddle_and_old_windows_setting_moves_once()
+    {
+        Assert.Equal(OcrEngineKind.Paddle, new AppSettings().Ocr);
+        var old = new AppSettings { Version = 4, Ocr = OcrEngineKind.Windows };
+        SettingsStore.Migrate(old);
+        Assert.Equal(OcrEngineKind.Paddle, old.Ocr);
+        old.Ocr = OcrEngineKind.Windows; // kullanıcı sonradan bilerek Windows seçti
+        SettingsStore.Migrate(old);
+        Assert.Equal(OcrEngineKind.Windows, old.Ocr);
+    }
+
+    [Fact]
     public void Old_default_fps_upgrades_once()
     {
         var s = new AppSettings { Version = 3, LiveFps = 4 };

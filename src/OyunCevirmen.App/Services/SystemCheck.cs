@@ -64,7 +64,8 @@ public static class SystemCheck
                 Detail = langs.Count == 0
                     ? "Hiç OCR dili yok. İngilizce OCR paketini kurun (yönetici izni ister, ~2 MB) ya da PaddleOCR kullanın."
                     : $"İngilizce OCR paketi yok; şimdilik '{string.Join(", ", langs)}' ile okunuyor (çoğu yazıyı okur). Daha doğru okuma için İngilizce paketini kurun.",
-                State = langs.Count == 0 ? CheckState.Error : CheckState.Warning,
+                // PaddleOCR hazırsa Windows OCR yalnız yedektir: eksikliği hata değil uyarıdır.
+                State = langs.Count == 0 && !PaddleOcr.ModelsPresent() ? CheckState.Error : CheckState.Warning,
                 ActionText = "İngilizce OCR paketini kur",
                 Action = () => RunElevatedPowerShell($"Add-WindowsCapability -Online -Name '{OcrCapability}'; Write-Host 'Tamam. Oyun Cevirmen''i yeniden baslatin.'; Start-Sleep 4"),
             });
@@ -81,13 +82,21 @@ public static class SystemCheck
         });
 
         // 4. PaddleOCR
+        bool paddleOn = s.Ocr == OcrEngineKind.Paddle;
         list.Add(PaddleOcr.ModelsPresent()
-            ? new CheckItem { Title = "PaddleOCR modelleri", Detail = "İndirilmiş. Kaynak ve Okuma sekmesinden OCR motorunu PaddleOCR yapabilirsiniz.", State = CheckState.Ok }
+            ? new CheckItem
+            {
+                Title = "Yazı okuyucu: PaddleOCR",
+                Detail = paddleOn
+                    ? "Açık ve hazır. Oyun yazılarını ve PS5/Parsec yayın görüntüsünü Windows OCR'dan çok daha temiz okur. Çalışamazsa uygulama kendiliğinden Windows OCR'a geçer."
+                    : "Modeller indirilmiş ama okuyucu Windows OCR. Altyazılar bozuk çevriliyorsa Kaynak ve Okuma > Yazı tanıma (OCR) > Motor'dan PaddleOCR'ı seçin.",
+                State = paddleOn ? CheckState.Ok : CheckState.Warning,
+            }
             : new CheckItem
             {
-                Title = "PaddleOCR modelleri (isteğe bağlı)",
-                Detail = "Süslü/renkli oyun yazılarını daha iyi okur, ekran kartında çalışır. ~15 MB.",
-                State = CheckState.Info,
+                Title = "Yazı okuyucu: PaddleOCR modelleri",
+                Detail = "İndirilmemiş (~15 MB). Oyun yazılarını Windows OCR'dan çok daha iyi okur; inene kadar Windows OCR kullanılır.",
+                State = paddleOn ? CheckState.Warning : CheckState.Info,
                 ActionText = "Modelleri indir",
                 Action = async () => await PaddleOcr.DownloadAsync(new Progress<string>(m => c.Status(m)), CancellationToken.None),
             });

@@ -72,19 +72,23 @@ public sealed class SubtitleStabilizer
             _candidateCount = 1;
         }
 
-        bool ready = _candidateCount == _stableFrames || (_candidateCount == 1 && Sentences.EndsSentence(rawText.Trim()));
+        // Noktalamayla bitmiş tek kare hemen çevrilir, ama yalnız temiz okunmuşsa: yayın görüntüsünde (PS5, Parsec) OCR
+        // aynı satırı her karede başka bozar; bozuk sözcüklü okuma ikinci karede doğrulanmadan ekrana çıkmaz.
+        int noise = OcrCleaner.NoiseCount(rawText);
+        bool ready = _candidateCount == _stableFrames || (_candidateCount == 1 && noise == 0 && Sentences.EndsSentence(rawText.Trim()));
         Pending = null;
         if (!ready)
         {
             // Henüz kararlı değil ama çevrilecek gibi: önden çevrilebilir (bir sonraki karede onaylanınca hemen gösterilir).
-            if (_candidateCount == 1 && !IsRereadOfSent(text, rawText))
+            // Bozuk okuma önden çevrilmez: büyük olasılıkla bir sonraki karede başka türlü okunacak.
+            if (_candidateCount == 1 && noise == 0 && !IsRereadOfSent(text, rawText))
                 Pending = rawText.Trim();
             return StabilizerAction.None;
         }
         if (IsRereadOfSent(text, rawText)) return StabilizerAction.None;
 
         _sent = text;
-        _sentNoise = OcrCleaner.NoiseCount(rawText);
+        _sentNoise = noise;
         return StabilizerAction.Translate(rawText.Trim());
     }
 

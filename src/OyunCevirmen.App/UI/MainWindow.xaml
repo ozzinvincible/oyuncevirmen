@@ -1153,8 +1153,8 @@
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Field}" Text="Motor" />
                             <ComboBox x:Name="OcrBox" MinWidth="320" SelectedValuePath="Tag" SelectedValue="{Binding Ocr, Converter={StaticResource EnumStr}}" SelectionChanged="Ocr_Changed">
-                                <ComboBoxItem Tag="Windows" Content="Windows OCR (hızlı, kurulum gerektirmez)" />
-                                <ComboBoxItem Tag="Paddle" Content="PaddleOCR (ekran kartı, süslü yazılarda daha iyi)" />
+                                <ComboBoxItem Tag="Paddle" Content="PaddleOCR (ekran kartı, önerilen — oyun ve PS5 yazılarını çok daha iyi okur)" />
+                                <ComboBoxItem Tag="Windows" Content="Windows OCR (yedek — PaddleOCR çalışmazsa kendiliğinden kullanılır)" />
                             </ComboBox>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,0">

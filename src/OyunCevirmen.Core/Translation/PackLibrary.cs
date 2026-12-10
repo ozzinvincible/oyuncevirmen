@@ -22,6 +22,8 @@ public sealed class PackLibrary
     private Dictionary<string, string> _segments = new();
     /// <summary>Okuma hatalarına dayanıklı anahtarla (bkz. <see cref="LooseKey"/>) aynı çeviriler; yalnız düz metin anahtarlı yamalarda.</summary>
     private Dictionary<string, string> _loose = new();
+    /// <summary>Şifreli anahtarlı yamanın bozuk okumaya dayanıklı yakın satır dizini (yamada "fuzzy" bölümü varsa).</summary>
+    private PackNearIndex? _near;
 
     /// <summary>Gevşek eşleşme için en az harf sayısı (kısa menü kelimeleri yanlış eşleşmesin).</summary>
     public const int LooseMinLength = 12;
@@ -91,6 +93,22 @@ public sealed class PackLibrary
             }
     }
 
+    /// <summary>
+    /// İngilizce metinde olmayan işaretli harfleri sadeleştirir: yayın görüntüsünü okuyan OCR "a"yı "å", "e"yi "é" sanıyor
+    /// ("their locatíons" → "their locations"). İşaretli harf yoksa metni olduğu gibi döndürür.
+    /// </summary>
+    public static string FoldAccents(string text)
+    {
+        if (text.All(c => c < 0x80)) return text;
+        var sb = new StringBuilder(text.Length);
+        foreach (var ch in text.Normalize(NormalizationForm.FormD))
+        {
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(ch) == System.Globalization.UnicodeCategory.NonSpacingMark) continue;
+            sb.Append(ch switch { 'æ' => "ae", 'Æ' => "Ae", 'ø' => "o", 'Ø' => "O", 'ß' => "ss", 'ı' => "i", _ => ch.ToString() });
+        }
+        return sb.ToString().Normalize(NormalizationForm.FormC);
+    }
+
     private static void AddLoose(Dictionary<string, string> loose, string en, string tr)
     {
         if (en.Length > LooseMaxLength) return;
@@ -116,6 +134,7 @@ public sealed class PackLibrary
             _entries = new();
             _segments = new();
             _loose = new();
+            _near = null;
             Title = "";
             LoadedPath = null;
             ExtraCount = 0;
@@ -125,13 +144,13 @@ public sealed class PackLibrary
     /// <summary>Dosyayı (ve varsa ek satır havuzlarını) yükler; ana dosya okunamazsa açıklayıcı hata fırlatır.</summary>
     public void Load(string path, IEnumerable<string>? extras = null)
     {
-        var (entries, segments, title, loose) = Parse(path);
+        var (entries, segments, title, loose, near) = Parse(path);
         int extra = 0;
         foreach (var x in extras ?? Array.Empty<string>())
         {
             try
             {
-                var (e2, s2, _, l2) = Parse(x);
+                var (e2, s2, _, l2, _) = Parse(x);
                 foreach (var (k, v) in e2) if (entries.TryAdd(k, v)) extra++;
                 foreach (var (k, v) in l2) loose.TryAdd(k, v);
                 foreach (var (k, v) in s2) segments.TryAdd(k, v);
@@ -143,6 +162,7 @@ public sealed class PackLibrary
             _entries = entries;
             _segments = segments;
             _loose = loose;
+            _near = near;
             Title = title;
             LoadedPath = path;
             ExtraCount = extra;
@@ -152,7 +172,7 @@ public sealed class PackLibrary
     /// <summary>Ek havuzlardan gelen satır sayısı.</summary>
     public int ExtraCount { get; private set; }
 
-    private static (Dictionary<string, string> Entries, Dictionary<string, string> Segments, string Title, Dictionary<string, string> Loose) Parse(string path)
+    private static (Dictionary<string, string> Entries, Dictionary<string, string> Segments, string Title, Dictionary<string, string> Loose, PackNearIndex? Near) Parse(string path)
     {
         JsonNode? root;
         using (var stream = OpenMaybeGzip(path))
@@ -197,7 +217,11 @@ public sealed class PackLibrary
         }
 
         if (entries.Count == 0) throw new InvalidDataException("Pakette çeviri bulunamadı.");
-        return (entries, segments, title, loose);
+        // Yakın satır dizini anahtarların (satırlar + parçalar) tamamı üzerinden kurulmuştur.
+        var near = hashed && obj["fuzzy"] is JsonObject fz
+            ? PackNearIndex.Decode(fz, entries.Keys.Concat(segments.Keys).Distinct().ToList())
+            : null;
+        return (entries, segments, title, loose, near);
     }
 
     private static void Fill(Dictionary<string, string> target, JsonObject source, bool hashed, Dictionary<string, string>? loose = null)
@@ -222,18 +246,20 @@ public sealed class PackLibrary
     public string? Lookup(string text)
     {
         Dictionary<string, string> entries, segments, loose;
+        PackNearIndex? near;
         lock (_lock)
         {
             entries = _entries;
             segments = _segments;
             loose = _loose;
+            near = _near;
         }
         if (entries.Count == 0) return null;
 
         if (entries.TryGetValue(HashKey(text), out var whole)) return whole;
 
         var (speaker, body) = Speaker.Split(text);
-        foreach (var candidate in new[] { body, OcrCleaner.CleanLine(body) })
+        foreach (var candidate in new[] { body, OcrCleaner.CleanLine(body), FoldAccents(body) })
         {
             if (candidate.Length == 0) continue;
             if (entries.TryGetValue(HashKey(candidate), out var tr)) return Speaker.Join(speaker, tr);
@@ -248,7 +274,7 @@ public sealed class PackLibrary
         if (loose.Count > 0)
         {
             var lk = LooseKey(body);
-            if (lk.Length >= LooseMinLength && loose.TryGetValue(lk, out var near)) return Speaker.Join(speaker, near);
+            if (lk.Length >= LooseMinLength && loose.TryGetValue(lk, out var looseTr)) return Speaker.Join(speaker, looseTr);
         }
 
         // Birden çok cümle: her biri pakette varsa birleştir.
@@ -266,6 +292,10 @@ public sealed class PackLibrary
             return Speaker.Join(speaker, string.Join(" ", parts));
         }
         if (segments.TryGetValue(HashKey(body), out var seg)) return Speaker.Join(speaker, seg);
+
+        // Son çare: bozuk okumanın yamadaki en yakın satırı (harf üçlüsü izleriyle; yalnız emin olunca).
+        if (near?.Nearest(body) is { } key && (entries.TryGetValue(key, out var close) || segments.TryGetValue(key, out close)))
+            return Speaker.Join(speaker, close);
         return null;
     }
 

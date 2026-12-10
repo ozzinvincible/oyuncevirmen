@@ -163,12 +163,22 @@ public static class UiShots
                 if (oi >= 0 && oi + 1 < args.Length) await OverlayShotAsync(c, args[oi + 1], dir);
                 var wizard = new UI.SetupWizard(c) { Left = -3000, Top = 0, ShowActivated = false, WindowStartupLocation = WindowStartupLocation.Manual, NoSave = true };
                 wizard.Show();
-                for (int p = 0; p < 4; p++)
+                var oldClient = c.Settings.RemotePlay.Client;
+                (string Name, bool? Ps5, Core.Settings.Ps5Client? Client, int Page)[] shots =
+                [
+                    ("1-hosgeldin", null, null, 0), ("2-motor", null, null, 1), ("3-nerede", null, null, 2),
+                    ("4-yol", true, null, 3), ("5-eslestir", true, Core.Settings.Ps5Client.BuiltIn, 4),
+                    ("6-chiaki", true, Core.Settings.Ps5Client.BuiltIn, 5), ("7-sony", true, Core.Settings.Ps5Client.SonyApp, 6),
+                    ("8-kisayol", false, null, 7), ("9-hazir-ps5", true, Core.Settings.Ps5Client.BuiltIn, 8),
+                    ("9-hazir-sony", true, Core.Settings.Ps5Client.SonyApp, 8), ("9-hazir-pc", false, null, 8),
+                ];
+                foreach (var (name, ps5, client, page) in shots)
                 {
-                    wizard.ShowPage(p);
-                    await Task.Delay(700);
-                    Save(wizard, Path.Combine(dir, $"sihirbaz-{p + 1}.png"));
+                    wizard.PreviewChoice(ps5, client, page);
+                    await Task.Delay(600);
+                    Save(wizard, Path.Combine(dir, $"sihirbaz-{name}.png"));
                 }
+                c.Settings.RemotePlay.Client = oldClient;
                 wizard.Close();
                 var login = new LoginWindow(new AuthService("https://ornek.supabase.co", "ornek-anahtar-0123456789abcdef"),
                     "30 dakikalık deneme süreniz doldu. Çevirmeye devam etmek için ücretsiz bir hesap oluşturun ya da giriş yapın.", true)

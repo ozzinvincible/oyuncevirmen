@@ -92,6 +92,7 @@ public partial class MainWindow
         StartPs5Title.Text = ps5 ? "PS5'te çeviri başladı" : ps5Busy ? "Bağlanıyor…" : "PS5'te başlat";
         StartPs5Sub.Text = ps5 ? "Durdurmak için bas"
             : ps5Busy ? "Vazgeçmek için yeniden bas"
+            : rp.Client == Ps5Client.SonyApp ? "Sony PS Remote Play ile bağlanır"
             : !rp.IsPaired ? "Önce PS5'i bir kez eşleştir"
             : rp.Dubbing ? "Remote Play + Türkçe dublaj"
             : "Remote Play ile bağlanır";
@@ -418,6 +419,11 @@ public partial class MainWindow
 
     private async void StartPs5_Click(object sender, RoutedEventArgs e)
     {
+        if (_c.Settings.RemotePlay.Client == Ps5Client.SonyApp && !_c.RemotePlay.Streaming && _rpCts is null)
+        {
+            await StartSonyRemotePlayAsync();
+            return;
+        }
         if (_c.RemotePlay.Streaming || _rpCts is not null)
         {
             await ToggleStreamAsync();
@@ -432,6 +438,58 @@ public partial class MainWindow
         if (_c.LiveScreenRunning) _c.StopLiveScreen();
         if (_c.LiveRunning) _c.StopLive();
         await ToggleStreamAsync();
+    }
+
+    private bool _sonyWaiting;
+
+    /// <summary>
+    /// Sony PS Remote Play yolu: uygulamayı açar, PS5'e bağlanıp görüntü penceresi gelene kadar bekler (en çok 3 dk),
+    /// sonra o pencereyi okuma kaynağı yapıp canlı çeviriyi başlatır. Çeviri açıkken basılırsa durdurur.
+    /// </summary>
+    private async Task StartSonyRemotePlayAsync()
+    {
+        if (_c.LiveRunning && _c.Settings.Source == CaptureSourceKind.Window)
+        {
+            _c.StopLive();
+            return;
+        }
+        if (_sonyWaiting) { _sonyWaiting = false; _c.Status("PS Remote Play beklemesi bırakıldı."); return; }
+        if (!SonyRemotePlay.Launch())
+        {
+            _c.Status("PS Remote Play bu bilgisayarda kurulu değil. Sony'nin sayfasından kurup yeniden dene.");
+            SonyRemotePlay.OpenDownloadPage();
+            return;
+        }
+        _sonyWaiting = true;
+        _c.Status("PS Remote Play açıldı: oturum açıp PS5'e bağlan; görüntü gelince çeviri kendiliğinden başlar.");
+        Capture.WindowInfo? w = null;
+        for (int i = 0; i < 180 && _sonyWaiting; i++)
+        {
+            // Bağlanınca görüntü penceresi büyür; giriş ekranı küçük kalır.
+            w = SonyRemotePlay.FindWindow();
+            if (w is not null && i >= 2 && Native.Win32.ClientRectOnScreen(w.Handle) is var r && r.Width >= 640) break;
+            w = null;
+            await Task.Delay(1000);
+        }
+        bool waited = _sonyWaiting;
+        _sonyWaiting = false;
+        if (w is null)
+        {
+            if (waited) _c.Status("PS Remote Play penceresi bulunamadı. PS5'e bağlandıktan sonra yeniden PS5'te başlat'a bas.");
+            return;
+        }
+        if (_c.LiveScreenRunning) _c.StopLiveScreen();
+        if (_c.LiveRunning) _c.StopLive();
+        _loading = true;
+        _c.Settings.Source = CaptureSourceKind.Window;
+        _c.Settings.WindowTitle = w.Title;
+        SrcWindow.IsChecked = true;
+        WindowBox.Text = w.Title;
+        _loading = false;
+        _c.SaveSettings();
+        RefreshSummary();
+        AddLog($"Kaynak: PS Remote Play penceresi ('{w.Title}').");
+        _c.StartLive();
     }
 
     private void StartPc_Click(object sender, RoutedEventArgs e)
@@ -466,7 +524,7 @@ public partial class MainWindow
     private void WherePs5_Click(object sender, RoutedEventArgs e)
     {
         // Eşleştirilmişse doğrudan bağlan; değilse eşleştirmeyi adım adım anlat (sonunda PS5 sekmesi açılır).
-        if (_c.Settings.RemotePlay.IsPaired) StartPs5_Click(sender, e);
+        if (_c.Settings.RemotePlay.IsPaired || _c.Settings.RemotePlay.Client == Ps5Client.SonyApp) StartPs5_Click(sender, e);
         else ShowHowItWorks(HelpPath.Ps5);
     }
 

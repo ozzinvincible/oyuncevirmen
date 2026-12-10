@@ -79,9 +79,20 @@ public sealed class SubtitleWindowSettings
     public const double MinFont = 16, MaxFont = 140;
 }
 
+/// <summary>PS5 görüntüsünü bilgisayara getiren program.</summary>
+public enum Ps5Client
+{
+    /// <summary>Uygulamanın içinde, gizli chiaki-ng motoruyla (eşleştirme Oyun Çevirmen'de yapılır).</summary>
+    BuiltIn,
+    /// <summary>Sony'nin resmî PS Remote Play uygulaması (giriş ve bağlantı o uygulamada yapılır; penceresi okunur).</summary>
+    SonyApp,
+}
+
 /// <summary>Uygulama içinden eşleştirilmiş PS5 (Remote Play) bilgileri. Anahtarlar DPAPI ile şifreli saklanır.</summary>
 public sealed class RemotePlaySettings
 {
+    /// <summary>PS5 görüntüsü hangi programla gelir (kurulum sihirbazında seçilir).</summary>
+    public Ps5Client Client { get; set; } = Ps5Client.BuiltIn;
     public string Host { get; set; } = "";
     public string Nickname { get; set; } = "";
     public string Mac { get; set; } = "";
@@ -129,7 +140,7 @@ public sealed class AppSettings
 {
     /// <summary>Ayar dosyasının biçim sürümü. Eski dosyalar yüklenirken <see cref="Migrate"/> ile güncellenir.</summary>
     public int Version { get; set; } = CurrentVersion;
-    public const int CurrentVersion = 4;
+    public const int CurrentVersion = 5;
 
     // --- Çeviri ---
     // Varsayılan düzen: ana motor bilgisayardaki yerel model (CTranslate2); o çalışamazsa yedek olarak ücretsiz internet çevirisi.
@@ -157,7 +168,11 @@ public sealed class AppSettings
     public CaptureSourceKind Source { get; set; } = CaptureSourceKind.Screen;
     public int MonitorIndex { get; set; }
     public string WindowTitle { get; set; } = "";
-    public OcrEngineKind Ocr { get; set; } = OcrEngineKind.Windows;
+    /// <summary>
+    /// Varsayılan PaddleOCR: sıkıştırılmış yayın görüntüsünü (PS5, Parsec) ve süslü oyun yazılarını Windows OCR'dan çok
+    /// daha temiz okur. Modelleri yoksa ya da çalışamazsa uygulama kendiliğinden Windows OCR'a düşer.
+    /// </summary>
+    public OcrEngineKind Ocr { get; set; } = OcrEngineKind.Paddle;
     /// <summary>Boşsa otomatik: en-US, yoksa yüklü bir Latin alfabeli dil.</summary>
     public string OcrLanguage { get; set; } = "";
     public bool PaddleUseGpu { get; set; } = true;
@@ -303,7 +318,9 @@ public static class SettingsStore
     {
         get
         {
-            var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OyunCevirmen");
+            // Deneme için: OYUNCEVIRMEN_VERI ayrı bir klasör gösterirse uygulama hiç kurulmamış gibi oradan başlar.
+            var dir = Environment.GetEnvironmentVariable("OYUNCEVIRMEN_VERI") is { Length: > 0 } custom ? custom
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OyunCevirmen");
             Directory.CreateDirectory(dir);
             return dir;
         }
@@ -357,6 +374,12 @@ public static class SettingsStore
         {
             // Canlı altyazı saniyede 4 → 8 kare: yeni altyazı yarı sürede yakalanır (yük yalnız yazı değişince artar).
             if (s.LiveFps == 4) s.LiveFps = 8;
+        }
+        if (s.Version < 5)
+        {
+            // Okuyucu Windows OCR → PaddleOCR (bir kez): Windows OCR yayın görüntüsünü harf harf bozuyordu.
+            // Paddle çalışamazsa uygulama yine Windows OCR'a düşer; kullanıcı sonradan Windows seçerse dokunulmaz.
+            if (s.Ocr == OcrEngineKind.Windows) s.Ocr = OcrEngineKind.Paddle;
         }
         // Ollama kaldırıldı: onu kullanan ayarlar yerel modele ve ücretsiz yedeğe geçer.
         if (s.MainEngine == EngineKind.Ollama) s.MainEngine = EngineKind.LocalGpu;

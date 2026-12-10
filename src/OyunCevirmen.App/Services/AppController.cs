@@ -163,6 +163,8 @@ public sealed class AppController : IDisposable
         if ((Settings.MainEngine == EngineKind.LocalGpu || Settings.FastEngine == EngineKind.LocalGpu) && OyunCevirmen.App.Translation.MarianTranslator.ModelsPresent())
             _ = Local.WarmUpAsync().ContinueWith(t => { if (t.Exception is not null) Log.Error("Yerel çeviri ön yükleme", t.Exception); });
         _ = Task.Run(UpdateLoopAsync);
+        // Varsayılan okuyucu PaddleOCR: modelleri yoksa şimdiden indir (inene kadar Windows OCR okur).
+        if (!QuietStart && Settings.Ocr == OcrEngineKind.Paddle) EnsurePaddleModels();
         // Altyazıdan oyun tanıma için yama dizini (açılışı yavaşlatmasın diye biraz sonra).
         if (!QuietStart) _ = Task.Delay(TimeSpan.FromSeconds(3)).ContinueWith(_ => BuildPackIndex());
         // Hazır yamalar GitHub'daki yama deposundan indirilir ve güncel tutulur.
@@ -1140,18 +1142,54 @@ public sealed class AppController : IDisposable
         var key = $"{s.Ocr}|{s.OcrLanguage}|{s.PaddleUseGpu}";
         if (_ocr is not null && key == _ocrKey) return _ocr;
         _ocrKey = key;
-        if (s.Ocr == OcrEngineKind.Paddle)
+        if (s.Ocr == OcrEngineKind.Paddle && !_paddleBroken)
         {
-            if (Paddle.TryLoad(s.PaddleUseGpu, out var err))
+            if (!PaddleOcr.ModelsPresent())
+            {
+                // Modeller (~15 MB) arka planda iner; o arada Windows OCR okur, inince kendiliğinden Paddle'a geçilir.
+                EnsurePaddleModels();
+                Log.Info("PaddleOCR modelleri henüz yok; inene kadar Windows OCR kullanılıyor.");
+            }
+            else if (Paddle.TryLoad(s.PaddleUseGpu, out var err))
             {
                 _ocr = Paddle;
                 return _ocr;
             }
-            Status("PaddleOCR açılamadı, Windows OCR kullanılıyor: " + err, 6);
+            else
+            {
+                Log.Info("PaddleOCR açılamadı, Windows OCR'a geçildi: " + err);
+                Status("PaddleOCR açılamadı, yedek olarak Windows OCR kullanılıyor.", 6);
+            }
         }
-        _ocr = WindowsOcr.Create(s.OcrLanguage)
-               ?? throw new InvalidOperationException("Windows'ta hiç OCR dili yüklü değil. Kurulum Rehberi > İngilizce OCR paketini kurun.");
-        return _ocr;
+        var windows = WindowsOcr.Create(s.OcrLanguage);
+        if (windows is not null) return _ocr = windows;
+        // Windows'ta İngilizce OCR dili yoksa (Windows seçili olsa bile) Paddle'ı dene.
+        if (!_paddleBroken && PaddleOcr.ModelsPresent() && Paddle.TryLoad(s.PaddleUseGpu, out _)) return _ocr = Paddle;
+        throw new InvalidOperationException("Yazı okuyucu açılamadı: PaddleOCR modelleri yok ve Windows'ta OCR dili yüklü değil. Kurulum Rehberi'nden birini kurun.");
+    }
+
+    /// <summary>PaddleOCR bu oturumda okurken hata verdiyse true: kalan oturumda Windows OCR kullanılır.</summary>
+    private bool _paddleBroken;
+    private int _paddleDownloading;
+
+    /// <summary>PaddleOCR modelleri yoksa arka planda indirir (bir kez); inince okuyucu Paddle'a geçer.</summary>
+    public void EnsurePaddleModels()
+    {
+        if (PaddleOcr.ModelsPresent() || Interlocked.Exchange(ref _paddleDownloading, 1) == 1) return;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await PaddleOcr.DownloadAsync(new Progress<string>(m => Log.Info(m)), CancellationToken.None);
+                ResetOcr();
+                Log.Info("PaddleOCR modelleri indirildi; yazılar artık PaddleOCR ile okunacak.");
+            }
+            catch (Exception e)
+            {
+                Log.Error("PaddleOCR modelleri indirilemedi (Windows OCR ile devam)", e);
+            }
+            finally { Interlocked.Exchange(ref _paddleDownloading, 0); }
+        });
     }
 
     public void ResetOcr()
@@ -1166,7 +1204,19 @@ public sealed class AppController : IDisposable
         try
         {
             var ocr = GetOcr();
-            return await ocr.ReadAsync(frame, ct);
+            try
+            {
+                return await ocr.ReadAsync(frame, ct);
+            }
+            catch (Exception e) when (ocr is PaddleOcr && e is not OperationCanceledException)
+            {
+                // Paddle okurken çöktü (ekran kartı sürücüsü vb.): bu oturumda yedek Windows OCR ile devam et.
+                Log.Error("PaddleOCR okuma hatası, Windows OCR'a geçildi", e);
+                _paddleBroken = true;
+                ResetOcr();
+                Status("PaddleOCR hata verdi, yedek olarak Windows OCR kullanılıyor.", 6);
+                return await GetOcr().ReadAsync(frame, ct);
+            }
         }
         finally
         {

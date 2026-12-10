@@ -961,7 +961,10 @@ public partial class MainWindow : Window
         if (_loading) return;
         _c.ResetOcr();
         if (_c.Settings.Ocr == OcrEngineKind.Paddle && !PaddleOcr.ModelsPresent())
-            AddLog("PaddleOCR için önce 'PaddleOCR modellerini indir'e basın.");
+        {
+            AddLog("PaddleOCR modelleri indiriliyor (~15 MB); inene kadar Windows OCR okur.");
+            _c.EnsurePaddleModels();
+        }
     }
 
     private void OcrLang_Changed(object sender, SelectionChangedEventArgs e)
