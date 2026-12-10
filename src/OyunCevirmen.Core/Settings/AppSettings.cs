@@ -96,6 +96,11 @@ public sealed class RemotePlaySettings
     public int PresenceClientVersion { get; set; }
     /// <summary>"Otomatik oyun tanıma için yeniden giriş yapın" uyarısı bu kullanıcıya gösterildi.</summary>
     public bool PresenceReloginNoticeShown { get; set; }
+    /// <summary>
+    /// Uyarı uygulamanın içinde (pencere olarak) gösterildi. 1.0.20 uyarıyı yalnız Windows bildirimiyle verip
+    /// <see cref="PresenceReloginNoticeShown"/>'u işaretliyordu; bildirimi kaçıranlar pencereyi bu ayrı kayıtla görür.
+    /// </summary>
+    public bool PresenceReloginPopupShown { get; set; }
     /// <summary>Çevrimiçi durumu okunan, giriş yapılan hesabın numarası ve adı.</summary>
     public string PresenceAccountId { get; set; } = "";
     public string PresenceOnlineId { get; set; } = "";

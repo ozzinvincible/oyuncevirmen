@@ -164,7 +164,7 @@ public sealed class App : Application
             rp.PresenceTokenProtected = "";
             _controller.SaveSettings();
         }
-        if (rp.PresenceReloginNoticeShown || !_controller.Presence.NeedsRelogin(_controller.RemotePlay.HasAccount)) return;
+        if (rp.PresenceReloginPopupShown || !_controller.Presence.NeedsRelogin(_controller.RemotePlay.HasAccount)) return;
         await Task.Delay(TimeSpan.FromSeconds(6));
         _psnNoticePending = true;
         _controller.Status("Yeni: PS5'te açık oyun otomatik tanınıyor. Açmak için PS5 ve İkinci Ekran sekmesinde bir kez yeniden Sony girişi yapın.", overlaySeconds: 0);
@@ -179,6 +179,7 @@ public sealed class App : Application
         if (!_psnNoticePending || _main is not { IsVisible: true } main) return;
         _psnNoticePending = false;
         _controller!.Settings.RemotePlay.PresenceReloginNoticeShown = true;
+        _controller.Settings.RemotePlay.PresenceReloginPopupShown = true;
         _controller.SaveSettings();
         var dlg = new PsnReloginDialog(main);
         dlg.ShowDialog();
