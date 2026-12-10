@@ -100,6 +100,14 @@ public sealed class PsnLoginWindow : Window
             // Her girişte temiz oturum: başka hesapla girilebilsin.
             core.CookieManager.DeleteAllCookies();
             core.NavigationStarting += OnNavigationStarting;
+            // Sony girişten sonra uygulamaya özel adrese (com.scee...://redirect) yönlendirir; Windows'un "uygulama aç"
+            // sormasına fırsat vermeden kod burada alınır.
+            core.LaunchingExternalUriScheme += (_, e) =>
+            {
+                if (!e.Uri.StartsWith(PsnAuth.RedirectUri, StringComparison.OrdinalIgnoreCase)) return;
+                e.Cancel = true;
+                HandleRedirect(e.Uri);
+            };
             core.SourceChanged += (_, _) => ShowAddress(core.Source);
             core.NewWindowRequested += (_, e) => { e.Handled = true; core.Navigate(e.Uri); };
             core.Navigate(PsnAuth.LoginUrl());
@@ -136,12 +144,18 @@ public sealed class PsnLoginWindow : Window
         return core.Source + Environment.NewLine + core.DocumentTitle;
     }
 
-    private async void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
-        if (_handled || !e.Uri.StartsWith(PsnAuth.RedirectUri, StringComparison.OrdinalIgnoreCase)) return;
-        _handled = true;
+        if (!e.Uri.StartsWith(PsnAuth.RedirectUri, StringComparison.OrdinalIgnoreCase)) return;
         e.Cancel = true;
-        var code = PsnAuth.CodeFromRedirect(e.Uri);
+        HandleRedirect(e.Uri);
+    }
+
+    private async void HandleRedirect(string uri)
+    {
+        if (_handled) return;
+        _handled = true;
+        var code = PsnAuth.CodeFromRedirect(uri);
         if (code is null)
         {
             Error = "Sony girişi iptal edildi ya da tamamlanamadı.";

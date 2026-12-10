@@ -316,6 +316,42 @@ public static class UiShots
                     app.Shutdown();
                     return;
                 }
+                if (args.Contains("--yamapopup"))
+                {
+                    // Ana sayfa (çevrimiçi kutusu, güncelle düğmesi) ve "Hazır Yamaları Güncelle" penceresi.
+                    await Task.Delay(3000);
+                    typeof(MainWindow).GetMethod("RefreshOnline", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(w, null);
+                    // Sayaç sunucusu bu kısa sürede yanıt vermediyse iki satırlı görünüm örnek sayıyla gösterilir.
+                    if (w.FindName("OnlineDay") is System.Windows.Controls.TextBlock day && day.Visibility != Visibility.Visible)
+                    {
+                        day.Text = "24 saatte 160 kişi kullandı";
+                        day.Visibility = Visibility.Visible;
+                    }
+                    await Task.Delay(400);
+                    Save(w, Path.Combine(dir, "anasayfa.png"));
+                    var run = UI.PackSyncDialog.RunAsync(w, c);
+                    await Task.Delay(200);
+                    var dlg = app.Windows.OfType<UI.PackSyncDialog>().First();
+                    Save(dlg, Path.Combine(dir, "popup-denetleniyor.png"));
+                    await run;
+                    await Task.Delay(500);
+                    Save(dlg, Path.Combine(dir, "popup-sonuc.png"));
+                    dlg.Close();
+                    var gta6 = c.AvailablePacks.FirstOrDefault(p => p.Id.Contains("gta-6", StringComparison.OrdinalIgnoreCase));
+                    var pick = new UI.PackPickerDialog(w, c.AvailablePacks, gta6?.Path, "GTA 6");
+                    pick.Show();
+                    await Task.Delay(500);
+                    Save(pick, Path.Combine(dir, "yama-sec.png"));
+                    pick.Close();
+                    if (args.Contains("--ps5sekme"))
+                    {
+                        w.SelectTab("ps5");
+                        await Task.Delay(800);
+                        Save(w, Path.Combine(dir, "ps5-sekme.png"));
+                    }
+                    app.Shutdown();
+                    return;
+                }
                 if (args.Contains("--yamalar"))
                 {
                     await c.SyncPacksAsync(manual: true);

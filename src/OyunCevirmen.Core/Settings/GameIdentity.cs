@@ -55,6 +55,20 @@ public sealed record GameIdentity(string Id, string Title, string Source, string
         return Create(name, "ps5", tid.ToUpperInvariant());
     }
 
+    /// <summary>PS5 profilinde elle yazılan oyun bu süre sonra unutulur (konsolda oyun değişebilir).</summary>
+    public static readonly TimeSpan ManualConsoleLife = TimeSpan.FromHours(8);
+
+    /// <summary>
+    /// "Yeni oyun ekle" ile yazılan oyunun kimliği. PS5 profilinde yalnız girildikten sonraki 8 saat geçerlidir;
+    /// bilgisayar oyununun profili tek oyuna aittir, orada süresi dolmaz.
+    /// </summary>
+    public static GameIdentity? Manual(string? title, DateTime? since, bool console, DateTime now)
+    {
+        if (string.IsNullOrWhiteSpace(title)) return null;
+        if (console && (since is null || now - since.Value > ManualConsoleLife)) return null;
+        return Create(title, "elle", null);
+    }
+
     /// <summary>
     /// Havuza gidecek satırın oyun kimliği. Depodan gelen bir yama yüklüyse ve tanınan oyunla çelişmiyorsa onun kimliği
     /// ("pool-" öneki atılır); yoksa tanınan oyunun kimliği; ikisi de yoksa null (satır gönderilmez).

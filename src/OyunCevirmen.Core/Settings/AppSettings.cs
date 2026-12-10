@@ -32,6 +32,10 @@ public sealed class GameProfile
     public string Context { get; set; } = "";
     public List<GlossaryEntry> Glossary { get; set; } = new();
     public string? PackPath { get; set; }
+    /// <summary>Kullanıcının "Yeni oyun ekle" ile yazdığı oyun adı: tanınmayan oyunun satırları bu adla havuza gider.</summary>
+    public string? ManualGame { get; set; }
+    /// <summary>Elle yazılan oyunun girildiği an (PS5 profilinde süresi dolar; konsolda oyun değişebilir).</summary>
+    public DateTime? ManualGameSince { get; set; }
     public TextBox? Region { get; set; }
     /// <summary>Alan otomatik bulundu (elle çizilmedi): uzun süre altyazı görülmezse yeniden aranır.</summary>
     public bool RegionAuto { get; set; }
@@ -86,6 +90,17 @@ public sealed class RemotePlaySettings
     /// <summary>PSN hesap kimliği (8 bayt, base64). Gizli değildir ama yine de şifreli tutulur.</summary>
     public string AccountIdProtected { get; set; } = "";
     public string RegistKeyProtected { get; set; } = "";
+    /// <summary>"PS5'te açık oyunu tanı" için Sony yenileme anahtarı (DPAPI ile şifreli); boşsa kapalı.</summary>
+    public string PresenceTokenProtected { get; set; } = "";
+    /// <summary>Anahtarın alındığı giriş istemcisinin sürümü (PsnAuth.ClientVersion); eskiyse yeniden giriş gerekir.</summary>
+    public int PresenceClientVersion { get; set; }
+    /// <summary>"Otomatik oyun tanıma için yeniden giriş yapın" uyarısı bu kullanıcıya gösterildi.</summary>
+    public bool PresenceReloginNoticeShown { get; set; }
+    /// <summary>Çevrimiçi durumu okunan, giriş yapılan hesabın numarası ve adı.</summary>
+    public string PresenceAccountId { get; set; } = "";
+    public string PresenceOnlineId { get; set; } = "";
+    /// <summary>Oyunu en son tanınan hesap (arkadaş listesinde birden fazla oynayan varsa önce bu seçilir).</summary>
+    public string PresencePlayerId { get; set; } = "";
     public string MorningProtected { get; set; } = "";
     /// <summary>Görüntü aktarılırken yayın penceresi uygulamanın içinde gösterilsin (gizli pencere).</summary>
     public bool Embedded { get; set; } = true;

@@ -70,6 +70,12 @@ public partial class MainWindow
         if (_statsTimer is null) return; // ana sayfa henüz kurulmadı
         RefreshShowOn();
         var s = _c.Settings;
+        var usedPack = string.IsNullOrWhiteSpace(s.ActiveProfile.PackPath) ? null
+            : _c.AvailablePacks.FirstOrDefault(p => string.Equals(p.Path, s.ActiveProfile.PackPath, StringComparison.OrdinalIgnoreCase));
+        HomePickText.Text = usedPack is not null ? "Kullanılan: " + usedPack.GameTitle
+            : !string.IsNullOrWhiteSpace(s.ActiveProfile.PackPath) ? "Kullanılan: " + System.IO.Path.GetFileName(s.ActiveProfile.PackPath)
+            : AppController.ManualIdentity(s.ActiveProfile) is { } manual ? $"Yeni oyun: {manual.Title} · satırlar havuza gidiyor"
+            : "Oyunun için listeden yama seç ya da yeni oyun ekle";
         var rp = s.RemotePlay;
         var svc = _c.RemotePlay;
         bool ps5 = svc.Streaming;

@@ -488,6 +488,36 @@
                         <!-- Başlık: durum ve Nasıl çalışır? -->
                         <DockPanel Margin="0,0,0,18">
                             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
+                                <!-- Çevrimiçi sayacı: nabız atan nokta, üstte aktif, altta son 24 saat -->
+                                <Border x:Name="OnlinePanel" Visibility="Collapsed" CornerRadius="13" BorderThickness="1" Padding="13,7,16,8" Margin="0,0,10,0" VerticalAlignment="Center"
+                                        Background="{DynamicResource ThemeAccent14}" BorderBrush="{DynamicResource ThemeAccent55}"
+                                        ToolTip="Uygulama açıkken her birkaç dakikada bir yalnız rastgele bir numara gönderilir; kişisel bilgi gitmez. Hakkında sayfasından kapatabilirsiniz.">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Grid Width="18" Height="18" VerticalAlignment="Center">
+                                            <Ellipse x:Name="OnlinePulse" Width="18" Height="18" Fill="{DynamicResource ThemeAccent}" Opacity="0.5" RenderTransformOrigin="0.5,0.5">
+                                                <Ellipse.RenderTransform><ScaleTransform x:Name="OnlinePulseScale" ScaleX="0.4" ScaleY="0.4" /></Ellipse.RenderTransform>
+                                                <Ellipse.Triggers>
+                                                    <EventTrigger RoutedEvent="Loaded">
+                                                        <BeginStoryboard>
+                                                            <Storyboard RepeatBehavior="Forever">
+                                                                <DoubleAnimation Storyboard.TargetName="OnlinePulseScale" Storyboard.TargetProperty="ScaleX" From="0.4" To="1" Duration="0:0:1.6" />
+                                                                <DoubleAnimation Storyboard.TargetName="OnlinePulseScale" Storyboard.TargetProperty="ScaleY" From="0.4" To="1" Duration="0:0:1.6" />
+                                                                <DoubleAnimation Storyboard.TargetProperty="Opacity" From="0.55" To="0" Duration="0:0:1.6" />
+                                                            </Storyboard>
+                                                        </BeginStoryboard>
+                                                    </EventTrigger>
+                                                </Ellipse.Triggers>
+                                            </Ellipse>
+                                            <Ellipse x:Name="OnlineDot" Width="8" Height="8" Fill="{DynamicResource ThemeAccent}" />
+                                        </Grid>
+                                        <StackPanel Margin="9,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock FontSize="13.5" FontWeight="Bold" LineHeight="16" LineStackingStrategy="BlockLineHeight">
+                                                <Run x:Name="OnlineCount" Foreground="{DynamicResource ThemeAccentText}" /><Run Text=" aktif" />
+                                            </TextBlock>
+                                            <TextBlock x:Name="OnlineDay" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
                                 <Border Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}" BorderThickness="1" CornerRadius="17" Padding="12,7,14,8" VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal">
                                         <Ellipse x:Name="HeroDot" Width="8" Height="8" Fill="#6B7280" VerticalAlignment="Center" />
@@ -506,11 +536,6 @@
                                 <TextBlock Text="Oyununu Türkçe oyna." FontFamily="{StaticResource DisplayFont}" FontSize="27" FontWeight="Bold" />
                                 <TextBlock Margin="0,3,0,0" FontSize="13.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap"
                                            Text="PS5'teki ya da bilgisayardaki İngilizce yazıları okur, anında Türkçe altyazıya çevirir." />
-                                <StackPanel x:Name="OnlinePanel" Orientation="Horizontal" Margin="1,8,0,0" Visibility="Collapsed"
-                                            ToolTip="Uygulama açıkken her birkaç dakikada bir yalnız rastgele bir numara gönderilir; kişisel bilgi gitmez. Hakkında sayfasından kapatabilirsiniz.">
-                                    <Ellipse x:Name="OnlineDot" Width="7" Height="7" Fill="{DynamicResource ThemeAccent}" VerticalAlignment="Center" />
-                                    <TextBlock x:Name="OnlineText" Margin="8,0,0,0" FontSize="12.5" Foreground="{DynamicResource ThemeMuted}" VerticalAlignment="Center" />
-                                </StackPanel>
                             </StackPanel>
                         </DockPanel>
 
@@ -824,6 +849,34 @@
                                         <TextBlock x:Name="UpdateNotes" Margin="0,10,0,0" FontSize="12.5" Foreground="{DynamicResource ThemeMuted}" TextWrapping="Wrap" Visibility="Collapsed" />
                                     </StackPanel>
                                 </Border>
+
+                                <!-- Hazır yamaları elle güncelle (sonuç açılır pencerede) -->
+                                <Button x:Name="HomeSyncPacks" Style="{StaticResource PressButton}" ui:Nav.Radius="14" Margin="0,0,0,8" Padding="14,11"
+                                        Background="{DynamicResource ThemeAccent1F}" BorderBrush="{DynamicResource ThemeAccent55}" HorizontalContentAlignment="Stretch"
+                                        Click="SyncPacksPopup_Click" ToolTip="Yama deposunu şimdi tara; yeni ya da değişen yamalar iner. Kendiliğinden de 3 saatte bir yapılır.">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Glyph}" FontSize="12" Foreground="{DynamicResource ThemeAccentText}" Text="&#xE76C;" VerticalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource Glyph}" FontSize="16" Foreground="{DynamicResource ThemeAccentText}" Text="&#xE895;" VerticalAlignment="Center" />
+                                        <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="Hazır Yamaları Güncelle" FontSize="13.5" FontWeight="Bold" />
+                                            <TextBlock x:Name="HomeSyncText" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
+
+                                <!-- Hazır yama seç: etkin oyuna bağlanır -->
+                                <Button x:Name="HomePickPack" Style="{StaticResource PressButton}" ui:Nav.Radius="14" Margin="0,0,0,10" Padding="14,11"
+                                        Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}" HorizontalContentAlignment="Stretch"
+                                        Click="PickPackPopup_Click" ToolTip="Bilgisayardaki hazır yamalardan birini seç; oynadığın oyun için kullanılır.">
+                                    <DockPanel>
+                                        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Glyph}" FontSize="12" Foreground="{DynamicResource ThemeMuted}" Text="&#xE76C;" VerticalAlignment="Center" />
+                                        <TextBlock Style="{StaticResource Glyph}" FontSize="16" Foreground="{DynamicResource ThemeAccentText}" Text="&#xE8F1;" VerticalAlignment="Center" />
+                                        <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="Hazır Yama Seç" FontSize="13.5" FontWeight="Bold" />
+                                            <TextBlock x:Name="HomePickText" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" Text="Oyunun için listeden yama seç" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </Button>
 
                                 <UniformGrid x:Name="HomeCards" Columns="2" Margin="-5,-5,-5,7">
                                     <Button x:Name="CardPs5" Style="{StaticResource PressButton}" ui:Nav.Radius="16" Margin="5" Padding="13,12" Background="{DynamicResource ThemeSurface}" BorderBrush="{DynamicResource ThemeBorder}"
@@ -1221,7 +1274,7 @@
                         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                             <Button x:Name="SyncPacksButton" HorizontalAlignment="Stretch" Padding="12,10" FontWeight="SemiBold" Foreground="White"
                                     Style="{StaticResource PressButton}" ui:Nav.Radius="11" BorderBrush="{DynamicResource ThemeAccent55}" Background="{DynamicResource ThemeHeroBrush}"
-                                    Click="SyncPacks_Click">
+                                    Click="SyncPacksPopup_Click">
                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                                     <TextBlock Style="{StaticResource Glyph}" FontSize="14" Text="&#xE895;" VerticalAlignment="Center" />
                                     <TextBlock Text="Yamaları Tara ve Güncelle" Margin="8,0,0,0" VerticalAlignment="Center" />
@@ -1723,6 +1776,21 @@
                                             <Button x:Name="RpForgetButton" Margin="8,0,0,0" Content="Eşleştirmeyi sil" Click="RpForget_Click" />
                                         </WrapPanel>
                                     </StackPanel>
+                                </Border>
+                                <!-- PSN çevrimiçi durumundan açık oyunu tanı -->
+                                <Border Background="{DynamicResource ThemeTint0F}" CornerRadius="10" Padding="14,10" Margin="0,10,0,0">
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                            <Button x:Name="PsnPresenceButton" Content="Bir kez yeniden giriş yap" Click="PsnPresence_Click" />
+                                            <Button x:Name="PsnPresenceOff" Margin="8,0,0,0" Content="Oyun tanımayı kapat" Click="PsnPresenceOff_Click" Visibility="Collapsed" />
+                                        </StackPanel>
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock FontWeight="SemiBold" Text="PS5'te açık oyunu otomatik tanı" />
+                                            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap"
+                                                       Text="1. adımdaki Sony girişiyle kendiliğinden açılır, ayrıca giriş gerekmez. İkinci hesap, TV'de oynadığın ana hesabın PSN'deki 'şu oyunu oynuyor' bilgisini okur ve hazır yama kendiliğinden seçilir. Bunun için iki hesap PSN'de arkadaş olmalı, ana hesabın çevrimiçi durumu arkadaşlara açık olmalı (PS5 › Ayarlar › Kullanıcılar ve Hesaplar › Gizlilik). Şifreni görmeyiz; Sony'nin verdiği oturum anahtarı yalnız bu bilgisayarda şifreli saklanır." />
+                                            <TextBlock x:Name="PsnPresenceText" Margin="0,4,0,0" FontSize="12.5" Foreground="{DynamicResource ThemeAccentText}" TextWrapping="Wrap" />
+                                        </StackPanel>
+                                    </DockPanel>
                                 </Border>
                                 <TextBlock Style="{StaticResource Note}" Margin="0,8,0,0" TextWrapping="Wrap"
                                            Text="Görüntüyü çözme işini açık kaynaklı chiaki-ng motoru yapar (AGPL lisanslı, yaklaşık 120 MB); ilk kullanımda GitHub'dan indirilir, ayrı pencere olarak görünmez. Ses kapalıdır." />

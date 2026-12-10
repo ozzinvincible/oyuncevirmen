@@ -147,6 +147,32 @@ public sealed class App : Application
         }
         else if (updated) _tray!.ShowBalloonTip(3000, "Oyun Çevirmen", $"{_controller.Updater.CurrentVersion} sürümüne güncellendi. Arka planda çalışıyor.", Forms.ToolTipIcon.Info);
         else _tray!.ShowBalloonTip(3000, "Oyun Çevirmen", $"Arka planda çalışıyor. {_controller.Settings.HotkeyScreen}: ekranı çevir.", Forms.ToolTipIcon.Info);
+        _ = NoticePsnReloginAsync();
+    }
+
+    private bool _psnNoticePending;
+
+    /// <summary>
+    /// PS5 hesabını bu özellikten önce bağlamış kullanıcılara bir kez: otomatik oyun tanıma için yeniden giriş.
+    /// Eski izinle alınmış (çevrimiçi durumu okuyamayan) anahtar da silinir.
+    /// </summary>
+    private async Task NoticePsnReloginAsync()
+    {
+        var rp = _controller.Settings.RemotePlay;
+        if (rp.PresenceTokenProtected.Length > 0 && rp.PresenceClientVersion < Core.RemotePlay.PsnAuth.ClientVersion)
+        {
+            rp.PresenceTokenProtected = "";
+            _controller.SaveSettings();
+        }
+        if (rp.PresenceReloginNoticeShown || !_controller.Presence.NeedsRelogin(_controller.RemotePlay.HasAccount)) return;
+        await Task.Delay(TimeSpan.FromSeconds(6));
+        rp.PresenceReloginNoticeShown = true;
+        _controller.SaveSettings();
+        const string text = "Yeni: PS5'te açık oyun otomatik tanınıyor. Açmak için PS5 ve İkinci Ekran sekmesinde bir kez yeniden Sony girişi yapın.";
+
+        _controller.Status(text, overlaySeconds: 0);
+        _tray?.ShowBalloonTip(8000, "Otomatik oyun tanıma", "PS5'te açık oyunu tanımak için bir kez yeniden Sony girişi gerekiyor. Tıklayın.", Forms.ToolTipIcon.Info);
+        _psnNoticePending = true;
     }
 
     public void ShowMain(string? tab = null)
@@ -192,6 +218,12 @@ public sealed class App : Application
             ContextMenuStrip = menu,
         };
         _tray.DoubleClick += (_, _) => ShowMain();
+        _tray.BalloonTipClicked += (_, _) =>
+        {
+            if (!_psnNoticePending) return;
+            _psnNoticePending = false;
+            ShowMain("ps5");
+        };
     }
 
     public void Quit()

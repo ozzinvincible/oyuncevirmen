@@ -236,7 +236,7 @@ TV uygulaması bunları "diğer uygulamaların üzerinde göster" izniyle HDMI g
 ## Hazır yama yayınlamak
 
 Hazır yamalar ayrı bir depoda durur: <https://github.com/ozzinvincible/oyuncevirmen-yamalar>. Uygulama yama listesini
-(`katalog.json`) açılışta ve 6 saatte bir okur; yeni ya da değişen yamaları kendiliğinden indirir (oyun sırasında indirmez).
+(`katalog.json`) açılışta ve 3 saatte bir okur; yeni ya da değişen yamaları kendiliğinden indirir (oyun sırasında indirmez).
 Kullanıcı **Hazır Yamalar → Yamaları Tara ve Güncelle** ile hemen de alabilir.
 
 1. Yama dosyasını (`<oyun-kimligi>.json.gz`, biçim 2) o deponun `yamalar/` klasörüne koyun: GitHub sitesinde

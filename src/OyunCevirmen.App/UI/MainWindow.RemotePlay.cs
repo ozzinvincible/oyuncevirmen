@@ -28,6 +28,7 @@ public partial class MainWindow
 
     private void RefreshRemotePlay()
     {
+        RefreshPsnPresence();
         var svc = _c.RemotePlay;
         var rp = _c.Settings.RemotePlay;
         bool account = svc.HasAccount;
@@ -74,11 +75,57 @@ public partial class MainWindow
         if (w.ShowDialog() == true && w.Account is { } account)
         {
             _c.RemotePlay.SetAccount(account);
+            // Aynı girişin oturum anahtarı PS5'te açık oyunu tanımak için de kullanılır (ikinci giriş istenmez).
+            if (_c.Presence.Connect(account)) _c.Games?.CheckPs5Soon();
             AddLog("PlayStation hesabı bağlandı.");
             if (!_c.Settings.RemotePlay.IsPaired) _ = SearchConsolesAsync(quiet: true);
         }
         else if (w.Error is { } err) ShowRpError(err);
         RefreshRemotePlay();
+    }
+
+    /// <summary>
+    /// Anahtarı saklanmamış eski eşleştirmeler için: 1. adımdaki Sony girişinin aynısı. Hesap zaten bağlıysa
+    /// eşleştirme bilgisine dokunulmaz, yalnız oturum anahtarı alınır.
+    /// </summary>
+    private void PsnPresence_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_c.RemotePlay.HasAccount) { RpLogin_Click(sender, e); return; }
+        var w = new PsnLoginWindow { Owner = this };
+        if (w.ShowDialog() == true && w.Account is { } account)
+        {
+            if (_c.Presence.Connect(account))
+            {
+                AddLog($"PS5'te açık oyunu tanıma açıldı{(account.OnlineId.Length > 0 ? ": " + account.OnlineId : "")}.");
+                _c.Games?.CheckPs5Soon();
+            }
+            else AddLog("Sony oturum anahtarı vermedi; açık oyun tanınamayacak.");
+        }
+        else if (w.Error is { } err) AddLog(err);
+        RefreshPsnPresence();
+    }
+
+    private void PsnPresenceOff_Click(object sender, RoutedEventArgs e)
+    {
+        _c.Presence.Disconnect();
+        AddLog("PS5'te açık oyunu tanıma kapatıldı; Sony oturum anahtarı silindi.");
+        RefreshPsnPresence();
+    }
+
+    private void RefreshPsnPresence()
+    {
+        var rp = _c.Settings.RemotePlay;
+        bool on = _c.Presence.Enabled;
+        // Bağlıyken düğme gizlenir; eskiden eşleştirilmiş (anahtarı saklanmamış) hesapta bir kez yeniden giriş istenir.
+        PsnPresenceButton.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        PsnPresenceButton.Content = _c.RemotePlay.HasAccount ? "Bir kez yeniden giriş yap" : "Sony hesabıyla giriş yap";
+        PsnPresenceOff.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        var status = _c.Presence.Status;
+        PsnPresenceText.Text = on
+            ? $"Açık: {(rp.PresenceOnlineId.Length > 0 ? rp.PresenceOnlineId : "PSN hesabı")} hesabıyla" + (status.Length > 0 ? " · " + status : "")
+            : _c.RemotePlay.HasAccount
+                ? "Kapalı: hesabın bu özellik gelmeden bağlanmış; oturum anahtarı için bir kez yeniden giriş gerekiyor." + (status.Length > 0 ? " " + status : "")
+                : "Kapalı: yukarıdaki 1. adımda Sony hesabıyla giriş yapınca kendiliğinden açılır." + (status.Length > 0 ? " " + status : "");
     }
 
     private async void RpSearch_Click(object sender, RoutedEventArgs e) => await SearchConsolesAsync(quiet: false);

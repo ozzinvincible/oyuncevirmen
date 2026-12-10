@@ -443,6 +443,9 @@ public sealed class RemotePlayService : IDisposable
     /// <summary>Kullanıcı "pencereyi göster" dedi: aktarım bitene kadar yeniden gizlenmez.</summary>
     private volatile bool _revealed;
 
+    /// <summary>Görüntü gizli pencereden aktarılıyor (oyun bilgisayar ekranında görünmüyor, TV'de oynanıyor).</summary>
+    public bool StreamHidden => Window != IntPtr.Zero && !_revealed && _settings().RemotePlay.HideStreamWindow;
+
     /// <summary>Gizli kalması gereken pencere ekrana çıktıysa yeniden ekran dışına taşır.</summary>
     private void KeepHidden(IntPtr hwnd)
     {
@@ -461,6 +464,7 @@ public sealed class RemotePlayService : IDisposable
                 await Task.Delay(1000);
             }
         }
+        catch (InvalidOperationException) { } // aktarım kapandı, süreç nesnesi bırakıldı
         catch (Exception e) { Log.Error("PS5 penceresi gizleme", e); }
     }
 

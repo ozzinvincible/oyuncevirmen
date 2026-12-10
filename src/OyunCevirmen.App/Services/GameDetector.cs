@@ -152,7 +152,7 @@ public sealed class GameDetector : IDisposable
             GameDetection.EnsureConsoleProfile(s);
             _c.SwitchProfile(GameDetection.ConsoleProfileId);
         }
-        if (CurrentIdentity is { Source: not "ps5" }) CurrentIdentity = null;
+        if (CurrentIdentity is { Source: not ("ps5" or "psn") }) CurrentIdentity = null;
         var label = CurrentIdentity is { } g ? $"PS5 · {g.Title}" : "PS5";
         if (CurrentGame != label)
         {
@@ -181,22 +181,31 @@ public sealed class GameDetector : IDisposable
     }
 
     /// <summary>
-    /// PS5'e dakikada bir "hangi oyun açık" diye sorar (eşleştirilmiş konsol varsa). Konsol oyun adını verirse
-    /// kimlik değişir ve hazır yama kendiliğinden seçilir.
+    /// PS5'te açık oyunu dakikada bir sorar. Önce PSN çevrimiçi durumu (bağlandıysa; kesin sonuç verir), sonra
+    /// eşleştirilmiş konsolun ağ yanıtı. PS5 bu yanıtta oyun adını vermiyor (sistem 14.x'te denendi); verirse
+    /// kullanılır, vermezse bilinen oyuna dokunulmaz. İkisi de yoksa yama altyazıdan tahmin edilir ya da elle seçilir.
     /// </summary>
     private void PollPs5()
     {
         var host = _c.Settings.RemotePlay?.Host;
-        if (string.IsNullOrWhiteSpace(host) || DateTime.UtcNow < _nextPs5Check) return;
+        bool presence = _c.Presence.Enabled;
+        if ((string.IsNullOrWhiteSpace(host) && !presence) || DateTime.UtcNow < _nextPs5Check) return;
         if (Interlocked.Exchange(ref _ps5Checking, 1) == 1) return;
         _nextPs5Check = DateTime.UtcNow + Ps5CheckEvery;
         _ = Task.Run(async () =>
         {
             try
             {
+                if (presence && await _c.Presence.PlayingAsync() is { } game)
+                {
+                    await _dispatcher.InvokeAsync(() => ApplyPs5Identity(game));
+                    return;
+                }
+                if (string.IsNullOrWhiteSpace(host)) return;
                 var found = await Ps5Discovery.SearchAsync(TimeSpan.FromSeconds(1.5), host);
                 var ps5 = found.FirstOrDefault(c => c.IsPs5 && c.Address == host) ?? found.FirstOrDefault(c => c.IsPs5);
-                if (ps5 is null) return; // yanıt yok: son bilinen oyun kalsın
+                // Yanıt yok ya da konsol oyun adını bildirmiyor: bilinen oyun (PSN'den, altyazıdan) kalsın.
+                if (ps5 is null || (string.IsNullOrWhiteSpace(ps5.RunningApp) && string.IsNullOrWhiteSpace(ps5.RunningAppId))) return;
                 var id = GameIdentity.FromPs5(ps5.RunningAppId, ps5.RunningApp);
                 await _dispatcher.InvokeAsync(() => ApplyPs5Identity(id));
             }
@@ -204,6 +213,9 @@ public sealed class GameDetector : IDisposable
             finally { Interlocked.Exchange(ref _ps5Checking, 0); }
         });
     }
+
+    /// <summary>Bir sonraki kontrolde PS5'e hemen sorulsun (ör. PSN bağlandıktan sonra).</summary>
+    public void CheckPs5Soon() => _nextPs5Check = DateTime.MinValue;
 
     private void ApplyPs5Identity(GameIdentity? id)
     {

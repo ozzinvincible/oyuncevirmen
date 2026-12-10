@@ -47,6 +47,8 @@ public sealed class AppController : IDisposable
     public OnlineCounter Counter { get; private set; } = null!;
     /// <summary>Uygulama içi PS5 Uzaktan Oynatma (Sony girişi, eşleştirme, gizli yayın penceresi).</summary>
     public RemotePlayService RemotePlay { get; private set; } = null!;
+    /// <summary>PSN çevrimiçi durumundan PS5'te açık oyunu okur.</summary>
+    public PsnPresenceService Presence { get; private set; } = null!;
     public OverlayWindow Overlay { get; private set; } = null!;
     public OverlayWindow? Keyer { get; private set; }
     public HotkeyManager? Hotkeys { get; private set; }
@@ -115,6 +117,11 @@ public sealed class AppController : IDisposable
             try { SettingsStore.Save(Settings); }
             catch (Exception e) { Log.Error("Ayarlar kaydedilemedi", e); }
         });
+        Presence = new PsnPresenceService(() => Settings, () =>
+        {
+            try { SettingsStore.Save(Settings); }
+            catch (Exception e) { Log.Error("Ayarlar kaydedilemedi", e); }
+        });
         if (OnlineCounter.EnsureInstallId(Settings) && !QuietStart)
         {
             try { SettingsStore.Save(Settings); }
@@ -159,14 +166,37 @@ public sealed class AppController : IDisposable
         try
         {
             // Oyun kimliği: depodan yüklü yama (aynı oyunsa) ya da mağaza kaydından / PS5'ten kesin tanınan oyun.
+            // Hiçbiri yoksa ve yama yüklü değilse, kullanıcının "Yeni oyun ekle" ile yazdığı ad kullanılır.
             var tag = CurrentPackTag();
-            var gid = GameIdentity.PoolGameId(tag?.Id, tag?.Title, tag is not null && Store.Remote.ContainsKey(tag.Id), Games?.CurrentIdentity);
+            var identity = Games?.CurrentIdentity ?? (tag is null ? ManualIdentity(Settings.ActiveProfile) : null);
+            var gid = GameIdentity.PoolGameId(tag?.Id, tag?.Title, tag is not null && Store.Remote.ContainsKey(tag.Id), identity);
             if (gid is null) return;
             // Çok satırlı altyazıda her satır ayrı gönderilir.
             foreach (var line in source.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 if (Packs.Lookup(line) is null) Pool.Add(gid, line);
         }
         catch (Exception e) { Log.Error("Topluluk havuzu", e); }
+    }
+
+    /// <summary>Profilin elle yazılan oyunu (PS5 profilinde 8 saat geçerli).</summary>
+    public static GameIdentity? ManualIdentity(GameProfile p) =>
+        GameIdentity.Manual(p.ManualGame, p.ManualGameSince, p.Id == GameDetection.ConsoleProfileId, DateTime.UtcNow);
+
+    /// <summary>
+    /// "Yeni oyun ekle": oyunun adını profile yazar; bu adla hazır yama varsa bağlanır, yoksa profilin yaması
+    /// kaldırılır (başka oyunun yaması karışmasın) ve yeni satırlar bu adla topluluk havuzuna gider.
+    /// </summary>
+    public (GameIdentity? Game, PackEntry? Pack) AddManualGame(GameProfile profile, string title)
+    {
+        var game = GameIdentity.Create(title, "elle", null);
+        if (game is null) return (null, null);
+        profile.ManualGame = game.Title;
+        profile.ManualGameSince = DateTime.UtcNow;
+        RefreshPacks();
+        var pack = PackCatalog.Match(AvailablePacks, game.Title, null);
+        AttachPack(profile, pack?.Path);
+        Log.Info($"Yeni oyun eklendi: {game.Title} → {game.Id}" + (pack is null ? "" : $" (hazır yama: {pack.GameTitle})"));
+        return (game, pack);
     }
 
     private PackStore? _store;
@@ -179,13 +209,16 @@ public sealed class AppController : IDisposable
     /// <summary>İndirilen yama ve yüzdesi (indirme sürerken).</summary>
     public (string Title, int Percent)? PackSyncProgress { get; private set; }
 
+    /// <summary>Yama deposunun kendiliğinden taranma aralığı: kullanıcı düğmeye basmasa da güncellemeler gelsin.</summary>
+    private static readonly TimeSpan PackSyncInterval = TimeSpan.FromHours(3);
+
     private async Task PackSyncLoopAsync()
     {
         await Task.Delay(TimeSpan.FromSeconds(10));
         while (true)
         {
             bool busy = IsActive || LiveRunning || RemotePlay.Streaming;
-            var wait = TimeSpan.FromHours(6);
+            var wait = PackSyncInterval;
             if (busy) wait = TimeSpan.FromMinutes(2); // oyun bitince denensin
             else
             {
@@ -732,6 +765,19 @@ public sealed class AppController : IDisposable
     }
 
     /// <summary>Ayarlara göre yakalanacak ekran ya da pencere. Pencere bulunamazsa hata metniyle null.</summary>
+    /// <summary>
+    /// PS5 görüntüsü gizli yayın penceresinden okunuyor: oyun bilgisayar ekranında değil, TV'de. Bu durumda katman o
+    /// pencereyi izlemez; pencere ekran dışına taşınıp chiaki onu ara ara ekrana geri getirdikçe çeviri kutuları
+    /// masaüstünde farklı yerlerde yanıp sönüyordu. Katman ana ekranda kalır, oyunun üstüne yapışık kutu çizilmez
+    /// (çeviri ayrı pencerede, TV/telefon sayfasında ve keyer çıkışında görünür).
+    /// </summary>
+    private bool HiddenStream(CaptureTarget t) => t.Window != IntPtr.Zero && RemotePlay is { StreamHidden: true } rp && t.Window == rp.Window;
+
+    private RECT OverlayBounds(CaptureTarget t) => HiddenStream(t) ? DefaultTarget().Bounds : t.Bounds;
+
+    /// <summary>Canlı altyazı döngüsünün son hedefi gizli PS5 penceresi mi.</summary>
+    private volatile bool _liveHiddenStream;
+
     public CaptureTarget? ResolveTarget(out string error)
     {
         error = "";
@@ -1193,7 +1239,7 @@ public sealed class AppController : IDisposable
         Stats.Reset();
         Overlay.ShowStatus($"Canlı altyazı çevirisi açık ({Settings.HotkeyLive} ile kapatın).", 2.5);
         // Hangi alanın okunduğu görünsün (yanlış yeri okuyorsa kullanıcı hemen fark eder).
-        Overlay.SetTarget((ResolveTarget(out _) ?? new CaptureTarget("", DefaultTarget().Bounds, IntPtr.Zero)).Bounds);
+        Overlay.SetTarget(OverlayBounds(ResolveTarget(out _) ?? new CaptureTarget("", DefaultTarget().Bounds, IntPtr.Zero)));
         Overlay.FlashRegion(Settings.EffectiveRegion, $"Canlı altyazı bu alanı okuyor  ({Settings.HotkeySelectRegion}: alanı değiştir)", 3);
         ApplySubtitleHotkeys();
         StateChanged?.Invoke();
@@ -1362,7 +1408,8 @@ public sealed class AppController : IDisposable
                     continue;
                 }
                 lastError = "";
-                await _ui.InvokeAsync(() => Overlay.SetTarget(target.Bounds));
+                _liveHiddenStream = HiddenStream(target);
+                await _ui.InvokeAsync(() => Overlay.SetTarget(OverlayBounds(target)));
                 if (started >= nextAutoScan && AutoRegionWanted(started - lastSubtitleSeen))
                 {
                     nextAutoScan = started.AddSeconds(1);
@@ -1406,7 +1453,7 @@ public sealed class AppController : IDisposable
                             var panel = found.Panel.Within(region);
                             var bg = System.Windows.Media.Color.FromRgb((byte)(found.Background >> 16), (byte)(found.Background >> 8), (byte)found.Background);
                             bool fresh = step == CoverStep.Show;
-                            await _ui.InvokeAsync(() => ForEachOverlay(o => o.ShowCover(panel, bg, fresh)));
+                            await _ui.InvokeAsync(() => ForEachOverlay(o => { if (o != Overlay || !_liveHiddenStream) o.ShowCover(panel, bg, fresh); }));
                             if (fresh)
                             {
                                 // İngilizcenin açık kaldığı süre: kare yakalanana dek ortalama yarım dönem + okuma + çizim.
@@ -1452,11 +1499,11 @@ public sealed class AppController : IDisposable
                             if (Interlocked.Exchange(ref reported, 1) == 0) ReportToPool(source, u.Origin);
                             if (CoverMode)
                             {
-                                ForEachOverlay(o => o.FillCover(u.Translation, source, box, myLh, tag));
+                                ForEachOverlay(o => { if (o != Overlay || !_liveHiddenStream) o.FillCover(u.Translation, source, box, myLh, tag); });
                                 if (cover.Translated(DateTime.UtcNow) is { } sinceSeen)
                                     timing.AddLatency(coverExposed, sinceSeen + coverExposed);
                             }
-                            else ForEachOverlay(o => o.ShowSubtitle(u.Translation, source, box, myLh, tag));
+                            else ForEachOverlay(o => o.ShowSubtitle(u.Translation, source, o == Overlay && _liveHiddenStream ? null : box, myLh, tag));
                             Hub.Publish("altyazi", new[] { new SharedItem(source, u.Translation, box is { } b ? SharedBox.From(b) : null, myLh, tag?.Title, tag?.Id) });
                             LastSource = source;
                             LastTranslation = u.Translation;
