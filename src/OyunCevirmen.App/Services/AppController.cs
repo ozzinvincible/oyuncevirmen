@@ -787,6 +787,13 @@ public sealed partial class AppController : IDisposable
             var hits = index.Find(text);
             var pick = _packDetector.Feed(text, hits, s.ActiveProfile.PackPath);
             if (pick is null) return;
+            // Oyun PSN'den ya da programından tanındıysa altyazı tahmini başka oyunun yamasına geçirmesin
+            // (GTA VI oynarken birkaç ortak cümle yüzünden Call of Duty: Modern Warfare (2019) yamasına geçiyordu).
+            if (Games?.CurrentIdentity is { } known && !PackCatalog.SameGame(pick.GameTitle, null, known.Title))
+            {
+                Log.Info($"Altyazı {pick.GameTitle} yamasına benziyor ama oyun {known.Title} olarak tanındı; yama değiştirilmedi.");
+                return;
+            }
             _ui.BeginInvoke(() =>
             {
                 var profile = Settings.ActiveProfile;
