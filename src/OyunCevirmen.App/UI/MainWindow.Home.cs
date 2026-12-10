@@ -237,6 +237,37 @@ public partial class MainWindow
         if (show) HomeBubbleText.Text = _c.LastTranslation;
     }
 
+    /// <summary>"Önceki diyaloğu göster": altyazı penceresinde bir önceki çeviri de üstte soluk görünür.</summary>
+    private void HomePrevLine_Click(object sender, RoutedEventArgs e)
+    {
+        var w = _c.Settings.SubtitleWindow;
+        w.ShowPrevious = !w.ShowPrevious;
+        _c.SaveSettings();
+        _loading = true;
+        try { SubWinPrevBox.IsChecked = w.ShowPrevious; }
+        finally { _loading = false; }
+        _c.SubtitleWin?.Update();
+        RefreshSubtitlePreview();
+        RefreshHomePrevLine();
+        AddLog(w.ShowPrevious ? "Altyazı penceresinde bir önceki diyalog da gösterilecek." : "Altyazı penceresinde yalnız son diyalog gösterilecek.");
+    }
+
+    private void RefreshHomePrevLine()
+    {
+        bool on = _c.Settings.SubtitleWindow.ShowPrevious;
+        HomePrevText.Text = on ? "Önceki diyalog: AÇIK" : "Önceki diyaloğu göster";
+        if (on)
+        {
+            HomePrevLine.SetResourceReference(BorderBrushProperty, "ThemeAccent");
+            HomePrevGlyph.SetResourceReference(TextBlock.ForegroundProperty, "ThemeAccentText");
+        }
+        else
+        {
+            HomePrevLine.SetResourceReference(BorderBrushProperty, "ThemeTint1A");
+            HomePrevGlyph.ClearValue(TextBlock.ForegroundProperty);
+        }
+    }
+
     private void HomeHidePreview_Click(object sender, RoutedEventArgs e)
     {
         bool hide = !_c.Settings.HideHomePreview;
@@ -249,6 +280,7 @@ public partial class MainWindow
     /// <summary>Görüntü gizliyse önizleme yerine son diyaloglar (en yenisi altta, kendiliğinden kayar).</summary>
     private void ApplyHomePreviewHidden()
     {
+        RefreshHomePrevLine();
         bool hide = _c.Settings.HideHomePreview;
         HomePreview.Visibility = hide ? Visibility.Hidden : Visibility.Visible;
         HomeDialogs.Visibility = hide ? Visibility.Visible : Visibility.Collapsed;

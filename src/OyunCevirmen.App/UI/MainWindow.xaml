@@ -634,6 +634,14 @@
                                         </StackPanel>
                                     </Border>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
+                                        <Button x:Name="HomePrevLine" Margin="0,0,8,0" Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="11,6"
+                                                Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" Click="HomePrevLine_Click"
+                                                ToolTip="Altyazı penceresinde şu anki çevirinin üstünde bir önceki diyaloğu da soluk olarak gösterir (kaçırdığın satırı okursun).">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock x:Name="HomePrevGlyph" Style="{StaticResource Glyph}" FontSize="13" Text="&#xE81C;" />
+                                                <TextBlock x:Name="HomePrevText" Text="Önceki diyaloğu göster" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" />
+                                            </StackPanel>
+                                        </Button>
                                         <Button x:Name="HomeHidePreview" Margin="0,0,8,0" Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="11,6"
                                                 Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" Click="HomeHidePreview_Click"
                                                 ToolTip="Ana sayfada oyun görüntüsü yerine son diyalogları gösterir. Okuma ve çeviri aynen sürer.">
@@ -1457,7 +1465,7 @@
                                 </Grid>
                                 <WrapPanel Margin="0,8,0,0">
                                     <CheckBox Margin="0,0,28,0" Content="İngilizcesini de altında göster" IsChecked="{Binding SubtitleWindow.ShowSource}" Checked="SubWinStyle_Changed" Unchecked="SubWinStyle_Changed" />
-                                    <CheckBox Content="Bir önceki satırı da göster (kaçırırsanız okuyun)" IsChecked="{Binding SubtitleWindow.ShowPrevious}" Checked="SubWinStyle_Changed" Unchecked="SubWinStyle_Changed" />
+                                    <CheckBox x:Name="SubWinPrevBox" Content="Bir önceki satırı da göster (kaçırırsanız okuyun)" IsChecked="{Binding SubtitleWindow.ShowPrevious}" Checked="SubWinStyle_Changed" Unchecked="SubWinStyle_Changed" />
                                 </WrapPanel>
                                 <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0" TextWrapping="Wrap"
                                            Text="Renk ve yazı tipi aşağıdaki altyazı stilinden gelir. Yazı pencereye sığmazsa kendiliğinden küçülür. Pencere kilitliyken fare tıklamaları arkasındaki pencereye geçer." />

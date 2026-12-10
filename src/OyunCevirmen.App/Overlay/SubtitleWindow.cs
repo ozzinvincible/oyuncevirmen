@@ -238,6 +238,23 @@ public sealed class SubtitleWindow : Window
         Update();
     }
 
+    /// <summary>
+    /// Bir önceki diyalog: geçmişte ekrandaki İngilizce satırdan farklı olan en yeni satır. Aynı cümlenin önce hızlı
+    /// sonra iyileştirilmiş çevirisi (ya da okunurken uzayan hali) geçmişe ayrı düşer; onlar "önceki" sayılmaz.
+    /// </summary>
+    private static string PreviousLine(IReadOnlyList<Core.Server.HistoryLine> history, IReadOnlyList<string> current)
+    {
+        static string Norm(string s) => new string(s.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+        var now = current.Select(Norm).Where(n => n.Length > 0).ToList();
+        foreach (var h in history)
+        {
+            var n = Norm(h.Source);
+            if (n.Length == 0 || now.Any(c => c == n || c.StartsWith(n, StringComparison.Ordinal) || n.StartsWith(c, StringComparison.Ordinal))) continue;
+            return h.Translation;
+        }
+        return "";
+    }
+
     /// <summary>Yayındaki son altyazıyı (ve isteğe bağlı bir öncekini) gösterir.</summary>
     public void Update()
     {
@@ -251,10 +268,7 @@ public sealed class SubtitleWindow : Window
             if (state.Items[0] is { PackId: { } pid } first) pack = new PackTag(pid, first.Pack ?? pid);
             source = string.Join("\n", state.Items.Select(i => i.Source));
         }
-        // Geçmişin ilk satırı ekrandaki altyazının kendisidir; bir önceki onun altındaki.
-        var history = state.History;
-        int prevIndex = main.Length > 0 ? 1 : 0;
-        string prev = w.ShowPrevious && history.Count > prevIndex ? history[prevIndex].Translation : "";
+        string prev = w.ShowPrevious ? PreviousLine(state.History, main.Length > 0 ? state.Items.Select(i => i.Source).ToList() : []) : "";
         if (prev == main) prev = "";
 
         if (_sample is { } sample)
