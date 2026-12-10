@@ -99,6 +99,10 @@ public sealed class Updater
     public bool UpdateFound => _pending is not null || _previewVersion is not null;
     /// <summary>GitHub'da görülen yeni sürüm (henüz indirilmemiş olabilir; oyun sırasında yalnız haber verilir).</summary>
     public string? AnnouncedVersion { get; private set; }
+    /// <summary>Kullanılan sürüm en yeni sürümün en az 3 sürüm gerisinde: güncelleme zorunlu.</summary>
+    public bool MustUpdate => AnnouncedVersion is { } v && OyunCevirmen.Core.Update.UpdatePolicy.MustUpdate(v, CurrentVersion);
+    /// <summary>Kullanılan sürüm en yeni sürümün kaç sürüm gerisinde (bilinmiyorsa 0).</summary>
+    public int ReleasesBehind => AnnouncedVersion is { } v ? OyunCevirmen.Core.Update.UpdatePolicy.ReleasesBehind(v, CurrentVersion) : 0;
     /// <summary>Kullanıcıya gösterilecek bir güncelleme var mı (haber, indirme ya da hazır)?</summary>
     public bool UpdateAnnounced => UpdateFound || AnnouncedVersion is not null;
     /// <summary>İndirme yüzdesi (0-100); indirme sürmüyorsa null.</summary>

@@ -149,6 +149,26 @@ public sealed class App : Application
         else _tray!.ShowBalloonTip(3000, "Oyun Çevirmen", $"Arka planda çalışıyor. {_controller.Settings.HotkeyScreen}: ekranı çevir.", Forms.ToolTipIcon.Info);
         _ = NoticePsnReloginAsync();
         _controller.PoolInvite += game => Dispatcher.BeginInvoke(() => OnPoolInvite(game));
+        _controller.ForcedUpdate += () => Dispatcher.BeginInvoke(ShowForcedUpdate);
+        // Giriş ya da çıkış yapılınca çevrimiçi sayaca hemen bildirilir (yönetim panelinde e-posta 4 dakika beklemez).
+        _controller.Access!.Changed += () => _controller.Counter.Poke();
+    }
+
+    private ForcedUpdateDialog? _forced;
+
+    /// <summary>3 ya da daha çok sürüm geride: ekranın ortasında kapatılamayan güncelleme penceresi.</summary>
+    private void ShowForcedUpdate()
+    {
+        if (_forced is not null)
+        {
+            _forced.Activate();
+            return;
+        }
+        var u = _controller!.Updater;
+        _forced = new ForcedUpdateDialog(_controller, u.CurrentVersion, u.AnnouncedVersion ?? "", u.ReleasesBehind, Quit);
+        _forced.Closed += (_, _) => _forced = null;
+        _forced.Show();
+        _forced.Activate();
     }
 
     private Core.Settings.GameIdentity? _poolInviteGame;

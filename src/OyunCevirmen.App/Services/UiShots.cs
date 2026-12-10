@@ -363,6 +363,17 @@ public static class UiShots
                         Save(invite, Path.Combine(dir, "havuz-davet.png"));
                         invite.Close();
                     }
+                    if (args.Contains("--zorunlu"))
+                    {
+                        var forced = new UI.ForcedUpdateDialog(null, "1.0.22", "v1.0.25", 3, null);
+                        forced.Show();
+                        await Task.Delay(700);
+                        Save(forced, Path.Combine(dir, "zorunlu.png"));
+                        forced.PreviewProgress(46);
+                        await Task.Delay(500);
+                        Save(forced, Path.Combine(dir, "zorunlu-indiriliyor.png"));
+                        typeof(Window).GetMethod("Close")!.Invoke(forced, null);
+                    }
                     if (args.Contains("--psnuyari"))
                     {
                         var notice = new UI.PsnReloginDialog(w);

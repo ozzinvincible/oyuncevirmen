@@ -68,7 +68,16 @@ public sealed class AppController : IDisposable
     public GameDetector? Games { get; set; }
     /// <summary>Şu an bir çeviri modu çalışıyor ya da ekranda çeviri var mı (deneme süresi sayımı için).</summary>
     public bool IsActive => ScreenShown || LiveRunning || LiveScreenRunning || _screenCts is not null;
-    private bool Allowed() => AccessCheck?.Invoke() ?? true;
+    private bool Allowed()
+    {
+        // Zorunlu güncelleme bekliyorsa çeviri başlatılamaz (kısayollar dahil); güncelleme penceresi yeniden öne gelir.
+        if (UpdateRequired) { ForcedUpdate?.Invoke(); return false; }
+        return AccessCheck?.Invoke() ?? true;
+    }
+    /// <summary>Kullanılan sürüm 3 ya da daha çok sürüm geride: güncellenmeden çeviri yapılamaz.</summary>
+    public bool UpdateRequired { get; private set; }
+    /// <summary>Zorunlu güncelleme penceresi gösterilsin (UI iş parçacığında tetiklenir).</summary>
+    public event Action? ForcedUpdate;
     public IReadOnlyList<string> HotkeyErrors { get; private set; } = Array.Empty<string>();
 
     /// <summary>Mod değişti (düğmeler güncellensin).</summary>
@@ -405,7 +414,20 @@ public sealed class AppController : IDisposable
                 {
                     _lastProbe = DateTime.UtcNow;
                     bool newer = await Updater.HasNewReleaseAsync();
-                    if (newer && !busy)
+                    // 3 ya da daha çok sürüm gerideyse güncelleme zorunludur: çeviri durur, ekranın ortasında
+                    // güncelleme penceresi açılır; indirme ve kurulum o pencereden yapılır.
+                    if (newer && Updater.MustUpdate && !UpdateRequired)
+                    {
+                        Log.Info($"Zorunlu güncelleme: {Updater.CurrentVersion} sürümü {Updater.AnnouncedVersion} sürümünün {Updater.ReleasesBehind} sürüm gerisinde.");
+                        await _ui.InvokeAsync(() =>
+                        {
+                            UpdateRequired = true;
+                            StopAll();
+                            StateChanged?.Invoke();
+                            ForcedUpdate?.Invoke();
+                        });
+                    }
+                    else if (newer && !busy && !UpdateRequired)
                     {
                         var msg = await Updater.CheckAndDownloadAsync();
                         if (Updater.UpdateFound) Log.Info(msg);
@@ -443,6 +465,33 @@ public sealed class AppController : IDisposable
         {
             Log.Error("Güncelleme kurulumu", e);
             Status("Güncelleme kurulamadı: " + e.Message, overlaySeconds: 5);
+        }
+    }
+
+    /// <summary>
+    /// Zorunlu güncelleme penceresinden: indirir (ilerleme <see cref="Updater.DownloadProgress"/>) ve kurup yeniden
+    /// açar. Başarılıysa uygulama kapanır; olmazsa kullanıcıya gösterilecek hata metni döner.
+    /// </summary>
+    public async Task<string?> ForceUpdateAsync()
+    {
+        try
+        {
+            if (!Updater.UpdateReady)
+            {
+                var msg = await Task.Run(Updater.CheckAndDownloadAsync);
+                if (!Updater.UpdateReady) return msg;
+            }
+            _updateApplying = true;
+            StopAll();
+            SaveSettings();
+            Updater.ApplyAndRestart(Updater.UpdatedArg);
+            return null;
+        }
+        catch (Exception e)
+        {
+            Log.Error("Zorunlu güncelleme", e);
+            _updateApplying = false;
+            return "Güncelleme kurulamadı: " + e.Message;
         }
     }
 
