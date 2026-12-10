@@ -307,8 +307,8 @@ public sealed class HowItWorksWindow : Window
             (HelpPath.FullScreen, 0) => ("BU BİLGİSAYARDA", SubtitleMock("Inventory · Map · Quests", "Envanter · Harita · Görevler"), "PS5 oyunlarında \"PS5'te başlat\"ı kullan."),
             (HelpPath.FullScreen, _) => ("KISAYOL", Keycap(_fullKey, _step == 1 ? "Tam ekranı başlat" : "Tam ekranı kapat"), "Ekrandaki her İngilizce yazı yerinde Türkçeye döner."),
             (HelpPath.Dubbing, 0) => ("TARAYICIDA", Mock("capiche.gg", "Ücretsiz hesap", FakeButton("Google ile giriş", Purple)), "Giriş bir kez yapılır; sonraki oyunlarda doğrudan \"Motoru çalıştır\"a geçersin."),
-            (HelpPath.Dubbing, 1) => ("ANA SAYFADA", DubToggleMock(), "Dublaj açıkken PS5 penceresi gizlenmez; tarayıcı onu seçebilsin diye."),
-            (HelpPath.Dubbing, 2) => ("TARAYICIDA GÖRECEĞİN", PickerMock(), "Listede birden fazla pencere varsa adında chiaki geçeni seç."),
+            (HelpPath.Dubbing, 1) => ("ANA SAYFADA", DubToggleMock(), "Dublaj açıkken PS5 görüntüsü ayrı bir pencerede açılır; tarayıcı onu seçebilsin diye."),
+            (HelpPath.Dubbing, 2) => ("TARAYICIDA GÖRECEĞİN", PickerMock(), "Listede birden fazla pencere varsa \"Oyun Çevirmen · PS5 görüntüsü\" penceresini seç."),
             _ => ("SES", Keycap("", "Türkçe ses bilgisayardan", icon: true), "Oyunun İngilizce sesini kapalı tutarsan Türkçe ses karışmaz."),
         };
         // PS5'in ilk iki adımı uyarıdır: turuncu çerçeve ve ünlem.
@@ -530,7 +530,7 @@ public sealed class HowItWorksWindow : Window
     private UIElement PickerMock()
     {
         var list = new StackPanel { Children = { new TextBlock { Text = "capiche.gg bir pencereyi paylaşmak istiyor", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0xA4, 0xB2)) } } };
-        foreach (var (name, on) in new[] { ("Oyun Çevirmen", false), ("chiaki-ng · OyunCevirmen-PS5", true), ("Google Chrome", false) })
+        foreach (var (name, on) in new[] { ("Oyun Çevirmen", false), ("Oyun Çevirmen · PS5 görüntüsü", true), ("Google Chrome", false) })
             list.Children.Add(new Border
             {
                 Margin = new Thickness(0, 7, 0, 0), Padding = new Thickness(10, 8, 10, 8), CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(1),

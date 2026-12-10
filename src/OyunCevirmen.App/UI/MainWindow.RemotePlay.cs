@@ -258,6 +258,8 @@ public partial class MainWindow
         _c.SaveSettings();
         RefreshSummary();
         AddLog("PS5 görüntüsü uygulamaya aktarılıyor; okuma kaynağı PS5.");
+        // Türkçe dublaj açıksa capiche.gg'nin seçebileceği ayrı görüntü penceresi açılır.
+        if (s.RemotePlay.Dubbing && _c.RemotePlay.NativeStreaming) StreamWindow.ShowFor(_c.RemotePlay, this);
         // Görüntü geldi: canlı altyazı çevirisi de kendiliğinden başlasın (F10'a ayrıca basmak gerekmesin).
         if (!_c.LiveRunning)
         {

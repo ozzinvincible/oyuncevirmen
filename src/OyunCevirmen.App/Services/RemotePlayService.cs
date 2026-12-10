@@ -51,6 +51,9 @@ public sealed class RemotePlayService : IDisposable
     /// <summary>Uygulama içi PS5 görüntüsünün en son karesi (yoksa null). Okuma ve önizleme bunu kullanır.</summary>
     public Capture.Frame? LatestFrame() => _native?.Latest();
 
+    /// <summary>Uygulama içi görüntünün şimdiye kadarki kare sayısı (yayın yoksa 0).</summary>
+    public long FrameCount => _native?.FrameCount ?? 0;
+
     /// <summary>Uygulama içi PS5 görüntüsü kare kaynağı olarak (yoksa null).</summary>
     public Capture.IFrameFeed? Feed => _native;
 
@@ -219,9 +222,9 @@ public sealed class RemotePlayService : IDisposable
         var token = _cts.Token;
         try
         {
-            // Dublaj kapalıysa görüntü doğrudan uygulamanın içine gelir (ayrı program ya da pencere yok). Dublajda
-            // capiche.gg bir pencere seçmeli: o zaman chiaki-ng penceresi kullanılır.
-            if (!rp.Dubbing && NativeStream.Available)
+            // Görüntü doğrudan uygulamanın içine gelir (ayrı program yok). Dublajda capiche.gg'nin seçeceği pencere
+            // UI.StreamWindow'dur; chiaki-ng yalnız kütüphane yüklenemezse kullanılır.
+            if (NativeStream.Available)
             {
                 await WakeIfNeededAsync(rp.Host, registKey, rp.WakeConsole, token);
                 await StartNativeAsync(rp, registKey, Convert.FromBase64String(morning), token);
@@ -256,7 +259,9 @@ public sealed class RemotePlayService : IDisposable
         for (int attempt = 0; ; attempt++)
         {
             token.ThrowIfCancellationRequested();
-            var s = await Task.Run(() => NativeStream.Start(rp.Host, registKey, morning, accountId), token);
+            // Dublajda görüntü ayrı pencerede izlenir: daha akıcı olsun diye saniyede 30 kare (okuma için 12 yeter).
+            int fps = rp.Dubbing ? 30 : 12;
+            var s = await Task.Run(() => NativeStream.Start(rp.Host, registKey, morning, accountId, fps), token);
             _native = s;
             var end = DateTime.UtcNow.AddSeconds(30);
             while (s.FrameCount == 0 && !s.Quit && DateTime.UtcNow < end)

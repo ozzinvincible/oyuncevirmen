@@ -600,12 +600,6 @@ public partial class MainWindow
         var rp = _c.Settings.RemotePlay;
         rp.Dubbing = HomeDubbing.IsChecked == true;
         _c.SaveSettings();
-        if (_c.RemotePlay.Streaming)
-        {
-            // Yayın sürerken açıldı: capiche.gg pencereyi seçebilsin diye görünür yap.
-            if (rp.Dubbing) RemotePlayService.ShowNormal(_c.RemotePlay.Window);
-            else if (rp.HideStreamWindow) RemotePlayService.Hide(_c.RemotePlay.Window);
-        }
         RefreshHome();
         // Açılınca önce kısa kurulum sihirbazı; capiche.gg ancak kullanıcı onaylayınca açılır.
         if (rp.Dubbing && !ShowDubbingWizard())
@@ -615,9 +609,33 @@ public partial class MainWindow
             _loading = false;
             rp.Dubbing = false;
             _c.SaveSettings();
-            if (_c.RemotePlay.Streaming && rp.HideStreamWindow) RemotePlayService.Hide(_c.RemotePlay.Window);
             RefreshHome();
+            return;
         }
+        if (!_c.RemotePlay.Streaming) return;
+        // Uygulama içi görüntünün kendi penceresi yok: dublaj açılınca görüntü ayrı pencerede açılır, capiche.gg onu seçer.
+        if (_c.RemotePlay.NativeStreaming)
+        {
+            if (rp.Dubbing) StreamWindow.ShowFor(_c.RemotePlay, this);
+            return;
+        }
+        // Yayın chiaki penceresinde (görüntü kütüphanesi yüklenemedi): pencereyi görünür yap ya da yeniden gizle.
+        if (rp.Dubbing) RemotePlayService.ShowNormal(_c.RemotePlay.Window);
+        else if (rp.HideStreamWindow) RemotePlayService.Hide(_c.RemotePlay.Window);
+    }
+
+    /// <summary>PS5 görüntüsünü ayrı pencerede açar (dublajda capiche.gg bu pencereyi seçer). Remote Play açılmaz.</summary>
+    private void HomeStreamWindow_Click(object sender, RoutedEventArgs e)
+    {
+        if (_c.RemotePlay.Streaming && !_c.RemotePlay.NativeStreaming)
+        {
+            // Görüntü kütüphanesi yüklenemedi, yayın chiaki penceresinde: onu öne getir.
+            RemotePlayService.ShowNormal(_c.RemotePlay.Window);
+            return;
+        }
+        StreamWindow.ShowFor(_c.RemotePlay, this);
+        if (!_c.RemotePlay.Streaming)
+            _c.Status("PS5 görüntüsü penceresi açıldı. \"PS5'te başlat\"a basınca görüntü bu pencerede de görünür.");
     }
 
     /// <summary>Türkçe dublaj kurulum sihirbazı. Onaylanırsa capiche.gg açılır ve true döner.</summary>

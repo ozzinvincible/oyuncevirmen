@@ -762,40 +762,41 @@
                                             </WrapPanel>
                                         </StackPanel>
                                     </Border>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="12">
-                                        <Button x:Name="HomePrevLine" Margin="0,0,8,0" Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="11,6"
-                                                Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" Click="HomePrevLine_Click"
-                                                ToolTip="Altyazı penceresinde şu anki çevirinin üstünde bir önceki diyaloğu da soluk olarak gösterir (kaçırdığın satırı okursun).">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock x:Name="HomePrevGlyph" Style="{StaticResource Glyph}" FontSize="13" Text="&#xE81C;" />
-                                                <TextBlock x:Name="HomePrevText" Text="Önceki diyaloğu göster" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" />
-                                            </StackPanel>
-                                        </Button>
-                                        <Button x:Name="HomeHidePreview" Margin="0,0,8,0" Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="11,6"
-                                                Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" Click="HomeHidePreview_Click"
-                                                ToolTip="Ana sayfada oyun görüntüsü yerine son diyalogları gösterir. Okuma ve çeviri aynen sürer.">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock x:Name="HomeHideGlyph" Style="{StaticResource Glyph}" FontSize="13" Text="&#xED1E;" />
-                                                <TextBlock x:Name="HomeHideText" Text="Altyazıyı göster" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" />
-                                            </StackPanel>
-                                        </Button>
-                                        <Button x:Name="HomePhone" Margin="0,0,8,0" Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="11,6"
-                                                Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" Click="HomePhone_Click"
-                                                ToolTip="Oyundaki telefonun mesajlarını ayrı bir pencerede Türkçe gösterir. İlk seferde telefonun ekranını seçersin; pencereyi istediğin yere taşıyabilirsin.">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Style="{StaticResource Glyph}" FontSize="13" Text="&#xE8EA;" />
-                                                <TextBlock x:Name="HomePhoneText" Text="Telefon çevirisi" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" />
-                                            </StackPanel>
-                                        </Button>
-                                        <Button Style="{StaticResource PressButton}" ui:Nav.Radius="9"
-                                                Padding="11,6" Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" Click="GoRegion_Click">
-                                            <StackPanel Orientation="Horizontal">
-                                                <TextBlock Style="{StaticResource Glyph}" FontSize="13" Text="&#xE7A8;" />
-                                                <TextBlock Text="Alanı değiştir" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" />
-                                            </StackPanel>
-                                        </Button>
-                                    </StackPanel>
                                 </Grid>
+                                <!-- Önizlemenin altında: görüntünün (altyazı alanının) üstünü kapatmasın -->
+                            <WrapPanel x:Name="HomePreviewBar" HorizontalAlignment="Right" Margin="0,10,0,0">
+                                    <Button x:Name="HomePrevLine" Margin="0,0,8,6" Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="11,6"
+                                            Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" Click="HomePrevLine_Click"
+                                            ToolTip="Altyazı penceresinde şu anki çevirinin üstünde bir önceki diyaloğu da soluk olarak gösterir (kaçırdığın satırı okursun).">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock x:Name="HomePrevGlyph" Style="{StaticResource Glyph}" FontSize="13" Text="&#xE81C;" />
+                                            <TextBlock x:Name="HomePrevText" Text="Önceki diyaloğu göster" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="HomeHidePreview" Margin="0,0,8,6" Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="11,6"
+                                            Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" Click="HomeHidePreview_Click"
+                                            ToolTip="Ana sayfada oyun görüntüsü yerine son diyalogları gösterir. Okuma ve çeviri aynen sürer.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock x:Name="HomeHideGlyph" Style="{StaticResource Glyph}" FontSize="13" Text="&#xED1E;" />
+                                            <TextBlock x:Name="HomeHideText" Text="Altyazıyı göster" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="HomePhone" Margin="0,0,8,6" Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="11,6"
+                                            Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" Click="HomePhone_Click"
+                                            ToolTip="Oyundaki telefonun mesajlarını ayrı bir pencerede Türkçe gösterir. İlk seferde telefonun ekranını seçersin; pencereyi istediğin yere taşıyabilirsin.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Glyph}" FontSize="13" Text="&#xE8EA;" />
+                                            <TextBlock x:Name="HomePhoneText" Text="Telefon çevirisi" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource PressButton}" ui:Nav.Radius="9"
+                                            Padding="11,6" Background="{DynamicResource ThemeChip}" BorderBrush="{DynamicResource ThemeTint1A}" Click="GoRegion_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Glyph}" FontSize="13" Text="&#xE7A8;" />
+                                            <TextBlock Text="Alanı değiştir" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" />
+                                        </StackPanel>
+                                    </Button>
+                                </WrapPanel>
 
                                 <!-- Altyazıyı nerede göstereyim: PC'de ayrı pencere, TV tarayıcısı, telefon (QR) -->
                                 <DockPanel Margin="0,12,0,0">
@@ -846,6 +847,7 @@
                                     </Grid.RowDefinitions>
                                         <!-- Türkçe dublaj -->
                                         <Border Grid.Row="0" Background="{DynamicResource ThemeDubBrush}" BorderBrush="#558B5CF6" BorderThickness="1" CornerRadius="12" Padding="10,8" Margin="0,0,0,8">
+                                            <StackPanel>
                                             <DockPanel>
                                                 <Border Width="30" Height="30" CornerRadius="9" Background="#2E8B5CF6" DockPanel.Dock="Left">
                                                     <TextBlock Style="{StaticResource Glyph}" FontSize="15" Foreground="#C4B5FD" Text="&#xE720;" />
@@ -883,6 +885,16 @@
                                                     </StackPanel>
                                                 </StackPanel>
                                             </DockPanel>
+                                            <!-- PS5 görüntüsü ayrı pencerede: dublajda capiche.gg bu pencereyi seçer (Remote Play açılmaz) -->
+                                            <Button x:Name="HomeStreamWindow" Margin="0,8,0,0" Style="{StaticResource PressButton}" ui:Nav.Radius="9" Padding="10,6"
+                                                    Background="{DynamicResource ThemeTint12}" BorderBrush="#448B5CF6" HorizontalContentAlignment="Left" Click="HomeStreamWindow_Click"
+                                                    ToolTip="PS5 görüntüsünü uygulamanın dışında, ayrı bir pencerede açar. Türkçe dublajda capiche.gg'de bu pencereyi seç.">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Style="{StaticResource Glyph}" FontSize="13" Foreground="#C4B5FD" Text="&#xE8A7;" VerticalAlignment="Center" />
+                                                    <TextBlock Text="PS5 görüntüsünü ayrı pencerede aç" Margin="8,0,0,0" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                                </StackPanel>
+                                            </Button>
+                                            </StackPanel>
                                         </Border>
                                         <Button x:Name="StartPs5" Grid.Row="1" Style="{StaticResource PressButton}" ui:Nav.Radius="15" Padding="14,13" BorderBrush="{DynamicResource ThemeAccent55}" Background="{DynamicResource ThemeHeroBrush}" Foreground="White"
                                                 HorizontalContentAlignment="Stretch" Click="StartPs5_Click">

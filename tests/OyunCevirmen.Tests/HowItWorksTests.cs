@@ -15,10 +15,10 @@ public class HowItWorksTests
     }
 
     [Fact]
-    public void Dubbing_guide_mentions_chiaki_and_site()
+    public void Dubbing_guide_names_stream_window_and_site()
     {
         var g = HowItWorksContent.For(HelpPath.Dubbing);
-        Assert.Contains(g.Steps, s => s.Text.Contains("chiaki"));
+        Assert.Contains(g.Steps, s => s.Text.Contains("Oyun Çevirmen · PS5 görüntüsü"));
         Assert.Contains("capiche.gg", g.Intro + string.Join(" ", g.Steps.Select(s => s.Text)));
     }
 
