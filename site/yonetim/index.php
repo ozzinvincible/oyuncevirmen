@@ -76,15 +76,32 @@ if (is_array($rel) && array_is_list($rel)) {
 } else $errors[] = 'GitHub indirme sayıları alınamadı (bir saat sonra yeniden denenir).';
 
 // --- Topluluk havuzu ---
-$pool = ['total' => 0, 'pending' => 0, 'games' => [], 'cursor' => 0];
-$cursor = cached_get('https://raw.githubusercontent.com/' . YAMA_REPO . '/main/havuz-imleci.txt', $veri . '/havuz-imleci.txt', 900);
-$pool['cursor'] = (int)trim((string)$cursor);
+// Gece çeviri iş akışı her çalışmada havuz-durum.json yazar: imleç (çevrilen yere kadar) ve birikimli sayılar.
+// İmlecin gerisindeki satırlar işlenmiştir; "bekleyen" yalnız imleçten sonrakilerdir.
+$pool = ['total' => 0, 'pending' => 0, 'games' => [], 'cursor' => 0, 'done' => 0, 'translated' => 0, 'ready' => 0,
+         'dropped' => 0, 'last' => 0, 'run' => null];
+$st = json_decode((string)cached_get('https://raw.githubusercontent.com/' . YAMA_REPO . '/main/havuz-durum.json', $veri . '/havuz-durum.json', 300), true);
+if (is_array($st)) {
+    $pool['cursor'] = (int)($st['imlec'] ?? 0);
+    $pool['translated'] = (int)($st['cevrilen'] ?? 0);
+    $pool['ready'] = (int)($st['hazir'] ?? 0);
+    $pool['dropped'] = (int)($st['elenen'] ?? 0);
+    $pool['done'] = $pool['translated'] + $pool['ready'];
+    $pool['last'] = (int)($st['son_calisma'] ?? 0);
+    $pool['run'] = is_array($st['son'] ?? null) ? $st['son'] : null;
+} else {
+    $cursor = cached_get('https://raw.githubusercontent.com/' . YAMA_REPO . '/main/havuz-imleci.txt', $veri . '/havuz-imleci.txt', 300);
+    $pool['cursor'] = (int)trim((string)$cursor);
+}
+$gameStat = is_array($st['oyunlar'] ?? null) ? $st['oyunlar'] : [];
 try {
     if ($db = open_db($veri . '/havuz.sqlite')) {
         $q = $db->prepare('SELECT oyun, COUNT(*), SUM(id > ?), SUM(sayi) FROM satir GROUP BY oyun ORDER BY COUNT(*) DESC');
         $q->execute([$pool['cursor']]);
         foreach ($q->fetchAll(PDO::FETCH_NUM) as [$g, $c, $p, $s]) {
-            $pool['games'][] = ['id' => $g, 'count' => (int)$c, 'pending' => (int)$p, 'seen' => (int)$s];
+            $gs = is_array($gameStat[$g] ?? null) ? $gameStat[$g] : [];
+            $pool['games'][] = ['id' => $g, 'count' => (int)$c, 'pending' => (int)$p, 'seen' => (int)$s,
+                                'done' => (int)($gs['cevrilen'] ?? 0) + (int)($gs['hazir'] ?? 0)];
             $pool['total'] += (int)$c; $pool['pending'] += (int)$p;
         }
     }
@@ -200,15 +217,25 @@ $maxVer = max(1, $versions ? max($versions) : 1);
   <h2>Topluluk havuzu</h2>
   <div class="grid">
     <div class="card"><div class="big"><?= n($pool['total']) ?></div><div class="lbl">Toplanan satır</div></div>
-    <div class="card"><div class="big"><?= n($pool['pending']) ?></div><div class="lbl">Çeviri bekleyen (her gece 03:00)</div></div>
+    <div class="card"><div class="big"><?= n($pool['pending']) ?></div><div class="lbl">Çeviri bekleyen (her gece 03:07)</div></div>
+    <div class="card"><div class="big live"><?= n($pool['done']) ?></div><div class="lbl">Çevirisi tamamlanan<br><?= n($pool['translated']) ?> Gemini çevirdi · <?= n($pool['ready']) ?> zaten yamadaydı</div></div>
     <div class="card"><div class="big"><?= n(count($packs)) ?></div><div class="lbl">Yayındaki yama</div></div>
   </div>
+  <p class="note">
+    <?php if ($pool['last']): ?>
+      Son çeviri çalışması: <?= h((new DateTime('@' . $pool['last']))->setTimezone($tz)->format('d.m.Y H:i')) ?><?php if ($pool['run']): ?> · <?= n($pool['run']['satir'] ?? 0) ?> satır işlendi, <?= n($pool['run']['cevrilen'] ?? 0) ?> yeni çeviri<?php if (!empty($pool['run']['durdu'])): ?> · yarıda kaldı: <?= h($pool['run']['durdu']) ?> (kalanlar sonraki gece)<?php endif; ?><?php endif; ?>.
+    <?php else: ?>
+      Çeviri iş akışı henüz çalışmadı.
+    <?php endif; ?>
+    <?php if ($pool['dropped']): ?> Elenen (geçersiz oyun ya da kullanılamaz çeviri): <?= n($pool['dropped']) ?>.<?php endif; ?>
+    Sayılar en geç 5 dakikada bir yenilenir.
+  </p>
   <?php if ($pool['games']): ?>
   <div class="card" style="margin-top:12px">
     <table>
-      <tr><th>Oyun</th><th class="r">Satır</th><th class="r">Bekleyen</th><th class="r">Görülme</th></tr>
+      <tr><th>Oyun</th><th class="r">Satır</th><th class="r">Bekleyen</th><th class="r">Tamamlanan</th><th class="r">Görülme</th></tr>
       <?php foreach ($pool['games'] as $g): ?>
-        <tr><td><?= h($g['id']) ?></td><td class="r"><?= n($g['count']) ?></td><td class="r"><?= n($g['pending']) ?></td><td class="r"><?= n($g['seen']) ?></td></tr>
+        <tr><td><?= h($g['id']) ?></td><td class="r"><?= n($g['count']) ?></td><td class="r"><?= n($g['pending']) ?></td><td class="r"><?= n($g['done']) ?></td><td class="r"><?= n($g['seen']) ?></td></tr>
       <?php endforeach; ?>
     </table>
   </div>
