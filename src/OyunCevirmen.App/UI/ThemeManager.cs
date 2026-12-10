@@ -106,6 +106,8 @@ public static class ThemeManager
         r["ThemeUpdateBrush"] = G(new Point(0, 0), new Point(1, 1), (C(Themes.Mix("#F5B83D", p.Surface, p.Light ? 0.82 : 0.84)), 0), (C(p.Surface), 0.7));
         r["ThemeDubBrush"] = B(Themes.Mix("#8B5CF6", p.Surface, p.Light ? 0.86 : 0.88));
 
+        ApplyWallpaper(r, p);
+
         var glow = new RadialGradientBrush(C(p.Accent, 0xCC), C(p.Accent, 0x00));
         glow.GradientStops.Insert(1, new GradientStop(C(p.Accent2, 0x55), 0.55));
         glow.Freeze();
@@ -114,6 +116,49 @@ public static class ThemeManager
 
         foreach (Window w in app.Windows) ApplyWindow(w);
         Changed?.Invoke();
+    }
+
+    private static readonly Dictionary<string, ImageBrush> Wallpapers = new();
+
+    /// <summary>
+    /// Oyun temasının arka plan görseli ve üstündeki örtü. Örtü temanın arka plan rengiyle %60–80 kapatır:
+    /// görsel sezilir ama yazılar (çoğu zaten düz renkli kartlarda) okunur kalır.
+    /// </summary>
+    private static void ApplyWallpaper(ResourceDictionary r, ThemePalette p)
+    {
+        var brush = Themes.HasWallpaper(p.Id) ? Wallpaper(p.Id) : null;
+        if (brush is null)
+        {
+            r["ThemeWallpaper"] = Brushes.Transparent;
+            r["ThemeWallpaperShade"] = Brushes.Transparent;
+            return;
+        }
+        r["ThemeWallpaper"] = brush;
+        r["ThemeWallpaperShade"] = G(new Point(0, 0), new Point(0.3, 1),
+            (C(p.Bg, 0xC8), 0), (C(p.Bg, 0x96), 0.55), (C(p.Bg, 0xB8), 1));
+    }
+
+    private static ImageBrush? Wallpaper(string id)
+    {
+        if (Wallpapers.TryGetValue(id, out var cached)) return cached;
+        try
+        {
+            var bmp = new System.Windows.Media.Imaging.BitmapImage();
+            bmp.BeginInit();
+            bmp.UriSource = new Uri($"pack://application:,,,/Assets/Wallpapers/{id}.jpg");
+            bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+            bmp.DecodePixelWidth = 1920;
+            bmp.EndInit();
+            bmp.Freeze();
+            var b = new ImageBrush(bmp) { Stretch = Stretch.UniformToFill, AlignmentX = AlignmentX.Center, AlignmentY = AlignmentY.Bottom };
+            b.Freeze();
+            return Wallpapers[id] = b;
+        }
+        catch (Exception e)
+        {
+            Services.Log.Error("Tema arka plan görseli", e);
+            return null;
+        }
     }
 
     /// <summary>Pencereye Fluent vurgu anahtarlarını yazar; ana pencere açık/koyu moda da geçer.</summary>

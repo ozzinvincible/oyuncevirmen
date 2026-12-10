@@ -76,7 +76,11 @@ public partial class MainWindow
         {
             _c.RemotePlay.SetAccount(account);
             // Aynı girişin oturum anahtarı PS5'te açık oyunu tanımak için de kullanılır (ikinci giriş istenmez).
-            if (_c.Presence.Connect(account)) _c.Games?.CheckPs5Soon();
+            if (_c.Presence.Connect(account))
+            {
+                _c.Games?.CheckPs5Soon();
+                PsnSuccessDialog.Show(this, account.OnlineId);
+            }
             AddLog("PlayStation hesabı bağlandı.");
             if (!_c.Settings.RemotePlay.IsPaired) _ = SearchConsolesAsync(quiet: true);
         }
@@ -105,6 +109,7 @@ public partial class MainWindow
             {
                 AddLog($"PS5'te açık oyunu tanıma açıldı{(account.OnlineId.Length > 0 ? ": " + account.OnlineId : "")}.");
                 _c.Games?.CheckPs5Soon();
+                PsnSuccessDialog.Show(this, account.OnlineId);
             }
             else AddLog("Sony oturum anahtarı vermedi; açık oyun tanınamayacak.");
         }
@@ -133,6 +138,7 @@ public partial class MainWindow
             : _c.RemotePlay.HasAccount
                 ? "Kapalı: hesabın bu özellik gelmeden bağlanmış; oturum anahtarı için bir kez yeniden giriş gerekiyor." + (status.Length > 0 ? " " + status : "")
                 : "Kapalı: yukarıdaki 1. adımda Sony hesabıyla giriş yapınca kendiliğinden açılır." + (status.Length > 0 ? " " + status : "");
+        RefreshPsnAccount();
     }
 
     private async void RpSearch_Click(object sender, RoutedEventArgs e) => await SearchConsolesAsync(quiet: false);

@@ -463,7 +463,12 @@
                                 </DockPanel>
                             </Border>
                             <Border Grid.Column="1" ClipToBounds="True" Background="{DynamicResource ThemeContentBrush}">
-                                <ContentPresenter x:Name="PART_SelectedContentPresenter" ContentSource="SelectedContent" />
+                                <Grid>
+                                    <!-- Oyun temalarında arka plan görseli; üstündeki koyu örtü yazıları okunur tutar. -->
+                                    <Border Background="{DynamicResource ThemeWallpaper}" IsHitTestVisible="False" />
+                                    <Border Background="{DynamicResource ThemeWallpaperShade}" IsHitTestVisible="False" />
+                                    <ContentPresenter x:Name="PART_SelectedContentPresenter" ContentSource="SelectedContent" />
+                                </Grid>
                             </Border>
                         </Grid>
                     </ControlTemplate>
@@ -541,19 +546,39 @@
 
                         <!-- Hesap -->
                         <Border x:Name="AccountCard" Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,14" Visibility="Collapsed">
-                            <DockPanel>
-                                <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource ThemeAccent1F}" Margin="0,0,14,0" DockPanel.Dock="Left">
-                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" Foreground="{DynamicResource ThemeAccentText}" />
-                                </Border>
-                                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
-                                    <Button x:Name="AccountButton" Content="Giriş yap / Kayıt ol" Style="{DynamicResource AccentButtonStyle}" Click="Account_Click" />
-                                    <Button x:Name="SignOutButton" Margin="8,0,0,0" Content="Çıkış yap" Click="SignOut_Click" Visibility="Collapsed" />
-                                </WrapPanel>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock x:Name="AccountTitle" FontWeight="SemiBold" FontSize="14.5" />
-                                    <TextBlock x:Name="AccountDetail" Opacity="0.66" TextWrapping="Wrap" Margin="0,2,12,0" />
-                                </StackPanel>
-                            </DockPanel>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <!-- Sol: uygulama hesabı (Google / e-posta) -->
+                                <DockPanel VerticalAlignment="Center">
+                                    <Border Width="40" Height="40" CornerRadius="20" Background="{DynamicResource ThemeAccent1F}" Margin="0,0,14,0" DockPanel.Dock="Left">
+                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE77B;" Foreground="{DynamicResource ThemeAccentText}" />
+                                    </Border>
+                                    <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                                        <Button x:Name="AccountButton" Content="Giriş yap / Kayıt ol" Style="{DynamicResource AccentButtonStyle}" Click="Account_Click" />
+                                        <Button x:Name="SignOutButton" Margin="8,0,0,0" Content="Çıkış yap" Click="SignOut_Click" Visibility="Collapsed" />
+                                    </WrapPanel>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="AccountTitle" FontWeight="SemiBold" FontSize="14.5" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="AccountDetail" Opacity="0.66" TextWrapping="Wrap" Margin="0,2,12,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                                <Border Grid.Column="1" Width="1" Margin="20,-4,20,-4" Background="{DynamicResource ThemeBorder}" />
+                                <!-- Sağ: PlayStation Network hesabı (PS5'te açık oyunu tanıma) -->
+                                <DockPanel Grid.Column="2" VerticalAlignment="Center">
+                                    <Border x:Name="PsnAccountChip" Width="40" Height="40" CornerRadius="20" Background="#332563EB" Margin="0,0,14,0" DockPanel.Dock="Left">
+                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE7FC;" Foreground="#93C5FD" />
+                                    </Border>
+                                    <Button x:Name="PsnAccountButton" DockPanel.Dock="Right" VerticalAlignment="Center" Content="PSN ile giriş yap" Click="PsnAccount_Click" />
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="PsnAccountTitle" FontWeight="SemiBold" FontSize="14.5" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock x:Name="PsnAccountDetail" Opacity="0.66" TextWrapping="Wrap" Margin="0,2,12,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Grid>
                         </Border>
 
                         <Grid x:Name="HomeGrid" Grid.Row="2" SizeChanged="HomeGrid_SizeChanged">

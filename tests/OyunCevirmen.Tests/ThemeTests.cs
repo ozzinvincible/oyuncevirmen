@@ -6,12 +6,16 @@ namespace OyunCevirmen.Tests;
 public class ThemeTests
 {
     [Fact]
-    public void Has_five_presets_with_one_light()
+    public void Has_eight_presets_with_one_light()
     {
-        Assert.Equal(new[] { "siyah", "beyaz", "gta6", "cyberpunk", "codmw4" }, Themes.All.Select(t => t.Id).ToArray());
-        Assert.Equal(new[] { "GTA 6", "Cyberpunk", "COD MW4" }, Themes.All.Skip(2).Select(t => t.Name).ToArray());
+        Assert.Equal(new[] { "siyah", "beyaz", "gta6", "cyberpunk", "codmw4", "rdr2", "eldenring", "deathstranding" }, Themes.All.Select(t => t.Id).ToArray());
+        Assert.Equal(new[] { "GTA 6", "Cyberpunk", "COD MW4", "RDR2", "Elden Ring", "Death Stranding" }, Themes.All.Skip(2).Select(t => t.Name).ToArray());
         Assert.Single(Themes.All, t => t.Light);
         Assert.All(Themes.All, t => Assert.All(Themes.Slots, s => Assert.NotNull(Themes.Normalize(t.Get(s.Slot)))));
+        // Oyun temalarının hepsinde arka plan görseli var; Siyah ve Beyaz'da yok.
+        Assert.All(Themes.All.Skip(2), t => Assert.True(Themes.HasWallpaper(t.Id), t.Id));
+        Assert.False(Themes.HasWallpaper("siyah"));
+        Assert.False(Themes.HasWallpaper("beyaz"));
     }
 
     [Fact]

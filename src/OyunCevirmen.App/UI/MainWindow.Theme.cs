@@ -6,7 +6,7 @@ using OyunCevirmen.Core.Settings;
 
 namespace OyunCevirmen.App.UI;
 
-/// <summary>Tema sayfası: hazır temalar (Siyah, Beyaz, GTA 6, Cyberpunk, COD MW4) ve özelleştirilebilir renk skalası.</summary>
+/// <summary>Tema sayfası: hazır temalar (Siyah, Beyaz ve oyun temaları; oyun temalarında arka plan görseli) ve özelleştirilebilir renk skalası.</summary>
 public partial class MainWindow
 {
     private readonly Dictionary<string, Button> _themeCards = new();

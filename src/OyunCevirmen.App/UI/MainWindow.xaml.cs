@@ -491,7 +491,32 @@ public partial class MainWindow : Window
         AccountDetail.Text = detail;
         AccountButton.Visibility = access.SignedIn ? Visibility.Collapsed : Visibility.Visible;
         SignOutButton.Visibility = access.SignedIn ? Visibility.Visible : Visibility.Collapsed;
+        RefreshPsnAccount();
     }
+
+    /// <summary>Hesap kartının sağ yarısı: PSN'e giriş yapılmışsa hesap adı ve oturum anahtarının (maskeli) durumu.</summary>
+    private void RefreshPsnAccount()
+    {
+        var rp = _c.Settings.RemotePlay;
+        if (_c.Presence.Enabled)
+        {
+            PsnAccountTitle.Text = "PSN: " + (rp.PresenceOnlineId.Length > 0 ? rp.PresenceOnlineId : "hesap bağlı");
+            var status = _c.Presence.Status;
+            PsnAccountDetail.Text = $"Oturum anahtarı: {_c.Presence.TokenHint()} · etkin" + (status.Length > 0 ? " · " + status : "");
+            PsnAccountButton.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            PsnAccountTitle.Text = "PSN hesabı bağlı değil";
+            PsnAccountDetail.Text = _c.RemotePlay.HasAccount
+                ? "Oturum anahtarı yok: PS5'te açık oyunu tanımak için bir kez yeniden giriş yap."
+                : "Giriş yapınca PS5'te açtığın oyun kendiliğinden tanınır.";
+            PsnAccountButton.Content = _c.RemotePlay.HasAccount ? "Yeniden giriş yap" : "PSN ile giriş yap";
+            PsnAccountButton.Visibility = Visibility.Visible;
+        }
+    }
+
+    private void PsnAccount_Click(object sender, RoutedEventArgs e) => PsnPresence_Click(sender, e);
 
     private void Account_Click(object sender, RoutedEventArgs e) => _c.Access?.RequestLogin();
 

@@ -86,6 +86,9 @@ public static class UiShots
                 w.SelectTab("tema");
                 await Task.Delay(1100);
                 Save(w, Path.Combine(dir, "tema-sayfa-codmw4.png"));
+                UI.ThemeManager.Apply(OyunCevirmen.Core.Settings.Themes.Preset("gta6"));
+                await Task.Delay(500);
+                Save(w, Path.Combine(dir, "tema-sayfa-gta6.png"));
                 UI.ThemeManager.Apply(OyunCevirmen.Core.Settings.Themes.All[0]);
                 // Görüntü yokken: "Nerede oynuyorsun?"
                 w.SelectTab("ana");
@@ -328,6 +331,29 @@ public static class UiShots
                         day.Visibility = Visibility.Visible;
                     }
                     await Task.Delay(400);
+                    if (args.Contains("--hesapkart") && w.FindName("AccountCard") is System.Windows.Controls.Border card)
+                    {
+                        card.Visibility = Visibility.Visible;
+                        ((System.Windows.Controls.TextBlock)w.FindName("AccountTitle")).Text = "Giriş yapıldı: ornek@gmail.com";
+                        ((System.Windows.Controls.TextBlock)w.FindName("AccountDetail")).Text = "Google hesabıyla. Tüm özellikler açık.";
+                        ((FrameworkElement)w.FindName("AccountButton")).Visibility = Visibility.Collapsed;
+                        ((FrameworkElement)w.FindName("SignOutButton")).Visibility = Visibility.Visible;
+                        if (args.Contains("--psnbagli"))
+                        {
+                            ((System.Windows.Controls.TextBlock)w.FindName("PsnAccountTitle")).Text = "PSN: OrnekOyuncu_34";
+                            ((System.Windows.Controls.TextBlock)w.FindName("PsnAccountDetail")).Text = "Oturum anahtarı: ••••••x7Qa2k · etkin · Açık oyun: Grand Theft Auto VI";
+                            ((FrameworkElement)w.FindName("PsnAccountButton")).Visibility = Visibility.Collapsed;
+                        }
+                        await Task.Delay(300);
+                    }
+                    if (args.Contains("--psnbasari"))
+                    {
+                        var ok = new UI.PsnSuccessDialog(w, "OrnekOyuncu_34", autoClose: false);
+                        ok.Show();
+                        await Task.Delay(1800);
+                        Save(ok, Path.Combine(dir, "psn-basari.png"));
+                        ok.Close();
+                    }
                     Save(w, Path.Combine(dir, "anasayfa.png"));
                     if (args.Contains("--havuzdavet"))
                     {

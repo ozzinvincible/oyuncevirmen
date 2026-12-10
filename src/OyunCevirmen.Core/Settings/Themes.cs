@@ -49,7 +49,13 @@ public static class Themes
         new ThemePalette("gta6", "GTA 6", false, "#140B1A", "#1B0E22", "#22122B", "#3A1F45", "#FFF1F7", "#B79AC0", "#FF4FA3", "#FF9A3C"),
         new ThemePalette("cyberpunk", "Cyberpunk", false, "#0A0B10", "#0F1118", "#141722", "#2A2E3D", "#F2F4F8", "#8A91A6", "#FCEE0A", "#00F0FF"),
         new ThemePalette("codmw4", "COD MW4", false, "#0E100D", "#131611", "#191C16", "#2C3127", "#EDEFE6", "#9AA08E", "#9FD356", "#E8A33D"),
+        new ThemePalette("rdr2", "RDR2", false, "#140D0A", "#1A110D", "#21160F", "#3A2819", "#F6EBDD", "#B49C84", "#E0662B", "#E8B04A"),
+        new ThemePalette("eldenring", "Elden Ring", false, "#0E0D0B", "#141210", "#1A1714", "#322C22", "#F3ECDC", "#A99C82", "#E2B84E", "#7FA7C9"),
+        new ThemePalette("deathstranding", "Death Stranding", false, "#0B0F12", "#10161A", "#151C21", "#26323A", "#EEF3F5", "#8C9BA4", "#E8A33A", "#4FB0D8"),
     };
+
+    /// <summary>Arka plan görseli olan oyun temaları (görsel: Assets/Wallpapers/{id}.jpg).</summary>
+    public static bool HasWallpaper(string id) => id is "gta6" or "cyberpunk" or "codmw4" or "rdr2" or "eldenring" or "deathstranding";
 
     public static ThemePalette Preset(string? id) => All.FirstOrDefault(p => p.Id == id) ?? All[0];
 

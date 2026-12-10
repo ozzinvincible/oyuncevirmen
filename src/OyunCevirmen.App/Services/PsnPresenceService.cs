@@ -71,6 +71,17 @@ public sealed class PsnPresenceService
         return true;
     }
 
+    /// <summary>Oturum anahtarının yalnız son 6 karakteri (arayüzde gösterilir; anahtarın tamamı hiç gösterilmez).</summary>
+    public string TokenHint()
+    {
+        try
+        {
+            var t = Secrets.Unprotect(_settings().RemotePlay.PresenceTokenProtected);
+            return t.Length < 10 ? "••••" : "••••••" + t[^6..];
+        }
+        catch { return "••••"; }
+    }
+
     public void Disconnect()
     {
         var rp = _settings().RemotePlay;
