@@ -7,7 +7,8 @@ namespace OyunCevirmen.App.Services;
 
 /// <summary>
 /// "Şu an X kişi kullanıyor · son 24 saatte Y kişi" sayacı. Uygulama açıkken 4 dakikada bir sayaç sunucusuna yalnız
-/// kurulumun rastgele numarasını bildirir. Kullanıcı katılmayı kapatırsa sayılmaz, sayıları yalnız okur.
+/// kurulumun rastgele numarasını, sürümü ve (giriş yapılmışsa) hesabın e-postasını bildirir; yönetim panelinde
+/// "şu an açık" listesi bunlarla gösterilir. Kullanıcı katılmayı kapatırsa sayılmaz, sayıları yalnız okur.
 /// </summary>
 public sealed class OnlineCounter : IDisposable
 {
@@ -26,11 +27,13 @@ public sealed class OnlineCounter : IDisposable
     public event Action? Changed;
 
     private readonly Func<string>? _version;
+    private readonly Func<string?>? _account;
 
-    public OnlineCounter(Func<AppSettings> settings, Func<string>? version = null)
+    public OnlineCounter(Func<AppSettings> settings, Func<string>? version = null, Func<string?>? account = null)
     {
         _settings = settings;
         _version = version;
+        _account = account;
     }
 
     public static bool Available => CounterConfig.Enabled;
@@ -73,7 +76,7 @@ public sealed class OnlineCounter : IDisposable
         {
             var s = _settings();
             HttpResponseMessage response = s.InstallId.Length == 32
-                ? await _http.PostAsJsonAsync(CounterConfig.Url + "/ping", new { id = s.InstallId, surum = _version?.Invoke() ?? "" }, _cts.Token)
+                ? await _http.PostAsJsonAsync(CounterConfig.Url + "/ping", new { id = s.InstallId, surum = _version?.Invoke() ?? "", eposta = _account?.Invoke() ?? "" }, _cts.Token)
                 : await _http.GetAsync(CounterConfig.Url + "/sayi", _cts.Token);
             using (response)
             {

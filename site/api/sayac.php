@@ -1,9 +1,10 @@
 <?php
 // Oyun Çevirmen — çevrimiçi kişi sayacı (sunucu/sayac'taki Cloudflare sayacıyla aynı protokol).
-//   POST /api/sayac.php/ping  {"id":"<32 haneli rastgele numara>","surum":"1.0.10"} → {"online":..,"day":..}
+//   POST /api/sayac.php/ping  {"id":"<32 haneli rastgele numara>","surum":"1.0.10","eposta":"..."} → {"online":..,"day":..}
 //   GET  /api/sayac.php/sayi  → saymadan yalnız sayılar
-// Saklanan: kurulumun rastgele numarası, ilk ve son görülme zamanı, sürüm ve hangi günler açıldığı.
-// Ad, e-posta, IP saklanmaz.
+// Saklanan: kurulumun rastgele numarası, ilk ve son görülme zamanı, açık oturumun başlangıcı, sürüm, hangi günler
+// açıldığı ve (giriş yapılmışsa, 1.0.25 ve sonrası) hesabın e-postası — yönetim panelindeki "şu an açık" listesi için.
+// IP saklanmaz.
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('X-Robots-Tag: noindex');
@@ -31,6 +32,10 @@ function sayac_db(): PDO {
         son INTEGER NOT NULL,
         surum TEXT NOT NULL)');
     $pdo->exec('CREATE INDEX IF NOT EXISTS kurulum_son ON kurulum(son)');
+    // Sonradan eklenen sütunlar: hesap e-postası ve açık oturumun başladığı an.
+    $cols = array_column($pdo->query('PRAGMA table_info(kurulum)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+    if (!in_array('eposta', $cols, true)) $pdo->exec("ALTER TABLE kurulum ADD COLUMN eposta TEXT NOT NULL DEFAULT ''");
+    if (!in_array('oturum', $cols, true)) $pdo->exec('ALTER TABLE kurulum ADD COLUMN oturum INTEGER NOT NULL DEFAULT 0');
     // Günlük kullanıcı geçmişi (panel grafiği): her kurulum her gün için bir satır.
     $pdo->exec('CREATE TABLE IF NOT EXISTS gun (gun TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (gun, id)) WITHOUT ROWID');
     return $pdo;
@@ -58,12 +63,18 @@ try {
         if (!preg_match('/^[a-f0-9]{32}$/', $id)) reply(400, ['error' => 'geçersiz numara']);
         $version = is_array($data) ? (string)($data['surum'] ?? '') : '';
         if (!preg_match('/^[0-9]{1,3}(\.[0-9]{1,4}){0,3}$/', $version)) $version = '';
+        $email = is_array($data) ? strtolower(trim((string)($data['eposta'] ?? ''))) : '';
+        if (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) $email = '';
         $pdo = sayac_db();
         $now = time();
-        $pdo->prepare('INSERT INTO kurulum (id, ilk, son, surum) VALUES (?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET son = excluded.son,
-            surum = CASE WHEN length(excluded.surum) > 0 THEN excluded.surum ELSE kurulum.surum END')
-            ->execute([$id, $now, $now, $version]);
+        // Oturum: son bildirimden bu yana ONLINE_SEC geçtiyse uygulama yeniden açılmış sayılır.
+        $pdo->prepare('INSERT INTO kurulum (id, ilk, son, surum, eposta, oturum) VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+            oturum = CASE WHEN kurulum.son < excluded.son - ? OR kurulum.oturum = 0 THEN excluded.son ELSE kurulum.oturum END,
+            son = excluded.son,
+            surum = CASE WHEN length(excluded.surum) > 0 THEN excluded.surum ELSE kurulum.surum END,
+            eposta = excluded.eposta')
+            ->execute([$id, $now, $now, $version, $email, $now, ONLINE_SEC]);
         $pdo->prepare('INSERT OR IGNORE INTO gun (gun, id) VALUES (?, ?)')
             ->execute([(new DateTime('now', new DateTimeZone('Europe/Istanbul')))->format('Y-m-d'), $id]);
         reply(200, counts($pdo));

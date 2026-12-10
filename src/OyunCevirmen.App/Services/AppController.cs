@@ -111,7 +111,7 @@ public sealed class AppController : IDisposable
 
     public void Initialize()
     {
-        Counter = new OnlineCounter(() => Settings, () => Updater?.CurrentVersion ?? "");
+        Counter = new OnlineCounter(() => Settings, () => Updater?.CurrentVersion ?? "", () => Access?.Auth.Session?.Email);
         RemotePlay = new RemotePlayService(() => Settings, () =>
         {
             try { SettingsStore.Save(Settings); }
