@@ -166,13 +166,23 @@ public sealed class App : Application
         }
         if (rp.PresenceReloginNoticeShown || !_controller.Presence.NeedsRelogin(_controller.RemotePlay.HasAccount)) return;
         await Task.Delay(TimeSpan.FromSeconds(6));
-        rp.PresenceReloginNoticeShown = true;
-        _controller.SaveSettings();
-        const string text = "Yeni: PS5'te açık oyun otomatik tanınıyor. Açmak için PS5 ve İkinci Ekran sekmesinde bir kez yeniden Sony girişi yapın.";
-
-        _controller.Status(text, overlaySeconds: 0);
-        _tray?.ShowBalloonTip(8000, "Otomatik oyun tanıma", "PS5'te açık oyunu tanımak için bir kez yeniden Sony girişi gerekiyor. Tıklayın.", Forms.ToolTipIcon.Info);
         _psnNoticePending = true;
+        _controller.Status("Yeni: PS5'te açık oyun otomatik tanınıyor. Açmak için PS5 ve İkinci Ekran sekmesinde bir kez yeniden Sony girişi yapın.", overlaySeconds: 0);
+        // Ana pencere açıksa uyarı hemen uygulamanın içinde; değilse Windows bildirimi, pencere açılınca da içeride.
+        if (_main is { IsVisible: true }) ShowPsnNotice();
+        else _tray?.ShowBalloonTip(8000, "Otomatik oyun tanıma", "PS5'te açık oyunu tanımak için bir kez yeniden Sony girişi gerekiyor. Tıklayın.", Forms.ToolTipIcon.Info);
+    }
+
+    /// <summary>Bekleyen yeniden giriş uyarısını ana pencerenin üstünde gösterir (bir kez).</summary>
+    private void ShowPsnNotice()
+    {
+        if (!_psnNoticePending || _main is not { IsVisible: true } main) return;
+        _psnNoticePending = false;
+        _controller!.Settings.RemotePlay.PresenceReloginNoticeShown = true;
+        _controller.SaveSettings();
+        var dlg = new PsnReloginDialog(main);
+        dlg.ShowDialog();
+        if (dlg.LoginNow) main.StartPsnRelogin();
     }
 
     public void ShowMain(string? tab = null)
@@ -188,6 +198,7 @@ public sealed class App : Application
         _main.Show();
         if (_main.WindowState == WindowState.Minimized) _main.WindowState = WindowState.Normal;
         _main.Activate();
+        if (_psnNoticePending) _main.Dispatcher.BeginInvoke(ShowPsnNotice, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     private void CreateTray()
@@ -220,9 +231,7 @@ public sealed class App : Application
         _tray.DoubleClick += (_, _) => ShowMain();
         _tray.BalloonTipClicked += (_, _) =>
         {
-            if (!_psnNoticePending) return;
-            _psnNoticePending = false;
-            ShowMain("ps5");
+            if (_psnNoticePending) ShowMain();
         };
     }
 

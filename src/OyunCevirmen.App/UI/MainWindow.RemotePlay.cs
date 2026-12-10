@@ -88,6 +88,13 @@ public partial class MainWindow
     /// Anahtarı saklanmamış eski eşleştirmeler için: 1. adımdaki Sony girişinin aynısı. Hesap zaten bağlıysa
     /// eşleştirme bilgisine dokunulmaz, yalnız oturum anahtarı alınır.
     /// </summary>
+    /// <summary>Yeniden giriş uyarısından: PS5 sekmesini açar ve Sony girişini başlatır.</summary>
+    public void StartPsnRelogin()
+    {
+        SelectTab("ps5");
+        PsnPresence_Click(this, new RoutedEventArgs());
+    }
+
     private void PsnPresence_Click(object sender, RoutedEventArgs e)
     {
         if (!_c.RemotePlay.HasAccount) { RpLogin_Click(sender, e); return; }

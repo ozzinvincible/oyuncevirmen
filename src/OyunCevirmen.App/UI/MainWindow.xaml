@@ -729,7 +729,13 @@
                                                 </Button>
                                                 <StackPanel Margin="10,0,6,0" VerticalAlignment="Center" MinWidth="0">
                                                     <TextBlock Text="Türkçe dublaj" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="Ücretsiz · capiche.gg" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Orientation="Horizontal" Margin="0,2,0,0">
+                                                        <Border CornerRadius="6" Padding="6,1" Background="#338B5CF6" BorderBrush="#77A78BFA" BorderThickness="1" VerticalAlignment="Center"
+                                                                ToolTip="Türkçe dublaj şimdilik yalnız GTA VI'da destekleniyor">
+                                                            <TextBlock Text="GTA VI Özel" FontSize="10.5" FontWeight="Bold" Foreground="#DDD6FE" />
+                                                        </Border>
+                                                        <TextBlock Text="capiche.gg" Margin="6,0,0,0" FontSize="11.5" Foreground="{DynamicResource ThemeMuted}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    </StackPanel>
                                                 </StackPanel>
                                             </DockPanel>
                                         </Border>

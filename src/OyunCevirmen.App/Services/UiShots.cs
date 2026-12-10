@@ -329,6 +329,14 @@ public static class UiShots
                     }
                     await Task.Delay(400);
                     Save(w, Path.Combine(dir, "anasayfa.png"));
+                    if (args.Contains("--psnuyari"))
+                    {
+                        var notice = new UI.PsnReloginDialog(w);
+                        notice.Show();
+                        await Task.Delay(500);
+                        Save(notice, Path.Combine(dir, "psn-uyari.png"));
+                        notice.Close();
+                    }
                     var run = UI.PackSyncDialog.RunAsync(w, c);
                     await Task.Delay(200);
                     var dlg = app.Windows.OfType<UI.PackSyncDialog>().First();
