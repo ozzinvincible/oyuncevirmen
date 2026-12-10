@@ -536,6 +536,12 @@ public partial class MainWindow
     /// </summary>
     private async void HomePhone_Click(object sender, RoutedEventArgs e)
     {
+        // Alan hiç seçilmediyse önce seçilir (telefon penceresi seçicinin önünü kapatmasın); vazgeçilirse pencere açılmaz.
+        if (_c.Settings.Phone.Region is null)
+        {
+            await _c.SelectPhoneRegionAsync();
+            if (_c.Settings.Phone.Region is null) return;
+        }
         if (_phoneWin is null)
         {
             _phoneWin = new Overlay.PhoneWindow(_c);
@@ -547,8 +553,7 @@ public partial class MainWindow
             if (_phoneWin.WindowState == WindowState.Minimized) _phoneWin.WindowState = WindowState.Normal;
             _phoneWin.Activate();
         }
-        if (_c.Settings.Phone.Region is null) await _c.SelectPhoneRegionAsync();
-        else if (!_c.PhoneRunning) _c.StartPhone();
+        if (!_c.PhoneRunning) _c.StartPhone();
         RefreshPhoneButton();
     }
 

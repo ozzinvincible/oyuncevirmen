@@ -110,12 +110,14 @@ public sealed class PhoneWindow : Window
         _c.PhoneChanged += OnLines;
         _c.PhoneStatus += OnStatus;
         _c.StateChanged += OnState;
+        _c.PhoneSelecting += OnSelecting;
         SizeChanged += (_, _) => SavePlacement();
         Closed += (_, _) =>
         {
             _c.PhoneChanged -= OnLines;
             _c.PhoneStatus -= OnStatus;
             _c.StateChanged -= OnState;
+            _c.PhoneSelecting -= OnSelecting;
             _c.StopPhone();
             SavePlacement();
             _c.SaveSettings();
@@ -139,8 +141,15 @@ public sealed class PhoneWindow : Window
 
     private void OnStatus(string text) => _status.Text = text;
 
+    private void OnSelecting(bool selecting)
+    {
+        if (selecting) Hide();
+        else Show();
+    }
+
     private void OnState()
     {
+        if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(OnState); return; }
         bool on = _c.PhoneRunning;
         ((TextBlock)_toggle.Content).Text = on ? "" : "";
         _toggle.ToolTip = on ? "Durdur" : "Başlat";

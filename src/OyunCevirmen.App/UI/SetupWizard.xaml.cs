@@ -572,6 +572,13 @@ public partial class SetupWizard : Window
     {
         _finished = true;
         ApplyEngines();
+        // PS5'i "doğrudan uygulamanın içinden" yoluyla bitiren (eşleşmiş olup bu yol kendiliğinden seçilen dahil)
+        // "PS5'te başlat"a basınca görüntüyü uygulamanın içinde alsın: dublaj ayrı chiaki-ng penceresi açtırır.
+        if (_ps5 == true && _c.Settings.RemotePlay.Client == Ps5Client.BuiltIn && RemotePlayService.InAppVideo && _c.Settings.RemotePlay.Dubbing)
+        {
+            _c.Settings.RemotePlay.Dubbing = false;
+            Log.Info("Sihirbaz: uygulama içi PS5 görüntüsü seçildi, Türkçe dublaj kapatıldı (Ana Sayfa'dan yeniden açılabilir).");
+        }
         _c.Settings.SetupWizardDone = true;
         _c.SaveSettings();
         Log.Info("Kurulum sihirbazı tamamlandı.");

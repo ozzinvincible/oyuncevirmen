@@ -70,6 +70,11 @@ public sealed partial class AppController
 
     public bool PhoneRunning => _phoneCts is not null;
 
+    private bool _phoneSelecting;
+
+    /// <summary>Telefon alanı seçiliyor (true) / bitti (false): telefon penceresi seçicinin önünü kapatmasın diye gizlenir.</summary>
+    public event Action<bool>? PhoneSelecting;
+
     /// <summary>Telefonda okunan mesajlar ve çevirileri değişti (UI iş parçacığında).</summary>
     public event Action<IReadOnlyList<PhoneLine>>? PhoneChanged;
 
@@ -85,6 +90,7 @@ public sealed partial class AppController
     /// <summary>Oyundaki telefonun ekranını seçtirir; seçilince telefon çevirisi başlar.</summary>
     public async Task SelectPhoneRegionAsync()
     {
+        if (_phoneSelecting) return;
         var target = ResolveTarget(out var error);
         if (target is null)
         {
@@ -97,8 +103,28 @@ public sealed partial class AppController
         catch (Exception e) { Log.Error("Telefon alanı görüntüsü", e); }
 
         var current = Settings.Phone.Region ?? new TextBox(0.6, 0.15, 0.85, 0.85);
-        var win = new RegionSelectWindow(target.Bounds, background, current, hideFromCapture: Overlay.ExcludedFromCapture);
-        if (win.ShowDialog() == true && win.Result is { } region)
+        // Seçici, okunan görüntünün ekrandaki yerine açılır. PS5 görüntüsü uygulamanın içindeyse ya da chiaki/Remote Play
+        // penceresi gizli, simge durumunda veya ekran dışındaysa seçici görünmez yerde açılır ve (kalıcı pencere olduğu için)
+        // uygulama donmuş görünürdü: o durumda ana ekranı kaplar, alan yine okunan görüntüye göre oranlanır.
+        var bounds = target.Bounds;
+        if (HiddenStream(target) || bounds.Width < 320 || bounds.Height < 240 || !ScreenCapture.IsOnScreen(bounds))
+            bounds = DefaultTarget().Bounds;
+        Log.Info($"Telefon alanı seçiliyor: {target.Name}, seçici {bounds.Width}x{bounds.Height}");
+        _phoneSelecting = true;
+        PhoneSelecting?.Invoke(true);
+        bool? ok;
+        RegionSelectWindow win;
+        try
+        {
+            win = new RegionSelectWindow(bounds, background, current, hideFromCapture: Overlay.ExcludedFromCapture);
+            ok = win.ShowDialog();
+        }
+        finally
+        {
+            _phoneSelecting = false;
+            PhoneSelecting?.Invoke(false);
+        }
+        if (ok == true && win.Result is { } region)
         {
             Settings.Phone.Region = region;
             SaveSettings();
