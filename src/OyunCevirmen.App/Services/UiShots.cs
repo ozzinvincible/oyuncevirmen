@@ -329,6 +329,14 @@ public static class UiShots
                     }
                     await Task.Delay(400);
                     Save(w, Path.Combine(dir, "anasayfa.png"));
+                    if (args.Contains("--havuzdavet"))
+                    {
+                        var invite = new UI.PoolInviteDialog(w, args.Contains("--bos") ? "" : "Call of Duty");
+                        invite.Show();
+                        await Task.Delay(500);
+                        Save(invite, Path.Combine(dir, "havuz-davet.png"));
+                        invite.Close();
+                    }
                     if (args.Contains("--psnuyari"))
                     {
                         var notice = new UI.PsnReloginDialog(w);
@@ -346,7 +354,7 @@ public static class UiShots
                     Save(dlg, Path.Combine(dir, "popup-sonuc.png"));
                     dlg.Close();
                     var gta6 = c.AvailablePacks.FirstOrDefault(p => p.Id.Contains("gta-6", StringComparison.OrdinalIgnoreCase));
-                    var pick = new UI.PackPickerDialog(w, c.AvailablePacks, gta6?.Path, "GTA 6");
+                    var pick = args.Contains("--secilioyun") ? new UI.PackPickerDialog(w, c.AvailablePacks, null, "Call of Duty", true, "Call of Duty: Black Ops 7") : new UI.PackPickerDialog(w, c.AvailablePacks, gta6?.Path, "GTA 6");
                     pick.Show();
                     await Task.Delay(500);
                     Save(pick, Path.Combine(dir, "yama-sec.png"));

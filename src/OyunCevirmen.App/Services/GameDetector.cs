@@ -60,6 +60,9 @@ public sealed class GameDetector : IDisposable
 
     public void Start() => _timer.Start();
 
+    /// <summary>Bu oturumda yaması denenmiş profiller (açılışta seçim boş başlar, her oyun için bir kez seçilir).</summary>
+    private readonly HashSet<string> _attachTried = new();
+
     private void Tick()
     {
         var s = _c.Settings;
@@ -99,6 +102,18 @@ public sealed class GameDetector : IDisposable
                 SetIdentity(identity);
                 Announce(profile, name, product, isNew: false);
             }
+            else if (_attachTried.Add(profile.Id) && string.IsNullOrWhiteSpace(profile.PackPath))
+            {
+                // Uygulama açılırken oyun zaten öndeydi (profil değişmedi): açılışta boşaltılan yamayı bu oyun için seç.
+                SetIdentity(identity);
+                if (_c.AutoAttachPack(profile, name, product, CurrentIdentity) is { } pack)
+                {
+                    _c.LoadPack();
+                    _c.Status($"Oyun algılandı: {profile.Name}. Hazır yama: {pack.GameTitle}.", overlaySeconds: 4);
+                }
+                else _c.CheckPoolInvite(CurrentIdentity);
+            }
+            _attachTried.Add(profile.Id);
             SetIdentity(identity);
             _game = (pid, name);
             if (CurrentGame != profile.Name)
@@ -226,12 +241,14 @@ public sealed class GameDetector : IDisposable
         Changed?.Invoke();
         if (id is not null && _c.AttachConsolePack(id) is { } pack)
             _c.Status($"PS5'te {id.Title} açık. Hazır yama: {pack.GameTitle}.", overlaySeconds: 4);
+        else _c.CheckPoolInvite(id);
     }
 
     private void Announce(GameProfile profile, string process, string? product, bool isNew)
     {
         var pack = _c.AutoAttachPack(profile, process, product, CurrentIdentity);
         _c.SwitchProfile(profile.Id);
+        if (pack is null && string.IsNullOrWhiteSpace(profile.PackPath)) _c.CheckPoolInvite(CurrentIdentity);
         var s = _c.Settings;
         var packNote = pack is not null ? $" Hazır yama bulundu: {pack.GameTitle}."
                      : !string.IsNullOrWhiteSpace(profile.PackPath) ? " Hazır yaması yükleniyor." : "";

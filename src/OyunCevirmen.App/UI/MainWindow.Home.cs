@@ -74,7 +74,7 @@ public partial class MainWindow
             : _c.AvailablePacks.FirstOrDefault(p => string.Equals(p.Path, s.ActiveProfile.PackPath, StringComparison.OrdinalIgnoreCase));
         HomePickText.Text = usedPack is not null ? "Kullanılan: " + usedPack.GameTitle
             : !string.IsNullOrWhiteSpace(s.ActiveProfile.PackPath) ? "Kullanılan: " + System.IO.Path.GetFileName(s.ActiveProfile.PackPath)
-            : AppController.ManualIdentity(s.ActiveProfile) is { } manual ? $"Yeni oyun: {manual.Title} · satırlar havuza gidiyor"
+            : AppController.ManualIdentity(s.ActiveProfile) is { } manual ? $"Seçili oyun: {manual.Title} · satırlar havuza gidiyor"
             : "Oyunun için listeden yama seç ya da yeni oyun ekle";
         var rp = s.RemotePlay;
         var svc = _c.RemotePlay;

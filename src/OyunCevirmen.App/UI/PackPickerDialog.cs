@@ -87,7 +87,7 @@ public sealed class PackPickerDialog : Window
         {
             Width = 520, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1), Padding = new Thickness(24, 22, 24, 20),
-            Child = new StackPanel { Children = { head, searchBox, scroll, NewGameBox(shareLines, manualGame) } },
+            Child = new StackPanel { Children = { head, SelectedGameCard(manualGame, currentPath), searchBox, scroll, NewGameBox(shareLines, manualGame) } },
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 50, ShadowDepth = 14, Opacity = 0.55, Color = Colors.Black },
         };
         card.SetResourceReference(Border.BackgroundProperty, "ThemeBg");
@@ -149,6 +149,31 @@ public sealed class PackPickerDialog : Window
         var line = new Border { Height = 1, Margin = new Thickness(0, 14, 0, 14) };
         line.SetResourceReference(Border.BackgroundProperty, "ThemeBorder");
         return new StackPanel { Children = { line, title, note, row, _newGameError } };
+    }
+
+    /// <summary>
+    /// Hazır yaması olmayan, havuza katkı verilen seçili oyun: listede satırı olmadığından üstte "Seçili" kartıyla görünür.
+    /// </summary>
+    private static UIElement SelectedGameCard(string? manualGame, string? currentPath)
+    {
+        if (string.IsNullOrWhiteSpace(manualGame) || !string.IsNullOrWhiteSpace(currentPath)) return new Border();
+        var glyph = new TextBlock { Text = "", FontFamily = Icons, FontSize = 15, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        glyph.SetResourceReference(TextBlock.ForegroundProperty, "ThemeAccentText");
+        var right = new TextBlock { Text = "Seçili", FontSize = 11.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        right.SetResourceReference(TextBlock.ForegroundProperty, "ThemeAccentText");
+        var sub = new TextBlock { Text = "Hazır yaması yok · çevrilen satırlar topluluk havuzuna gidiyor", FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis };
+        sub.SetResourceReference(TextBlock.ForegroundProperty, "ThemeMuted");
+        DockPanel.SetDock(glyph, Dock.Left);
+        DockPanel.SetDock(right, Dock.Right);
+        var card = new Border
+        {
+            Margin = new Thickness(0, 16, 0, 0), Padding = new Thickness(14, 10, 14, 10), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1),
+            Child = new DockPanel { Children = { glyph, right, new StackPanel { Children = {
+                new TextBlock { Text = manualGame, FontSize = 14, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis }, sub } } } },
+        };
+        card.SetResourceReference(Border.BackgroundProperty, "ThemeAccent1F");
+        card.SetResourceReference(Border.BorderBrushProperty, "ThemeAccent55");
+        return card;
     }
 
     private void AddNewGame()

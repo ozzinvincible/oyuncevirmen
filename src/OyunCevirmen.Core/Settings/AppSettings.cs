@@ -243,6 +243,13 @@ public sealed class AppSettings
     /// </summary>
     public bool SharePoolLines { get; set; } = true;
 
+    /// <summary>"Bu oyunun hazır yaması yok, havuza katkı?" sorusu sorulmuş oyunlar (oyun kimliği; bir kez sorulur).</summary>
+    public List<string> PoolInviteAsked { get; set; } = new();
+    /// <summary>Kullanıcının havuza katkıyı istemediği oyunlar: bu oyunların satırları gönderilmez.</summary>
+    public List<string> PoolOptOut { get; set; } = new();
+    /// <summary>Algılanan oyunun adını kullanıcı düzelttiyse: algılanan kimlik → havuzda kullanılacak ad.</summary>
+    public Dictionary<string, string> PoolNames { get; set; } = new();
+
     /// <summary>Oyun algılanınca canlı ekran çevirisini kendiliğinden başlat.</summary>
     public bool AutoStartLive { get; set; }
     /// <summary>Kullanıcının profilini sildiği programlar: bunlar için yeniden profil açılmaz.</summary>

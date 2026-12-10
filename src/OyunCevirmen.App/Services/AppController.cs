@@ -122,6 +122,15 @@ public sealed class AppController : IDisposable
             try { SettingsStore.Save(Settings); }
             catch (Exception e) { Log.Error("Ayarlar kaydedilemedi", e); }
         });
+        // Her açılışta yama seçimi boş başlar: yama yalnız oyun algılanınca ya da kullanıcı seçince bağlanır
+        // (önceki oturumdan kalan yama, bu sefer başka oyun oynanıyorsa yanlış "hazır çeviri" verirdi).
+        if (!QuietStart)
+            foreach (var p in Settings.Profiles)
+            {
+                p.PackPath = null;
+                p.ManualGame = null;
+                p.ManualGameSince = null;
+            }
         if (OnlineCounter.EnsureInstallId(Settings) && !QuietStart)
         {
             try { SettingsStore.Save(Settings); }
@@ -168,14 +177,105 @@ public sealed class AppController : IDisposable
             // Oyun kimliği: depodan yüklü yama (aynı oyunsa) ya da mağaza kaydından / PS5'ten kesin tanınan oyun.
             // Hiçbiri yoksa ve yama yüklü değilse, kullanıcının "Yeni oyun ekle" ile yazdığı ad kullanılır.
             var tag = CurrentPackTag();
-            var identity = Games?.CurrentIdentity ?? (tag is null ? ManualIdentity(Settings.ActiveProfile) : null);
+            var detected = Games?.CurrentIdentity;
+            if (detected is not null && Settings.PoolOptOut.Contains(detected.Id)) return;
+            // Kullanıcı katkı penceresinde oyunun adını düzelttiyse havuzda o ad kullanılır.
+            if (detected is not null && Settings.PoolNames.TryGetValue(detected.Id, out var named))
+                detected = GameIdentity.Create(named, "elle", detected.StoreId) ?? detected;
+            var identity = detected ?? (tag is null ? ManualIdentity(Settings.ActiveProfile) : null);
             var gid = GameIdentity.PoolGameId(tag?.Id, tag?.Title, tag is not null && Store.Remote.ContainsKey(tag.Id), identity);
-            if (gid is null) return;
+            if (gid is null)
+            {
+                // Oyun tanınamadı ve yama yok: birkaç satır çevrildikten sonra (altyazıdan tanıma fırsatı bulsun)
+                // kullanıcıya oyunun adını yazıp havuza katkı vermek isteyip istemediği bir kez sorulur.
+                if (tag is null && !_unknownInviteAsked && ++_unknownLines >= 5)
+                {
+                    _unknownInviteAsked = true;
+                    Log.Info("Oyun tanınamadı ve hazır yaması yok; adı yazıp havuza katkı soruluyor.");
+                    PoolInvite?.Invoke(null);
+                }
+                return;
+            }
             // Çok satırlı altyazıda her satır ayrı gönderilir.
             foreach (var line in source.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 if (Packs.Lookup(line) is null) Pool.Add(gid, line);
         }
         catch (Exception e) { Log.Error("Topluluk havuzu", e); }
+    }
+
+    /// <summary>Algılanan oyunun hazır yaması yok: kullanıcıya havuza katkı sorulsun (her oyun için bir kez).</summary>
+    /// <remarks>Oyun tanınamadıysa null gelir: pencerede ad kutusu boş açılır.</remarks>
+    public event Action<GameIdentity?>? PoolInvite;
+    private bool _unknownInviteAsked;
+    private int _unknownLines;
+
+    /// <summary>
+    /// Oyun kesin tanındı (mağaza kaydı ya da PSN) ama listede hazır yaması yoksa katkı penceresini ister.
+    /// Topluluk havuzu yaması (pool-…) olan oyun listede sayılır.
+    /// </summary>
+    public void CheckPoolInvite(GameIdentity? game)
+    {
+        if (game is null || PackCatalog.Match(AvailablePacks, game.Title, null) is not null) return;
+        if (Settings.PoolInviteAsked.Contains(game.Id))
+        {
+            // Daha önce onaylanmış oyun yeniden açıldı: sormadan seçili oyun yapılır (Hazır Yama Seç'te görünür).
+            if (!Settings.PoolOptOut.Contains(game.Id))
+                SelectPoolGame(Settings.PoolNames.TryGetValue(game.Id, out var named) ? named : game.Title);
+            return;
+        }
+        Log.Info($"Hazır yaması olmayan oyun algılandı: {game.Title} ({game.Source}); havuza katkı soruluyor.");
+        PoolInvite?.Invoke(game);
+    }
+
+    /// <summary>
+    /// Katkı penceresinin cevabı. <paramref name="title"/> null ise kullanıcı istemedi: bu oyunun satırları gönderilmez.
+    /// Ad düzeltildiyse havuzda o ad kullanılır.
+    /// </summary>
+    public void AnswerPoolInvite(GameIdentity? game, string? title)
+    {
+        var s = Settings;
+        if (game is null)
+        {
+            // Tanınmayan oyun: yazılan ad profile yazılır (bu oturum boyunca), satırlar o adla havuza gider.
+            if (title is null) { Log.Info("Tanınmayan oyun için havuza katkı istenmedi."); return; }
+            s.SharePoolLines = true;
+            var (added, pack) = SelectPoolGame(title);
+            if (added is null) return;
+            if (pack is not null) Status($"{added.Title} için hazır yama bulundu ve bağlandı: {pack.GameTitle}.", overlaySeconds: 4);
+            else Status($"Teşekkürler! {added.Title} seçildi; çevrilen yeni satırlar topluluk havuzuna gidecek, her gece hazır yamaya eklenir.", overlaySeconds: 4);
+            return;
+        }
+        if (!s.PoolInviteAsked.Contains(game.Id)) s.PoolInviteAsked.Add(game.Id);
+        if (title is null)
+        {
+            if (!s.PoolOptOut.Contains(game.Id)) s.PoolOptOut.Add(game.Id);
+            SaveSettings();
+            Log.Info($"Havuza katkı istenmedi: {game.Title}.");
+            return;
+        }
+        s.PoolOptOut.Remove(game.Id);
+        var named = GameIdentity.Create(title, "elle", game.StoreId);
+        if (named is not null && named.Id != game.Id) s.PoolNames[game.Id] = named.Title;
+        else s.PoolNames.Remove(game.Id);
+        s.SharePoolLines = true;
+        var final = named ?? game;
+        Log.Info($"Havuza katkı açıldı: {final.Title} → {final.Id}");
+        SelectPoolGame(final.Title);
+        Status($"Teşekkürler! {final.Title} seçildi; çevrilen yeni satırlar topluluk havuzuna gidecek, her gece hazır yamaya eklenir.", overlaySeconds: 4);
+    }
+
+    /// <summary>
+    /// Havuza katkı verilen oyunu etkin profilin seçili oyunu yapar (ana sayfadaki Hazır Yama Seç'te görünür);
+    /// bu adla hazır yama varsa o bağlanır.
+    /// </summary>
+    private (GameIdentity? Game, PackEntry? Pack) SelectPoolGame(string title)
+    {
+        var profile = Settings.ActiveProfile;
+        if (string.Equals(profile.ManualGame, title, StringComparison.OrdinalIgnoreCase) && string.IsNullOrWhiteSpace(profile.PackPath))
+            return (GameIdentity.Create(title, "elle", null), null);
+        var r = AddManualGame(profile, title);
+        PacksChanged?.Invoke();
+        return r;
     }
 
     /// <summary>Profilin elle yazılan oyunu (PS5 profilinde 8 saat geçerli).</summary>
@@ -739,8 +839,29 @@ public sealed class AppController : IDisposable
         var profile = Settings.ActiveProfile;
         RefreshPacks();
         var match = PackCatalog.Match(AvailablePacks, game.Title, null);
-        if (match is null || string.Equals(match.Path, profile.PackPath, StringComparison.OrdinalIgnoreCase)) return null;
+        if (match is null)
+        {
+            // Yeni oyunun yaması yok: önceki oyunun yaması ya da seçili oyunu kalmasın (yanlış oyundan "hazır çeviri" gelirdi).
+            if (!string.IsNullOrWhiteSpace(profile.ManualGame) && !PackCatalog.SameGame(profile.ManualGame, null, game.Title))
+            {
+                profile.ManualGame = null;
+                profile.ManualGameSince = null;
+                SaveSettings();
+                PacksChanged?.Invoke();
+            }
+            if (!string.IsNullOrWhiteSpace(profile.PackPath))
+            {
+                profile.PackPath = null;
+                SaveSettings();
+                LoadPack();
+                Log.Info($"PS5'te {game.Title} açık; hazır yaması yok, önceki oyunun yaması çıkarıldı.");
+            }
+            return null;
+        }
+        if (string.Equals(match.Path, profile.PackPath, StringComparison.OrdinalIgnoreCase)) return null;
         profile.PackPath = match.Path;
+        profile.ManualGame = null;
+        profile.ManualGameSince = null;
         SaveSettings();
         LoadPack();
         return match;
@@ -751,6 +872,9 @@ public sealed class AppController : IDisposable
         if (Settings.Profiles.All(p => p.Id != id)) return;
         Settings.ActiveProfileId = id;
         SaveSettings();
+        // Başka oyuna geçildi: tanınmayan oyun sorusu yeni oyun için yeniden sorulabilir.
+        _unknownInviteAsked = false;
+        _unknownLines = 0;
         var msg = LoadPack();
         Status($"Profil: {Settings.ActiveProfile.Name}. {msg}");
     }

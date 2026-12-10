@@ -148,6 +148,33 @@ public sealed class App : Application
         else if (updated) _tray!.ShowBalloonTip(3000, "Oyun Çevirmen", $"{_controller.Updater.CurrentVersion} sürümüne güncellendi. Arka planda çalışıyor.", Forms.ToolTipIcon.Info);
         else _tray!.ShowBalloonTip(3000, "Oyun Çevirmen", $"Arka planda çalışıyor. {_controller.Settings.HotkeyScreen}: ekranı çevir.", Forms.ToolTipIcon.Info);
         _ = NoticePsnReloginAsync();
+        _controller.PoolInvite += game => Dispatcher.BeginInvoke(() => OnPoolInvite(game));
+    }
+
+    private Core.Settings.GameIdentity? _poolInviteGame;
+    private bool _poolInvitePending;
+
+    /// <summary>
+    /// Hazır yaması olmayan oyun algılandı. Ana pencere açıksa katkı penceresi hemen üstünde açılır; değilse (oyun
+    /// tam ekranda) oyunun önüne atlamaz: Windows bildirimi gelir, pencere uygulama açılınca gösterilir.
+    /// </summary>
+    private void OnPoolInvite(Core.Settings.GameIdentity? game)
+    {
+        _poolInviteGame = game;
+        _poolInvitePending = true;
+        if (_main is { IsVisible: true } m && m.WindowState != WindowState.Minimized) ShowPoolInvite();
+        else _tray?.ShowBalloonTip(8000, game is null ? "Bu oyunun hazır yaması yok" : $"{game.Title}: hazır yama yok",
+            "Bu oyunu hazır yama listesine eklemeye destek olmak ister misin? Tıklayın.", Forms.ToolTipIcon.Info);
+    }
+
+    private void ShowPoolInvite()
+    {
+        if (!_poolInvitePending || _main is not { IsVisible: true } main) return;
+        _poolInvitePending = false;
+        var game = _poolInviteGame;
+        var dlg = new PoolInviteDialog(main, game?.Title ?? "");
+        dlg.ShowDialog();
+        _controller!.AnswerPoolInvite(game, dlg.ConfirmedTitle);
     }
 
     private bool _psnNoticePending;
@@ -200,6 +227,7 @@ public sealed class App : Application
         if (_main.WindowState == WindowState.Minimized) _main.WindowState = WindowState.Normal;
         _main.Activate();
         if (_psnNoticePending) _main.Dispatcher.BeginInvoke(ShowPsnNotice, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        else if (_poolInvitePending) _main.Dispatcher.BeginInvoke(ShowPoolInvite, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
     }
 
     private void CreateTray()
@@ -232,7 +260,7 @@ public sealed class App : Application
         _tray.DoubleClick += (_, _) => ShowMain();
         _tray.BalloonTipClicked += (_, _) =>
         {
-            if (_psnNoticePending) ShowMain();
+            if (_psnNoticePending || _poolInvitePending) ShowMain();
         };
     }
 
