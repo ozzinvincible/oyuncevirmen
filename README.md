@@ -100,7 +100,7 @@ Yeni sürümler çıktıkça uygulama kendini otomatik günceller.
 ## Geliştirici
 
 Oyun Çevirmen, oyun delisi **Ozzinvincible** tarafından ücretsiz sunulmaktadır.
-Beğendiysen [Instagram'dan takip et](https://www.instagram.com/degisikadam/); önerilerini uygulamadaki
+Beğendiysen [Instagram'dan takip et](https://www.instagram.com/ozzinvincible/); önerilerini uygulamadaki
 **Hakkında → Öneri kutusu**na yazabilirsin.
 
 Daha fazlası:

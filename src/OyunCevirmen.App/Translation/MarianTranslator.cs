@@ -109,7 +109,7 @@ public sealed class MarianTranslator : ITranslator, IDisposable
     {
         if (_decoder is not null) return;
         if (!ModelsPresent())
-            throw new TranslatorException(TranslatorFailure.NotConfigured, "Yerel çeviri modeli indirilmemiş (Çeviri sekmesi > Yerel çeviri > Modeli indir).");
+            throw new TranslatorException(TranslatorFailure.NotConfigured, "Yerel çeviri modeli indirilmemiş (Ayarlar › Çeviri > Yerel çeviri > Modeli indir).");
 
         using (var spm = File.OpenRead(Path.Combine(ModelDirectory, "source.spm")))
             _tokenizer = SentencePieceTokenizer.Create(spm, false, false);

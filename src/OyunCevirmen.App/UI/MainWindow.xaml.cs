@@ -155,6 +155,7 @@ public partial class MainWindow : Window
         // Sayfaların içindeki açılır listelerin seçim olayları da buraya kabarır; yalnız menü değişimi.
         if (!ReferenceEquals(e.OriginalSource, Tabs) || !IsLoaded) return;
         MoveNavIndicator(animate: true);
+        BuildSubNav();
         // Menüde aşağı inildiyse sayfa alttan, yukarı çıkıldıysa üstten gelir.
         int dir = 1;
         if (e.RemovedItems.Count > 0 && e.AddedItems.Count > 0)
@@ -168,19 +169,55 @@ public partial class MainWindow : Window
     {
         if (Tabs.Template.FindName("Indicator", Tabs) is FrameworkElement indicator
             && Tabs.Template.FindName("NavHost", Tabs) is FrameworkElement host)
-            Motion.MoveIndicator(indicator, host, Tabs.SelectedItem as FrameworkElement, animate);
+            Motion.MoveIndicator(indicator, host, NavLeader(Tabs.SelectedItem as TabItem), animate);
+    }
+
+    /// <summary>Sol menüde seçili görünen madde: gruptaki gizli sayfalar için grubun ilk (görünen) sayfası.</summary>
+    private TabItem? NavLeader(TabItem? tab)
+    {
+        if (tab is null || Nav.GetGroup(tab) is not { } g) return tab;
+        return Tabs.Items.OfType<TabItem>().FirstOrDefault(t => Nav.GetGroup(t) == g && t.Visibility == Visibility.Visible) ?? tab;
+    }
+
+    /// <summary>Ayarlar / Yardım gibi gruplarda içeriğin üstündeki yatay alt menü.</summary>
+    private void BuildSubNav()
+    {
+        if (Tabs.Template.FindName("SubNavBar", Tabs) is not Border bar || Tabs.Template.FindName("SubNav", Tabs) is not StackPanel host) return;
+        host.Children.Clear();
+        var sel = Tabs.SelectedItem as TabItem;
+        var group = sel is null ? null : Nav.GetGroup(sel);
+        if (group is null) { bar.Visibility = Visibility.Collapsed; return; }
+        bar.Visibility = Visibility.Visible;
+        foreach (var t in Tabs.Items.OfType<TabItem>().Where(t => Nav.GetGroup(t) == group))
+        {
+            bool on = ReferenceEquals(t, sel);
+            var b = new Button
+            {
+                Content = Nav.GetLabel(t) ?? t.Header as string ?? "",
+                Margin = new Thickness(0, 0, 8, 0),
+                Padding = new Thickness(14, 7, 14, 7),
+                FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal,
+                Opacity = on ? 1 : 0.7,
+                Cursor = System.Windows.Input.Cursors.Hand,
+            };
+            if (on) b.SetResourceReference(Control.BorderBrushProperty, "ThemeAccent");
+            var target = t;
+            b.Click += (_, _) => Tabs.SelectedItem = target;
+            host.Children.Add(b);
+        }
     }
 
     public void AllowClose() => _allowClose = true;
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        // Kapat düğmesi uygulamayı kapatmaz, simgeye küçültür.
-        if (!_allowClose)
+        // Sağ üstteki çarpı uygulamayı tamamen kapatır (tepsideki "Çıkış" ile aynı: ayarlar kaydedilir, PS5 bağlantısı kapanır).
+        if (!_allowClose && !Dispatcher.HasShutdownStarted)
         {
             e.Cancel = true;
             if (_saveTimer.IsEnabled) { _saveTimer.Stop(); _c.SaveSettings(); }
-            Hide();
+            if (System.Windows.Application.Current is App app) Dispatcher.BeginInvoke(app.Quit);
+            else Hide();
             return;
         }
         base.OnClosing(e);
@@ -420,6 +457,7 @@ public partial class MainWindow : Window
     private void RefreshState()
     {
         RefreshAutoRegion();
+        RefreshPhoneButton();
         ScreenTitle.Text = _c.LiveScreenRunning || _c.ScreenShown ? "Çeviriyi durdur" : "Tek seferlik çevir";
         var parts = new List<string>();
         if (_c.ScreenShown) parts.Add("Ekran çevirisi gösteriliyor");

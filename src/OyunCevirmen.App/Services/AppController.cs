@@ -17,7 +17,7 @@ using TextBox = OyunCevirmen.Core.Text.TextBox;
 namespace OyunCevirmen.App.Services;
 
 /// <summary>Uygulamanın beyni: ayarlar, motorlar, katmanlar, modlar ve kısayollar.</summary>
-public sealed class AppController : IDisposable
+public sealed partial class AppController : IDisposable
 {
     private readonly Dispatcher _ui;
     private readonly SemaphoreSlim _ocrGate = new(1, 1);
@@ -551,9 +551,12 @@ public sealed class AppController : IDisposable
     }
 
     /// <summary>Ayarlar değişti: kaydet ve etkilenen parçaları yenile.</summary>
+    /// <summary>Sınama kipleri: ayarlar diske yazılmaz.</summary>
+    public bool SaveSettingsDisabled { get; set; }
+
     public void SaveSettings(bool reapplyHotkeys = false)
     {
-        try { SettingsStore.Save(Settings); }
+        try { if (!SaveSettingsDisabled) SettingsStore.Save(Settings); }
         catch (Exception e) { Log.Error("Ayarlar kaydedilemedi", e); Status("Ayarlar kaydedilemedi: " + e.Message); }
         RefreshOptions();
         _windowCache = default;
@@ -946,7 +949,8 @@ public sealed class AppController : IDisposable
     /// masaüstünde farklı yerlerde yanıp sönüyordu. Katman ana ekranda kalır, oyunun üstüne yapışık kutu çizilmez
     /// (çeviri ayrı pencerede, TV/telefon sayfasında ve keyer çıkışında görünür).
     /// </summary>
-    private bool HiddenStream(CaptureTarget t) => t.Window != IntPtr.Zero && RemotePlay is { StreamHidden: true } rp && t.Window == rp.Window;
+    private bool HiddenStream(CaptureTarget t) => t.Feed is not null
+        || (t.Window != IntPtr.Zero && RemotePlay is { StreamHidden: true } rp && t.Window == rp.Window);
 
     private RECT OverlayBounds(CaptureTarget t) => HiddenStream(t) ? DefaultTarget().Bounds : t.Bounds;
 
@@ -957,6 +961,9 @@ public sealed class AppController : IDisposable
     {
         error = "";
         var s = Settings;
+        // Uygulama içi PS5 görüntüsü (DLL): kareler doğrudan gelir.
+        if (RemotePlay is { NativeStreaming: true } nrp)
+            return new CaptureTarget("PS5 (uygulama içi)", DefaultTarget().Bounds, IntPtr.Zero, nrp.LatestFrame);
         // Uygulama içinden PS5 görüntüsü aktarılıyorsa kaynak her zaman o gizli yayın penceresidir.
         if (RemotePlay?.Window is { } rpw && rpw != IntPtr.Zero && Win32.IsWindow(rpw))
         {
@@ -968,7 +975,7 @@ public sealed class AppController : IDisposable
         var title = s.ActiveProfile.WindowTitle is { Length: > 0 } pw ? pw : s.WindowTitle;
         if (string.IsNullOrWhiteSpace(title))
         {
-            error = "Kaynak 'Pencere' ama pencere seçilmemiş. Kaynak sekmesinden pencereyi seçin.";
+            error = "Kaynak 'Pencere' ama pencere seçilmemiş. Ayarlar › Kaynak ve Okuma'dan pencereyi seçin.";
             return null;
         }
         IntPtr hwnd = _windowCache.Title == title && Win32.IsWindow(_windowCache.Handle) ? _windowCache.Handle : IntPtr.Zero;
@@ -1046,6 +1053,12 @@ public sealed class AppController : IDisposable
         //  1) okunan alanda katmanda çizili bir şey yoksa ekranı olduğu gibi oku,
         //  2) alanın üstündeki pencereyi kendi içinden (PrintWindow) oku; katman o görüntüye girmez,
         //  3) ikisi de olmazsa katmanı yakalama anında çok kısa gizle.
+        if (target.Feed is not null)
+        {
+            LastCaptureMode = "PS5";
+            var f = await Task.Run(() => ScreenCapture.Capture(target));
+            return region is { } fr ? f.Crop(fr) : f;
+        }
         bool overlayInCapture = !Overlay.ExcludedFromCapture && !OverlayHidden;
         if (overlayInCapture)
         {
@@ -1384,7 +1397,7 @@ public sealed class AppController : IDisposable
         if (!Allowed()) return;
         if (!Gemini.IsConfigured)
         {
-            Status("Görsel çeviri için Gemini anahtarı gerekli (Çeviri sekmesi).", 6);
+            Status("Görsel çeviri için Gemini anahtarı gerekli (Ayarlar › Çeviri).", 6);
             return;
         }
         var cts = new CancellationTokenSource();
@@ -2261,6 +2274,7 @@ public sealed class AppController : IDisposable
     {
         _liveCts?.Cancel();
         _liveScreenCts?.Cancel();
+        _phoneCts?.Cancel();
         _screenCts?.Cancel();
         _streamTimer?.Stop();
         Games?.Dispose();

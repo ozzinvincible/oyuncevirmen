@@ -80,7 +80,8 @@ public sealed class Frame
 }
 
 /// <summary>Neyin yakalanacağı: bir ekran dikdörtgeni ya da bir pencere.</summary>
-public sealed record CaptureTarget(string Name, RECT Bounds, IntPtr Window)
+/// <param name="Feed">Ekran ya da pencere yerine kareleri doğrudan veren kaynak (uygulama içi PS5 görüntüsü).</param>
+public sealed record CaptureTarget(string Name, RECT Bounds, IntPtr Window, Func<Frame?>? Feed = null)
 {
     public bool IsWindow => Window != IntPtr.Zero;
 }
@@ -169,7 +170,8 @@ public static class ScreenCapture
     }
 
     public static Frame Capture(CaptureTarget target) =>
-        target.IsWindow ? CaptureWindow(target.Window) : CaptureScreen(target.Bounds);
+        target.Feed is { } feed ? feed() ?? throw new InvalidOperationException("PS5 görüntüsü henüz gelmedi.")
+        : target.IsWindow ? CaptureWindow(target.Window) : CaptureScreen(target.Bounds);
 
     private static Frame CaptureWith(IntPtr compatibleWith, int width, int height, Func<IntPtr, bool> draw)
     {

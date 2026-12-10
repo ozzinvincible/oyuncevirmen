@@ -42,7 +42,17 @@ public sealed class RemotePlayService : IDisposable
     /// <summary>0..1 indirme ilerlemesi; indirme yoksa -1.</summary>
     public double Progress { get; private set; } = -1;
     public bool Busy { get; private set; }
-    public bool Streaming => Window != IntPtr.Zero && _proc is { HasExited: false };
+    public bool Streaming => NativeStreaming || (Window != IntPtr.Zero && _proc is { HasExited: false });
+
+    /// <summary>Uygulama içi görüntü (couchsubs_native.dll) açık ve kare geliyor.</summary>
+    public bool NativeStreaming => _native is { Quit: false } n && n.FrameCount > 0;
+    private NativeStream? _native;
+
+    /// <summary>Uygulama içi PS5 görüntüsünün en son karesi (yoksa null). Okuma ve önizleme bunu kullanır.</summary>
+    public Capture.Frame? LatestFrame() => _native?.Latest();
+
+    /// <summary>Uygulama içi görüntü kullanılabilir (DLL var); değilse chiaki-ng motoru indirilir.</summary>
+    public static bool InAppVideo => NativeStream.Available;
     /// <summary>Gizli yayın penceresi (okuma bunu kaynak alır).</summary>
     public IntPtr Window { get; private set; }
 
@@ -206,6 +216,14 @@ public sealed class RemotePlayService : IDisposable
         var token = _cts.Token;
         try
         {
+            // Dublaj kapalıysa görüntü doğrudan uygulamanın içine gelir (ayrı program ya da pencere yok). Dublajda
+            // capiche.gg bir pencere seçmeli: o zaman chiaki-ng penceresi kullanılır.
+            if (!rp.Dubbing && NativeStream.Available)
+            {
+                await WakeIfNeededAsync(rp.Host, registKey, rp.WakeConsole, token);
+                await StartNativeAsync(rp, registKey, Convert.FromBase64String(morning), token);
+                return;
+            }
             var exe = await EnsureEngineAsync(token);
             await WakeIfNeededAsync(rp.Host, registKey, rp.WakeConsole, token);
             PrepareProfile(registKey, Convert.FromBase64String(morning), rp.Mac, rp.AudioVolume);
@@ -216,6 +234,7 @@ public sealed class RemotePlayService : IDisposable
         catch
         {
             KillProcess();
+            StopNative();
             throw;
         }
         finally
@@ -223,6 +242,50 @@ public sealed class RemotePlayService : IDisposable
             Busy = false;
             Changed?.Invoke();
         }
+    }
+
+    private async Task StartNativeAsync(RemotePlaySettings rp, string registKey, byte[] morning, CancellationToken token)
+    {
+        var accountId = Convert.FromBase64String(Secrets.Unprotect(rp.AccountIdProtected));
+        var label = rp.Nickname.Length > 0 ? rp.Nickname : "PS5";
+        Set("PS5'e bağlanılıyor…");
+        // Bağlantı reddedilirse (PS5 yeni uyandı) birkaç kez daha denenir.
+        for (int attempt = 0; ; attempt++)
+        {
+            token.ThrowIfCancellationRequested();
+            var s = await Task.Run(() => NativeStream.Start(rp.Host, registKey, morning, accountId), token);
+            _native = s;
+            var end = DateTime.UtcNow.AddSeconds(30);
+            while (s.FrameCount == 0 && !s.Quit && DateTime.UtcNow < end)
+            {
+                if (s.Connected) Set("PS5'e bağlanıldı, görüntü bekleniyor…");
+                await Task.Delay(250, token);
+            }
+            if (s.FrameCount > 0 && !s.Quit) break;
+            var why = s.QuitReason ?? "PS5'ten görüntü gelmedi. PS5 açık ve Uzaktan Oynatma etkin mi? Olmazsa eşleştirmeyi silip yeniden eşleştirin.";
+            StopNative();
+            if (attempt < 2 && why.StartsWith("PS5 bağlantıyı kabul etmedi"))
+            {
+                await Task.Delay(3000, token);
+                continue;
+            }
+            throw new RemotePlayException(why);
+        }
+        var stream = _native!;
+        stream.Closed += reason =>
+        {
+            if (!ReferenceEquals(stream, _native)) return;
+            Set(reason.StartsWith("Görüntü aktarımı durduruldu") ? reason : reason + " Yeniden bağlanmak için PS5'te başlat'a basın.");
+        };
+        Log.Info("PS5 görüntüsü uygulama içinde aktarılıyor (couchsubs_native).");
+        Set($"Görüntü aktarılıyor: {label}");
+    }
+
+    private void StopNative()
+    {
+        var n = _native;
+        _native = null;
+        n?.Dispose();
     }
 
     private async Task LaunchAsync(string exe, string[] args, string label, bool embedded, CancellationToken token, bool dubbing = false)
@@ -287,6 +350,12 @@ public sealed class RemotePlayService : IDisposable
     public void Stop()
     {
         _cts?.Cancel();
+        if (_native is not null)
+        {
+            StopNative();
+            Set("Görüntü aktarımı durduruldu.");
+            return;
+        }
         if (_proc is null && Window == IntPtr.Zero) return;
         KillProcess();
         Window = IntPtr.Zero;
@@ -444,7 +513,7 @@ public sealed class RemotePlayService : IDisposable
     private volatile bool _revealed;
 
     /// <summary>Görüntü gizli pencereden aktarılıyor (oyun bilgisayar ekranında görünmüyor, TV'de oynanıyor).</summary>
-    public bool StreamHidden => Window != IntPtr.Zero && !_revealed && _settings().RemotePlay.HideStreamWindow;
+    public bool StreamHidden => NativeStreaming || (Window != IntPtr.Zero && !_revealed && _settings().RemotePlay.HideStreamWindow);
 
     /// <summary>Gizli kalması gereken pencere ekrana çıktıysa yeniden ekran dışına taşır.</summary>
     private void KeepHidden(IntPtr hwnd)
@@ -522,6 +591,7 @@ public sealed class RemotePlayService : IDisposable
     public void Dispose()
     {
         _cts?.Cancel();
+        StopNative();
         KillProcess();
         _http.Dispose();
     }

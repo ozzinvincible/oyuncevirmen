@@ -11,7 +11,7 @@ namespace OyunCevirmen.App.Services;
 /// </summary>
 public static class Feedback
 {
-    public const string InstagramUrl = "https://www.instagram.com/degisikadam/";
+    public const string InstagramUrl = "https://www.instagram.com/ozzinvincible/";
     public const string DeveloperEmail = "iletisim@oyuncevirmen.com";
     private const string Endpoint = "https://oyuncevirmen.com/api/oneri.php";
 

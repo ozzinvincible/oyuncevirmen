@@ -107,7 +107,7 @@ public static class SystemCheck
             list.Add(new CheckItem
             {
                 Title = "Google Gemini anahtarı",
-                Detail = "Girilmemiş. En kaliteli çeviri için ücretsiz anahtar alın (Google hesabıyla 1 dakika) ve Çeviri sekmesine yapıştırın.",
+                Detail = "Girilmemiş. En kaliteli çeviri için ücretsiz anahtar alın (Google hesabıyla 1 dakika) ve Ayarlar › Çeviri'ye yapıştırın.",
                 State = s.MainEngine == EngineKind.Gemini ? CheckState.Warning : CheckState.Info,
                 ActionText = "Anahtar al (tarayıcıda açılır)",
                 Action = () => { Open("https://aistudio.google.com/apikey"); return Task.CompletedTask; },
@@ -122,7 +122,7 @@ public static class SystemCheck
                 {
                     Title = "Google Gemini anahtarı",
                     Detail = hasModel ? $"Anahtar geçerli, model '{s.GeminiModel}' kullanılabilir."
-                                      : $"Anahtar geçerli ama '{s.GeminiModel}' bulunamadı. Çeviri sekmesinde 'Modelleri getir'e basıp birini seçin (ör. {models.FirstOrDefault()}).",
+                                      : $"Anahtar geçerli ama '{s.GeminiModel}' bulunamadı. Ayarlar › Çeviri'de 'Modelleri getir'e basıp birini seçin (ör. {models.FirstOrDefault()}).",
                     State = hasModel ? CheckState.Ok : CheckState.Warning,
                 });
             }
@@ -141,7 +141,7 @@ public static class SystemCheck
             {
                 Title = "Yerel çeviri (ekran kartı)",
                 Detail = present ? $"Model indirilmiş. Kart: {gpu?.Name ?? "bulunamadı"}."
-                                 : "Model indirilmemiş (~590 MB). İnternetsiz, kotasız çeviri için Çeviri sekmesinden indirin.",
+                                 : "Model indirilmemiş (~590 MB). İnternetsiz, kotasız çeviri için Ayarlar › Çeviri'den indirin.",
                 State = present ? CheckState.Ok : wanted ? CheckState.Warning : CheckState.Info,
             });
         }
@@ -154,7 +154,7 @@ public static class SystemCheck
         // 8. Kısayollar
         list.Add(c.HotkeyErrors.Count == 0
             ? new CheckItem { Title = "Kısayol tuşları", Detail = $"{s.HotkeyScreen} ekranı çevir, {s.HotkeyLive} canlı bölge, {s.HotkeyLiveScreen} canlı tam ekran, {s.HotkeySelectRegion} bölge seç.", State = CheckState.Ok }
-            : new CheckItem { Title = "Kısayol tuşları", Detail = string.Join(" ", c.HotkeyErrors) + " Kısayollar sekmesinden değiştirin.", State = CheckState.Warning });
+            : new CheckItem { Title = "Kısayol tuşları", Detail = string.Join(" ", c.HotkeyErrors) + " Ayarlar › Kısayollar'dan değiştirin.", State = CheckState.Warning });
 
         // 9. İkinci ekran
         if (s.ServerEnabled)

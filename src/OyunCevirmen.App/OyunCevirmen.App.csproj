@@ -56,6 +56,8 @@
     <Resource Include="Assets\app.ico" />
     <Resource Include="Assets\acilis.wav" />
     <Resource Include="Assets\Wallpapers\*.jpg" />
+    <!-- PS5 görüntüsü: libchiaki + FFmpeg tek DLL (CouchSubs, AGPL-3.0; bkz. native/BENIOKU.md). -->
+    <Content Include="native\couchsubs_native.dll" Link="couchsubs_native.dll" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\..\docs\rehber.html" Link="Rehber\rehber.html" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\..\docs\rehber.html')" />
     <Content Include="..\..\docs\img\*.jpg" Link="Rehber\img\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

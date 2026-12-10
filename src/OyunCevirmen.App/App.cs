@@ -67,6 +67,11 @@ public static class Program
         if (args.Contains("--selftest"))
             return SelfTest.Run(args);
 
+        if (args.Contains("--phonetest"))
+            return PhoneTest.Run(args);
+        if (args.Contains("--ps5test"))
+            return Ps5NativeTest.Run(args.SkipWhile(a => a != "--ps5test").Skip(1).FirstOrDefault() ?? ".");
+
         // ShowSignalName de aynı ayrımı yapar.
         // Ayrı veri klasörüyle (temiz kullanıcı denemesi) açılan kopya, kurulu uygulamayla çakışmasın.
         var instance = Environment.GetEnvironmentVariable("OYUNCEVIRMEN_VERI") is { Length: > 0 } ? "OyunCevirmen.TekKopya.Deneme" : "OyunCevirmen.TekKopya";
@@ -221,7 +226,7 @@ public sealed class App : Application
         if (rp.PresenceReloginPopupShown || !_controller.Presence.NeedsRelogin(_controller.RemotePlay.HasAccount)) return;
         await Task.Delay(TimeSpan.FromSeconds(6));
         _psnNoticePending = true;
-        _controller.Status("Yeni: PS5'te açık oyun otomatik tanınıyor. Açmak için PS5 ve İkinci Ekran sekmesinde bir kez yeniden Sony girişi yapın.", overlaySeconds: 0);
+        _controller.Status("Yeni: PS5'te açık oyun otomatik tanınıyor. Açmak için PS5 ve Telefon sekmesinde bir kez yeniden Sony girişi yapın.", overlaySeconds: 0);
         // Ana pencere açıksa uyarı hemen uygulamanın içinde; değilse Windows bildirimi, pencere açılınca da içeride.
         if (_main is { IsVisible: true }) ShowPsnNotice();
         else _tray?.ShowBalloonTip(8000, "Otomatik oyun tanıma", "PS5'te açık oyunu tanımak için bir kez yeniden Sony girişi gerekiyor. Tıklayın.", Forms.ToolTipIcon.Info);

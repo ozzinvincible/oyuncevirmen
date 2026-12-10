@@ -61,6 +61,23 @@ public sealed class GameProfile
 /// Ayrı altyazı penceresi: çeviriler oyunun üstüne değil, istenen monitöre (ör. kasa içi Lian Li ekranı, ikinci monitör)
 /// sürükleyip bırakılan ayrı bir pencerede gösterilir. Konum ve boyut fiziksel piksel, sanal masaüstü koordinatı.
 /// </summary>
+/// <summary>
+/// Oyun içi telefon çevirisi: oyundaki telefon ekranının alanı ayrı okunur, çevirileri ayrı, taşınabilir pencerede
+/// mesaj mesaj listelenir (altyazı çevirisinden bağımsız).
+/// </summary>
+public sealed class PhoneSettings
+{
+    /// <summary>Okunan görüntüye göre telefon alanı (0-1 arası oranlar). Boşsa telefon çevirisi başlatılamaz.</summary>
+    public TextBox? Region { get; set; }
+    /// <summary>Pencerenin yeri ve boyutu (WPF birimi). Boşsa ekranın sağına yerleşir.</summary>
+    public double? Left { get; set; }
+    public double? Top { get; set; }
+    public double Width { get; set; } = 380;
+    public double Height { get; set; } = 560;
+    /// <summary>Türkçenin altında İngilizce aslı da küçük yazılsın.</summary>
+    public bool ShowEnglish { get; set; } = true;
+}
+
 public sealed class SubtitleWindowSettings
 {
     public bool Enabled { get; set; }
@@ -194,6 +211,8 @@ public sealed class AppSettings
     public SubtitleStyle Subtitle { get; set; } = new();
     /// <summary>Ayrı altyazı penceresi (ikinci monitör, kasa ekranı).</summary>
     public SubtitleWindowSettings SubtitleWindow { get; set; } = new();
+    /// <summary>Oyun içi telefon çevirisi (ayrı alan, ayrı pencere).</summary>
+    public PhoneSettings Phone { get; set; } = new();
     /// <summary>Uygulama içi PS5 Uzaktan Oynatma bağlantısı.</summary>
     public RemotePlaySettings RemotePlay { get; set; } = new();
     /// <summary>Programın renk teması (hazır tema + özel renkler).</summary>
@@ -341,6 +360,7 @@ public static class SettingsStore
                 {
                     s.Subtitle ??= new SubtitleStyle();
                     s.SubtitleWindow ??= new SubtitleWindowSettings();
+                    s.Phone ??= new PhoneSettings();
                     s.RemotePlay ??= new RemotePlaySettings();
                     s.Theme ??= new ThemeSettings();
                     s.Theme.Custom ??= new();

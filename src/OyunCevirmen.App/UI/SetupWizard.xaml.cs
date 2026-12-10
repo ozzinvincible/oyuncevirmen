@@ -70,7 +70,12 @@ public partial class SetupWizard : Window
             if (_methodChosen)
             {
                 if (_c.Settings.RemotePlay.Client == Ps5Client.SonyApp) seq.Add(SonyPage);
-                else { seq.Add(PairPage); seq.Add(EnginePage); }
+                else
+                {
+                    seq.Add(PairPage);
+                    // Görüntü uygulamanın içine geliyorsa (DLL) motor indirme adımı yoktur.
+                    if (!RemotePlayService.InAppVideo) seq.Add(EnginePage);
+                }
             }
         }
         seq.Add(KeysPage);
@@ -242,6 +247,8 @@ public partial class SetupWizard : Window
     {
         _methodChosen = true;
         _c.Settings.RemotePlay.Client = Ps5Client.BuiltIn;
+        // Uygulama içi görüntü dublajla çalışmaz (dublaj tarayıcıya bir pencere ister): bu yolu seçen doğrudan görüntü alsın.
+        if (RemotePlayService.InAppVideo) _c.Settings.RemotePlay.Dubbing = false;
         _c.SaveSettings();
         Go(+1);
         // Hesap zaten bağlıysa ve konsol eşleşmemişse PS5'i hemen ağda ara.
@@ -531,7 +538,7 @@ public partial class SetupWizard : Window
         }
         bool mainReady = Translation.MarianTranslator.ModelsPresent();
         Line(mainReady ? "✓" : "○", "Ana motor: yerel çeviri (ekran kartı)",
-            mainReady ? "hazır." : _mainBusy ? "indiriliyor; bitince kendiliğinden kullanılacak." : "indirilmedi. Çeviri sekmesinden istediğin zaman indirebilirsin.");
+            mainReady ? "hazır." : _mainBusy ? "indiriliyor; bitince kendiliğinden kullanılacak." : "indirilmedi. Ayarlar › Çeviri'den istediğin zaman indirebilirsin.");
         bool paddleReady = OyunCevirmen.App.Ocr.PaddleOcr.ModelsPresent();
         Line(paddleReady ? "✓" : "○", "Yazı okuyucu: PaddleOCR (ekran kartı)",
             paddleReady ? "hazır. Oyun ve PS5 yazılarını Windows OCR'dan çok daha iyi okur; çalışamazsa Windows OCR yedek olarak devreye girer."
@@ -548,12 +555,12 @@ public partial class SetupWizard : Window
         }
         else
         {
-            Line(rpSet.IsPaired ? "✓" : "○", "PS5: uygulama içi (chiaki-ng)",
+            Line(rpSet.IsPaired ? "✓" : "○", "PS5: doğrudan uygulamanın içinden",
                 rpSet.IsPaired ? $"eşleştirildi ({(rpSet.Nickname.Length > 0 ? rpSet.Nickname : rpSet.Host)}). Ana Sayfa › PS5'te başlat: görüntü gelir, çeviri kendiliğinden açılır."
-                : _c.RemotePlay.HasAccount ? "hesap bağlı, konsol henüz eşleşmedi. PS5 ve İkinci Ekran sekmesinden tamamlayabilirsin."
-                : "bağlanmadı. PS5 ve İkinci Ekran sekmesinden istediğin zaman eşleştirebilirsin.");
-            bool engine = _c.RemotePlay.EngineReady;
-            Line(engine ? "✓" : "○", "Görüntü motoru (chiaki-ng)", engine ? "hazır." : _engineBusy ? "indiriliyor." : "ilk 'PS5'te başlat'ta indirilecek (~120 MB).");
+                : _c.RemotePlay.HasAccount ? "hesap bağlı, konsol henüz eşleşmedi. PS5 ve Telefon sekmesinden tamamlayabilirsin."
+                : "bağlanmadı. PS5 ve Telefon sekmesinden istediğin zaman eşleştirebilirsin.");
+            bool engine = RemotePlayService.InAppVideo || _c.RemotePlay.EngineReady;
+            if (!RemotePlayService.InAppVideo) Line(engine ? "✓" : "○", "Görüntü motoru (chiaki-ng)", engine ? "hazır." : _engineBusy ? "indiriliyor." : "ilk 'PS5'te başlat'ta indirilecek (~120 MB).");
         }
         Line("✓", "Yedek: ücretsiz internet çevirisi", "yerel model hazır olana kadar ya da bir sorun yaşarsa kullanılır.");
         Line("✓", "Kısayollar", $"{_c.Settings.HotkeySelectRegion}: alan seç, {_c.Settings.HotkeyLive}: canlı altyazı, {_c.Settings.HotkeyScreen}: ekranı çevir.");

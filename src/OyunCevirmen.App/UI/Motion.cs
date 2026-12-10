@@ -15,6 +15,23 @@ public static class Nav
     public static string GetIcon(DependencyObject o) => (string)o.GetValue(IconProperty);
     public static void SetIcon(DependencyObject o, string value) => o.SetValue(IconProperty, value);
 
+    /// <summary>
+    /// Menü grubu ("ayarlar", "yardim"): gruptaki sayfalar sol menüde tek madde olarak görünür (grubun ilk sayfası),
+    /// grup açıkken sayfalar içeriğin üstünde yatay alt menüde listelenir.
+    /// </summary>
+    public static readonly DependencyProperty GroupProperty =
+        DependencyProperty.RegisterAttached("Group", typeof(string), typeof(Nav), new PropertyMetadata(null));
+
+    public static string? GetGroup(DependencyObject o) => (string?)o.GetValue(GroupProperty);
+    public static void SetGroup(DependencyObject o, string? value) => o.SetValue(GroupProperty, value);
+
+    /// <summary>Alt menüdeki adı (verilmezse Header).</summary>
+    public static readonly DependencyProperty LabelProperty =
+        DependencyProperty.RegisterAttached("Label", typeof(string), typeof(Nav), new PropertyMetadata(null));
+
+    public static string? GetLabel(DependencyObject o) => (string?)o.GetValue(LabelProperty);
+    public static void SetLabel(DependencyObject o, string? value) => o.SetValue(LabelProperty, value);
+
     /// <summary>Özel düğme şablonlarında köşe yuvarlaklığı.</summary>
     public static readonly DependencyProperty RadiusProperty =
         DependencyProperty.RegisterAttached("Radius", typeof(CornerRadius), typeof(Nav), new PropertyMetadata(new CornerRadius(12)));

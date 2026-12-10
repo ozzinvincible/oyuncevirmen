@@ -124,7 +124,7 @@ public sealed class PackPickerDialog : Window
             FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 10), LineHeight = 17,
             Text = shareLines
                 ? "Oyunun adını eksiksiz yaz (ör. Ghost of Yōtei). Sistem oyunu tanımadıysa çevrilen yeni satırlar bu adla topluluk havuzuna gider; her gece çevrilip bu oyunun hazır yaması olarak herkese gelir."
-                : "Oyunun adını eksiksiz yaz. Satırların havuza gitmesi için Hazır Yamalar sekmesinde \"Yamada olmayan satırları ortak havuza gönder\" açık olmalı (şu an kapalı).",
+                : "Oyunun adını eksiksiz yaz. Satırların havuza gitmesi için Oyunlar ve Yamalar sekmesinde \"Yamada olmayan satırları ortak havuza gönder\" açık olmalı (şu an kapalı).",
         };
         note.SetResourceReference(TextBlock.ForegroundProperty, "ThemeMuted");
         if (!string.IsNullOrWhiteSpace(manualGame)) _newGame.Text = manualGame;

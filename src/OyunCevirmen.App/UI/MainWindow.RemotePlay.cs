@@ -43,6 +43,7 @@ public partial class MainWindow
         RpStreamButton.IsEnabled = rp.IsPaired && (!svc.Busy || svc.Streaming || _rpCts is not null);
         RpStreamButton.Content = svc.Streaming ? "■  Aktarımı durdur" : svc.Busy ? "■  Vazgeç" : "▶  Görüntüyü aktar";
         RpRevealButton.IsEnabled = svc.Streaming;
+        RpRevealButton.Visibility = RemotePlayService.InAppVideo && !rp.Dubbing ? Visibility.Collapsed : Visibility.Visible;
         RpForgetButton.IsEnabled = rp.IsPaired || account;
         RpBadge.Text = svc.Streaming ? "● Görüntü aktarılıyor" : rp.IsPaired ? "Eşleştirildi" : "";
         RpStatus.Text = svc.Status;
@@ -251,7 +252,7 @@ public partial class MainWindow
         {
             s.SubtitleWindow.Enabled = true;
             SubWinToggle.IsChecked = true;
-            AddLog("Altyazı ayrı pencerede gösterilecek (yeri Görünüm sekmesinden değiştirilebilir).");
+            AddLog("Altyazı ayrı pencerede gösterilecek (yeri Ayarlar › Görünüm'den değiştirilebilir).");
         }
         _loading = false;
         _c.SaveSettings();

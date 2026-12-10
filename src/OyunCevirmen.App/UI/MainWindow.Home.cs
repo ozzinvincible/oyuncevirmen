@@ -528,6 +528,33 @@ public partial class MainWindow
         else ShowHowItWorks(HelpPath.Ps5);
     }
 
+    private Overlay.PhoneWindow? _phoneWin;
+
+    /// <summary>
+    /// Oyun içi telefon çevirisi: ayrı pencereyi açar. Telefon alanı hiç seçilmediyse önce seçtirir (seçilince çeviri başlar);
+    /// pencere zaten açıksa öne getirir, telefon çevirisi duruyorsa yeniden başlatır.
+    /// </summary>
+    private async void HomePhone_Click(object sender, RoutedEventArgs e)
+    {
+        if (_phoneWin is null)
+        {
+            _phoneWin = new Overlay.PhoneWindow(_c);
+            _phoneWin.Closed += (_, _) => { _phoneWin = null; RefreshPhoneButton(); };
+            _phoneWin.Show();
+        }
+        else
+        {
+            if (_phoneWin.WindowState == WindowState.Minimized) _phoneWin.WindowState = WindowState.Normal;
+            _phoneWin.Activate();
+        }
+        if (_c.Settings.Phone.Region is null) await _c.SelectPhoneRegionAsync();
+        else if (!_c.PhoneRunning) _c.StartPhone();
+        RefreshPhoneButton();
+    }
+
+    private void RefreshPhoneButton() =>
+        HomePhoneText.Text = _c.PhoneRunning ? "Telefon çevriliyor" : "Telefon çevirisi";
+
     private void WherePc_Click(object sender, RoutedEventArgs e)
     {
         UseScreenSource();
@@ -671,7 +698,7 @@ public partial class MainWindow
         ShowOnTvSub.Text = srv ? "Açık · adresi göster" : "TV'nin tarayıcısında";
     }
 
-    /// <summary>Ayrı altyazı penceresini açar/kapatır (ikinci monitör, kasa ekranı). Yeri Görünüm sekmesinden ayarlanır.</summary>
+    /// <summary>Ayrı altyazı penceresini açar/kapatır (ikinci monitör, kasa ekranı). Yeri Ayarlar › Görünüm'den ayarlanır.</summary>
     private void ShowOnPc_Click(object sender, RoutedEventArgs e)
     {
         bool on = SubWinToggle.IsChecked != true;

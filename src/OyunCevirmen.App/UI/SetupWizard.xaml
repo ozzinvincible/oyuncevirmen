@@ -100,7 +100,7 @@
                     </StackPanel>
                 </StackPanel>
                 <TextBlock DockPanel.Dock="Bottom" TextWrapping="Wrap" FontSize="11.5" Opacity="0.5"
-                           Text="Bu ayarların hepsini daha sonra Çeviri sekmesinden değiştirebilir, sihirbazı Hakkında sekmesinden yeniden açabilirsin." />
+                           Text="Bu ayarların hepsini daha sonra Ayarlar › Çeviri'den değiştirebilir, sihirbazı Yardım › Hakkında'dan yeniden açabilirsin." />
                 <StackPanel x:Name="StepList" />
             </DockPanel>
         </Border>
@@ -195,19 +195,19 @@
                     <StackPanel x:Name="PageMethod" Visibility="Collapsed" Tag="PS5 BAĞLANTI YOLU">
                         <TextBlock FontSize="11" FontWeight="SemiBold" Opacity="0.5" />
                         <TextBlock Style="{StaticResource Title}" Text="PS5 görüntüsü bilgisayara nasıl gelsin?" Margin="0,6,0,0" />
-                        <TextBlock Style="{StaticResource Body}" Text="İki yol var; ikisinde de çeviri aynı çalışır. Sonradan PS5 ve İkinci Ekran sekmesinden değiştirebilirsin." />
+                        <TextBlock Style="{StaticResource Body}" Text="Önerilen yol hiçbir kurulum istemez. Sonradan PS5 sekmesinden değiştirebilirsin." />
                         <Button x:Name="ChooseBuiltIn" Margin="0,14,0,0" Padding="18,14" HorizontalContentAlignment="Stretch" Cursor="Hand" Click="ChooseBuiltIn_Click">
                             <StackPanel>
-                                <TextBlock FontSize="15" FontWeight="SemiBold"><Run Text="Uygulamanın içinden (chiaki-ng motoru)" /><Run Text="   ÖNERİLEN" FontSize="11" Foreground="{StaticResource AccentBrush}" /></TextBlock>
+                                <TextBlock FontSize="15" FontWeight="SemiBold"><Run Text="Doğrudan Oyun Çevirmen'in içinden" /><Run Text="   ÖNERİLEN · EN KOLAYI" FontSize="11" Foreground="{StaticResource AccentBrush}" /></TextBlock>
+                                <TextBlock Style="{StaticResource Point}" Text="•  Hiçbir program kurmazsın, ek bir şey indirmezsin: PS5 görüntüsü doğrudan bu uygulamanın içine gelir." />
                                 <TextBlock Style="{StaticResource Point}" Text="•  TV'de kendi hesabın ve kumandanla oynamaya devam edersin; bilgisayar PS5'e ikinci hesapla bağlanıp görüntüyü arka planda alır." />
-                                <TextBlock Style="{StaticResource Point}" Text="•  Ayrı program kurmazsın: chiaki-ng (açık kaynak Uzaktan Oynatma motoru) uygulamanın içinde gizli çalışır, bir kez indirilir (~120 MB)." />
                                 <TextBlock Style="{StaticResource Point}" Text="•  Gerekenler: PS5'e eklenmiş ikinci bir PlayStation hesabı ve bir kerelik eşleştirme kodu." />
                             </StackPanel>
                         </Button>
                         <Button x:Name="ChooseSony" Margin="0,10,0,0" Padding="18,14" HorizontalContentAlignment="Stretch" Cursor="Hand" Click="ChooseSony_Click">
                             <StackPanel>
                                 <TextBlock Text="Sony'nin PS Remote Play uygulamasıyla" FontSize="15" FontWeight="SemiBold" />
-                                <TextBlock Style="{StaticResource Point}" Text="•  chiaki-ng kullanmak istemeyenler için. Sony'nin resmî uygulamasını kurarsın; giriş ve PS5'e bağlanma o uygulamada yapılır." />
+                                <TextBlock Style="{StaticResource Point}" Text="•  Oyunu TV yerine bilgisayarda oynamak isteyenler için. Sony'nin resmî uygulamasını kurarsın; giriş ve PS5'e bağlanma o uygulamada yapılır." />
                                 <TextBlock Style="{StaticResource Point}" Text="•  Oyunu bilgisayardaki PS Remote Play penceresinden oynarsın; kumanda bilgisayara (USB ya da Bluetooth) bağlanır. İkinci hesap gerekmez." />
                                 <TextBlock Style="{StaticResource Point}" Text="•  Oyun Çevirmen bu pencereyi kendiliğinden bulur ve altyazıları oradan okur." />
                             </StackPanel>
@@ -245,6 +245,14 @@
                                     <Button x:Name="Ps5PairButton" Content="Eşleştir" Style="{StaticResource Primary}" Margin="8,0,0,0" Click="Ps5Pair_Click" />
                                 </StackPanel>
                                 <TextBlock x:Name="Ps5Status" Style="{StaticResource Point}" Margin="0,10,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="SONRA, HER OYUNDA" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}" />
+                                <TextBlock Style="{StaticResource Point}" Text="•  PS5 / TV: oyunu her zamanki gibi kendi hesabınla aç." />
+                                <TextBlock Style="{StaticResource Point}" Text="•  Bilgisayar: Oyun Çevirmen › Ana Sayfa › PS5'te başlat. PS5 dinlenme modundaysa uyandırılır, görüntü uygulamanın içine gelir ve çeviri kendiliğinden açılır." />
+                                <TextBlock Style="{StaticResource Point}" Text="•  Türkçe altyazı ayrı altyazı penceresinde (istersen ikinci ekranda ya da telefonda) görünür." />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -315,12 +323,12 @@
                         <TextBlock FontSize="11" FontWeight="SemiBold" Opacity="0.5" />
                         <TextBlock Style="{StaticResource Title}" Text="Oyundan çıkmadan, kısayollarla" Margin="0,6,0,0" />
                         <TextBlock Style="{StaticResource Body}"
-                                   Text="Uygulama arka planda (saatin yanındaki simgede) bekler. Oyundayken şu tuşlarla yönetirsin; hepsini Kısayollar sekmesinden değiştirebilirsin." />
+                                   Text="Pencereyi küçültsen de uygulama saatin yanındaki simgede çalışmaya devam eder (sağ üstteki çarpı ise tamamen kapatır). Oyundayken şu tuşlarla yönetirsin; hepsini Ayarlar › Kısayollar'dan değiştirebilirsin." />
                         <Border Style="{StaticResource Card}">
                             <StackPanel x:Name="KeyList" />
                         </Border>
                         <TextBlock Style="{StaticResource Body}" FontSize="13"
-                                   Text="İpucu: altyazılar hep aynı yerde çıkıyorsa önce alan seç kısayoluyla altyazı bölgesini çiz, sonra canlı altyazıyı aç. Altyazının rengini, boyutunu ve yazı tipini Görünüm sekmesinden ayarlayabilirsin." />
+                                   Text="İpucu: altyazılar hep aynı yerde çıkıyorsa önce alan seç kısayoluyla altyazı bölgesini çiz, sonra canlı altyazıyı aç. Altyazının rengini, boyutunu ve yazı tipini Ayarlar › Görünüm'den ayarlayabilirsin." />
                     </StackPanel>
 
                     <!-- 5. Hazır -->
@@ -335,7 +343,7 @@
                         <Border Margin="0,14,0,0" Padding="12,9" CornerRadius="12" HorizontalAlignment="Left" Cursor="Hand"
                                 Background="#0DFFFFFF" BorderBrush="#14FFFFFF" BorderThickness="1" MouseLeftButtonUp="Instagram_Click">
                             <TextBlock FontWeight="SemiBold">
-                                <Run Text="Ozzinvincible" /><Run Text="  •  instagram.com/degisikadam" FontWeight="Normal" Foreground="#F78FB3" />
+                                <Run Text="Ozzinvincible" /><Run Text="  •  instagram.com/ozzinvincible" FontWeight="Normal" Foreground="#F78FB3" />
                             </TextBlock>
                         </Border>
                     </StackPanel>
